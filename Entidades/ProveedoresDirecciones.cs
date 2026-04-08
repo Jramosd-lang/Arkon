@@ -1,10 +1,14 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Entidades
 {
     [Table("proveedores_direcciones")]
     public class ProveedorDireccion
     {
+        [Key]
+        [Column("id")]
+        public int Id { get; set; }
         [Column("proveedor_id")]
         public int ProveedorId { get; set; }
 

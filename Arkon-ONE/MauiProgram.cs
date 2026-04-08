@@ -1,4 +1,6 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using AccesoDatos.Contexto;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Arkon_ONE
 {
@@ -7,6 +9,7 @@ namespace Arkon_ONE
         public static MauiApp CreateMauiApp()
         {
             var builder = MauiApp.CreateBuilder();
+
             builder
                 .UseMauiApp<App>()
                 .ConfigureFonts(fonts =>
@@ -17,9 +20,16 @@ namespace Arkon_ONE
             builder.Services.AddMauiBlazorWebView();
 
 #if DEBUG
-    		builder.Services.AddBlazorWebViewDeveloperTools();
-    		builder.Logging.AddDebug();
+            builder.Services.AddBlazorWebViewDeveloperTools();
+            builder.Logging.AddDebug();
 #endif
+
+            // 🔥 Ruta simple (desarrollo)
+            var dbPath = @"C:\proyectos\Arkon\sistema_gestion.db";
+
+            builder.Services.AddDbContext<SistemaGestionContext>(options =>
+                options.UseSqlite($"Data Source={dbPath}"));
+
 
             return builder.Build();
         }
