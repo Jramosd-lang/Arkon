@@ -1,0 +1,282 @@
+@page "/metricas"
+@inject IDashboardService DashboardService
+@inject IOrdenTrabajoService OrdenService
+
+<main style="padding-top:5rem; padding-left:1.5rem; padding-right:2rem; padding-bottom:3rem; min-height:100vh; background:#f2f4f6; font-family:'Inter',sans-serif;">
+
+    <!-- Breadcrumb -->
+    <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1.5rem;">
+        <span style="font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#3f484d;">ERP</span>
+        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#70787e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        <span style="font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#004d5e;">Métricas &amp; Actividad</span>
+    </div>
+
+    @if (cargando)
+    {
+        <div style="display:flex; justify-content:center; align-items:center; height:60vh;">
+            <p style="color:#70787e; font-size:0.875rem;">Cargando datos...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Hero Banner -->
+        <div style="position:relative; overflow:hidden; border-radius:1.5rem; background:#004d5e; background-image:radial-gradient(at 0% 0%, #13677b 0, transparent 50%), radial-gradient(at 100% 0%, #001f27 0, transparent 50%), radial-gradient(at 100% 100%, #13677b 0, transparent 50%); padding:0.25rem; box-shadow:0 20px 60px rgba(0,77,94,.3); margin-bottom:2rem;">
+            <div style="display:grid; grid-template-columns:3fr 5fr 4fr; align-items:center; gap:2rem; padding:2.5rem; background:rgba(0,0,0,.1); backdrop-filter:blur(4px); border-radius:1.3rem;">
+
+                <!-- Título -->
+                <div style="border-right:1px solid rgba(255,255,255,.1); padding-right:2rem;">
+                    <h1 style="font-size:2.25rem; font-weight:800; color:#fff; font-family:'Manrope',sans-serif; line-height:1.1; margin:0 0 0.75rem;">Centro de<br/>Métricas</h1>
+                    <p style="color:rgba(178,235,255,.7); font-size:0.8125rem; margin:0 0 1.5rem;">Actividad en tiempo real del sistema ERP.</p>
+                    <div style="display:inline-flex; align-items:center; gap:0.5rem; background:rgba(255,255,255,.05); padding:0.375rem 0.75rem; border-radius:999px; border:1px solid rgba(255,255,255,.1);">
+                        <span style="width:8px; height:8px; border-radius:50%; background:#34d399; display:inline-block; animation:pulse 2s infinite;"></span>
+                        <span style="font-size:0.625rem; font-weight:700; color:#fff; text-transform:uppercase; letter-spacing:0.1em;">Monitoreo Activo</span>
+                    </div>
+                </div>
+
+                <!-- Gauge -->
+                <div style="padding:0 1rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:0.5rem;">
+                        <div>
+                            <span style="font-size:0.625rem; font-weight:700; color:rgba(178,235,255,.8); text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.25rem;">Índice Operacional</span>
+                            <span style="font-size:3rem; font-weight:800; color:#fff; font-family:'Manrope',sans-serif; line-height:1;">@(resumen?.OrdenesCompletadas > 0 ? Math.Round((decimal)resumen.OrdenesCompletadas / Math.Max(resumen.OrdenesCompletadas + resumen.OrdenenesPendientes + resumen.OrdenesEnProceso, 1) * 100, 1) : 0)<span style="font-size:1.25rem; color:rgba(178,235,255,.6); margin-left:4px;">%</span></span>
+                        </div>
+                        <div style="text-align:right;">
+                            <span style="font-size:0.625rem; font-weight:700; color:rgba(255,255,255,.5); text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.25rem;">Ingresos Hoy</span>
+                            <span style="font-size:0.875rem; font-weight:700; color:#34d399;">Q @resumen?.IngresosHoy.ToString("N2")</span>
+                        </div>
+                    </div>
+                    <!-- Barra de segmentos -->
+                    <div style="height:2.5rem; display:flex; border-radius:0.75rem; overflow:hidden; background:rgba(0,0,0,.2); padding:4px; border:1px solid rgba(255,255,255,.05); margin-bottom:0.75rem;">
+                        @{ var total = Math.Max((resumen?.OrdenesCompletadas ?? 0) + (resumen?.OrdenenesPendientes ?? 0) + (resumen?.OrdenesEnProceso ?? 0), 1); }
+                        <div style="height:100%; background:#ba1a1a; border-radius:0.5rem 0 0 0.5rem; width:@(resumen?.OrdenenesPendientes * 100 / total)%;"></div>
+                        <div style="height:100%; background:#f97316; width:@(resumen?.OrdenesEnProceso * 100 / total)%;"></div>
+                        <div style="height:100%; background:#b2ebff; border-radius:0 0.5rem 0.5rem 0; width:@(resumen?.OrdenesCompletadas * 100 / total)%;"></div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:0.5rem;">
+                        <div style="text-align:center;">
+                            <p style="font-size:0.5625rem; font-weight:700; color:rgba(255,255,255,.4); text-transform:uppercase; margin:0 0 2px;">Pendientes</p>
+                            <p style="font-size:0.875rem; font-weight:700; color:#fff; margin:0;">@resumen?.OrdenenesPendientes</p>
+                        </div>
+                        <div style="text-align:center; border-left:1px solid rgba(255,255,255,.05);">
+                            <p style="font-size:0.5625rem; font-weight:700; color:rgba(255,255,255,.4); text-transform:uppercase; margin:0 0 2px;">En Proceso</p>
+                            <p style="font-size:0.875rem; font-weight:700; color:#fff; margin:0;">@resumen?.OrdenesEnProceso</p>
+                        </div>
+                        <div style="text-align:center; border-left:1px solid rgba(255,255,255,.05);">
+                            <p style="font-size:0.5625rem; font-weight:700; color:rgba(255,255,255,.4); text-transform:uppercase; margin:0 0 2px;">Completadas</p>
+                            <p style="font-size:0.875rem; font-weight:700; color:#fff; margin:0;">@resumen?.OrdenesCompletadas</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI Cards -->
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+                    <div style="background:rgba(255,255,255,.05); border-radius:1rem; padding:1rem; border:1px solid rgba(255,255,255,.1);">
+                        <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b2ebff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            <span style="font-size:0.5625rem; font-weight:700; color:#b2ebff; text-transform:uppercase; letter-spacing:0.05em;">Órdenes Hoy</span>
+                        </div>
+                        <p style="font-size:1.5rem; font-weight:800; color:#fff; font-family:'Manrope',sans-serif; margin:0;">@resumen?.OrdenesHoy</p>
+                        <div style="height:4px; background:rgba(255,255,255,.1); border-radius:999px; margin-top:0.75rem; overflow:hidden;">
+                            <div style="background:#b2ebff; height:100%; width:70%;"></div>
+                        </div>
+                    </div>
+                    <div style="background:rgba(255,255,255,.05); border-radius:1rem; padding:1rem; border:1px solid rgba(255,255,255,.1);">
+                        <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                            <span style="font-size:0.5625rem; font-weight:700; color:#f97316; text-transform:uppercase; letter-spacing:0.05em;">Clientes Activos</span>
+                        </div>
+                        <p style="font-size:1.5rem; font-weight:800; color:#fff; font-family:'Manrope',sans-serif; margin:0;">@resumen?.ClientesActivos</p>
+                        <div style="height:4px; background:rgba(255,255,255,.1); border-radius:999px; margin-top:0.75rem; overflow:hidden;">
+                            <div style="background:#f97316; height:100%; width:45%;"></div>
+                        </div>
+                    </div>
+                    <div style="grid-column:1/-1;">
+                        <button style="width:100%; background:#b2ebff; color:#004d5e; font-weight:700; font-size:0.75rem; padding:0.75rem; border-radius:0.75rem; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:0.5rem; box-shadow:0 8px 20px rgba(0,0,0,.2);">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                            GENERAR REPORTE
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tarjetas de resumen del mes -->
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:1.5rem; margin-bottom:2rem;">
+            <div style="background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                <span style="font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#3f484d;">Ingresos del Mes</span>
+                <p style="font-size:1.75rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:0.5rem 0 0;">Q @resumen?.IngresosMes.ToString("N0")</p>
+                <p style="font-size:0.625rem; color:#16a34a; font-weight:700; margin:4px 0 0; display:flex; align-items:center; gap:4px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                    @resumen?.OrdenesMes órdenes completadas
+                </p>
+            </div>
+            <div style="background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                <span style="font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#3f484d;">Productos Activos</span>
+                <p style="font-size:1.75rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:0.5rem 0 0;">@resumen?.ProductosActivos</p>
+                <p style="font-size:0.625rem; color:#3f484d; font-weight:700; margin:4px 0 0;">@resumen?.ProductosBajoStock bajo stock</p>
+            </div>
+            <div style="background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                <span style="font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#3f484d;">Clientes Activos</span>
+                <p style="font-size:1.75rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:0.5rem 0 0;">@resumen?.ClientesActivos</p>
+                <p style="font-size:0.625rem; color:#3f484d; font-weight:700; margin:4px 0 0;">en base de datos</p>
+            </div>
+            <div style="background:#13677b; border-radius:1rem; padding:1.5rem; box-shadow:0 8px 24px rgba(19,103,123,.25);">
+                <span style="font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#9ce2fa;">Órdenes Este Mes</span>
+                <p style="font-size:1.75rem; font-weight:800; color:#fff; font-family:'Manrope',sans-serif; margin:0.5rem 0 0;">@resumen?.OrdenesMes</p>
+                <p style="font-size:0.625rem; color:#9ce2fa; font-weight:500; margin:4px 0 0;">@resumen?.OrdenesHoy hoy</p>
+            </div>
+        </div>
+
+        <!-- Tabla de actividad -->
+        <div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:1rem;">
+                <div>
+                    <h3 style="font-size:1.125rem; font-weight:800; color:#191c1e; font-family:'Manrope',sans-serif; margin:0 0 0.25rem;">Registro de Actividad</h3>
+                    <p style="font-size:0.75rem; color:#3f484d; margin:0;">Órdenes de trabajo recientes del sistema.</p>
+                </div>
+                <div style="display:flex; gap:0.5rem;">
+                    <button style="display:flex; align-items:center; gap:0.5rem; background:rgba(224,227,229,.5); padding:0.5rem 1rem; border-radius:0.75rem; font-size:0.75rem; font-weight:700; color:#191c1e; border:none; cursor:pointer;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                        Filtrar
+                    </button>
+                    <button style="display:flex; align-items:center; gap:0.5rem; background:rgba(224,227,229,.5); padding:0.5rem 1rem; border-radius:0.75rem; font-size:0.75rem; font-weight:700; color:#191c1e; border:none; cursor:pointer;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Exportar
+                    </button>
+                </div>
+            </div>
+
+            <div style="background:#fff; border-radius:1rem; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                <table style="width:100%; text-align:left; border-collapse:collapse;">
+                    <thead>
+                        <tr style="background:rgba(236,238,240,.5); border-bottom:1px solid rgba(191,200,205,.1);">
+                            <th style="padding:1rem 1.5rem; font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.1em;"># Orden</th>
+                            <th style="padding:1rem 1.5rem; font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.1em;">Fecha</th>
+                            <th style="padding:1rem 1.5rem; font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.1em;">Cliente</th>
+                            <th style="padding:1rem 1.5rem; font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.1em;">Total</th>
+                            <th style="padding:1rem 1.5rem; font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.1em;">Prioridad</th>
+                            <th style="padding:1rem 1.5rem; font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.1em;">Estado</th>
+                            <th style="padding:1rem 1.5rem; font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.1em; text-align:center;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!ordenes.Any())
+                        {
+                            <tr>
+                                <td colspan="7" style="padding:3rem; text-align:center; color:#70787e; font-size:0.875rem;">
+                                    No hay órdenes registradas aún.
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var orden in ordenes)
+                        {
+                            <tr style="border-top:1px solid rgba(236,238,240,1); transition:background .15s;" onmouseover="this.style.background='#f2f4f6'" onmouseout="this.style.background='transparent'">
+                                <td style="padding:1rem 1.5rem;">
+                                    <span style="font-size:0.75rem; font-weight:700; color:#004d5e; font-family:monospace;">@orden.Numero</span>
+                                </td>
+                                <td style="padding:1rem 1.5rem;">
+                                    <p style="font-size:0.75rem; color:#191c1e; margin:0;">@orden.FechaCreacion.ToString("dd MMM yyyy")</p>
+                                    <p style="font-size:0.625rem; color:#3f484d; margin:0;">@orden.FechaCreacion.ToString("HH:mm")</p>
+                                </td>
+                                <td style="padding:1rem 1.5rem;">
+                                    <div style="display:flex; align-items:center; gap:0.5rem;">
+                                        <div style="width:1.5rem; height:1.5rem; border-radius:0.25rem; background:#e0e3e5; display:flex; align-items:center; justify-content:center; font-size:0.5625rem; font-weight:700; color:#48626f;">
+                                            @(orden.Cliente != null ? $"{orden.Cliente.PrimerNombre[0]}{orden.Cliente.PrimerApellido[0]}" : "?")
+                                        </div>
+                                        <span style="font-size:0.75rem; color:#191c1e;">@(orden.Cliente != null ? $"{orden.Cliente.PrimerNombre} {orden.Cliente.PrimerApellido}" : "—")</span>
+                                    </div>
+                                </td>
+                                <td style="padding:1rem 1.5rem;">
+                                    <span style="font-size:0.75rem; font-weight:700; color:#191c1e;">Q @orden.TotalMonto?.ToString("N2")</span>
+                                </td>
+                                <td style="padding:1rem 1.5rem;">
+                                    @{
+                                        var (prioBg, prioColor) = orden.Prioridad?.ToLower() switch
+                                        {
+                                            "alta" or "urgente" => ("#ffdad6", "#93000a"),
+                                            "media" => ("#cbe7f6", "#4e6875"),
+                                            _ => ("#eceef0", "#3f484d")
+                                        };
+                                    }
+                                    <span style="display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:0.625rem; font-weight:700; background:@prioBg; color:@prioColor; text-transform:uppercase; letter-spacing:0.05em;">@orden.Prioridad</span>
+                                </td>
+                                <td style="padding:1rem 1.5rem;">
+                                    @{
+                                        var (estBg, estColor) = orden.Estado?.ToLower() switch
+                                        {
+                                            "entregado" or "completado" => ("#dcfce7", "#166534"),
+                                            "en_proceso" => ("#cbe7f6", "#004d5e"),
+                                            "pendiente" => ("#fef9c3", "#854d0e"),
+                                            _ => ("#eceef0", "#3f484d")
+                                        };
+                                    }
+                                    <span style="display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:0.625rem; font-weight:700; background:@estBg; color:@estColor; text-transform:uppercase; letter-spacing:0.05em;">@orden.Estado</span>
+                                </td>
+                                <td style="padding:1rem 1.5rem; text-align:center;">
+                                    <div style="display:flex; justify-content:center; gap:0.5rem;">
+                                        <button style="padding:0.375rem; color:#004d5e; background:none; border:none; cursor:pointer; border-radius:0.5rem;" title="Ver">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        </button>
+                                        <button style="padding:0.375rem; color:#3f484d; background:none; border:none; cursor:pointer; border-radius:0.5rem;" title="Editar">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <!-- Pie de tabla -->
+                <div style="background:#fff; padding:1rem 1.5rem; border-top:1px solid #eceef0; display:flex; align-items:center; justify-content:space-between;">
+                    <span style="font-size:0.75rem; color:#3f484d;">Mostrando <strong>@ordenes.Count</strong> de <strong>@totalOrdenes</strong> órdenes</span>
+                    <div style="display:flex; align-items:center; gap:1rem;">
+                        <button style="font-size:0.75rem; font-weight:700; color:#70787e; background:none; border:none; cursor:pointer;" disabled="@(paginaActual == 1)" @onclick="PaginaAnterior">Anterior</button>
+                        <span style="font-size:0.75rem; font-weight:700; color:#004d5e;">Página @paginaActual</span>
+                        <button style="font-size:0.75rem; font-weight:700; color:#004d5e; background:none; border:none; cursor:pointer;" @onclick="PaginaSiguiente">Siguiente</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</main>
+
+@code {
+    private ResumenDashboard? resumen;
+    private List<OrdenTrabajo> ordenes = new();
+    private bool cargando = true;
+    private int paginaActual = 1;
+    private int totalOrdenes = 0;
+    private const int PorPagina = 10;
+
+    protected override async Task OnInitializedAsync()
+    {
+        resumen = await DashboardService.ObtenerResumenAsync();
+        await CargarOrdenesAsync();
+        cargando = false;
+    }
+
+    private async Task CargarOrdenesAsync()
+    {
+        var todas = await OrdenService.ObtenerTodosAsync();
+        totalOrdenes = todas.Count;
+        ordenes = todas.Skip((paginaActual - 1) * PorPagina).Take(PorPagina).ToList();
+    }
+
+    private async Task PaginaAnterior()
+    {
+        if (paginaActual > 1)
+        {
+            paginaActual--;
+            await CargarOrdenesAsync();
+        }
+    }
+
+    private async Task PaginaSiguiente()
+    {
+        if (paginaActual * PorPagina < totalOrdenes)
+        {
+            paginaActual++;
+            await CargarOrdenesAsync();
+        }
+    }
+}
