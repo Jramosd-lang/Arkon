@@ -1,0 +1,15 @@
+using Entidades;
+
+namespace LogicaNegocio.Interfaces
+{
+    public interface IProductoService
+    {
+        Task<List<Producto>> ObtenerTodosAsync();
+        Task<Producto?> ObtenerPorIdAsync(int id);
+        Task<List<Producto>> BuscarAsync(string termino);
+        Task<List<Producto>> ObtenerActivosAsync();
+        Task<Producto> CrearAsync(Producto producto);
+        Task<Producto> ActualizarAsync(Producto producto);
+        Task EliminarAsync(int id);
+    }
+}
