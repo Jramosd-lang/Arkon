@@ -80,7 +80,7 @@
                                 <p style="font-size:0.75rem; color:#ba1a1a; margin:0 0 0.75rem;">@mensajeError</p>
                             }
                             <div style="display:flex; gap:0.75rem; justify-content:flex-end;">
-                                <button @onclick="() => { mostrarFormUsuario = false; mensajeError = \"\"; }" style="padding:0.5rem 1rem; background:#eceef0; color:#191c1e; font-size:0.875rem; font-weight:600; border:none; border-radius:0.5rem; cursor:pointer;">Cancelar</button>
+                                <button @onclick="CancelarFormUsuario" style="padding:0.5rem 1rem; background:#eceef0; color:#191c1e; font-size:0.875rem; font-weight:600; border:none; border-radius:0.5rem; cursor:pointer;">Cancelar</button>
                                 <button @onclick="GuardarUsuarioAsync" style="padding:0.5rem 1rem; background:#004d5e; color:#fff; font-size:0.875rem; font-weight:600; border:none; border-radius:0.5rem; cursor:pointer;">Guardar</button>
                             </div>
                         </div>
@@ -337,6 +337,12 @@
     {
         await CategoriaService.EliminarAsync(id);
         categorias = await CategoriaService.ObtenerTodasAsync();
+    }
+
+    private void CancelarFormUsuario()
+    {
+        mostrarFormUsuario = false;
+        mensajeError = string.Empty;
     }
 
     private async Task GuardarUsuarioAsync()

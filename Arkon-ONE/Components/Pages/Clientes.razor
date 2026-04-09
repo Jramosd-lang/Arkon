@@ -69,7 +69,7 @@
                         <p style="font-size:0.75rem; color:#ba1a1a; margin:0 0 0.75rem;">@mensajeError</p>
                     }
                     <div style="display:flex; justify-content:flex-end; gap:0.75rem;">
-                        <button @onclick="() => { mostrarFormCliente = false; mensajeError = \"\"; }" style="padding:0.625rem 1.25rem; background:#eceef0; color:#191c1e; font-weight:600; font-size:0.875rem; border:none; border-radius:0.5rem; cursor:pointer;">Cancelar</button>
+                        <button @onclick="CancelarFormCliente" style="padding:0.625rem 1.25rem; background:#eceef0; color:#191c1e; font-weight:600; font-size:0.875rem; border:none; border-radius:0.5rem; cursor:pointer;">Cancelar</button>
                         <button @onclick="GuardarClienteAsync" style="padding:0.625rem 1.25rem; background:#004d5e; color:#fff; font-weight:600; font-size:0.875rem; border:none; border-radius:0.5rem; cursor:pointer;">Guardar Cliente</button>
                     </div>
                 </div>
@@ -289,6 +289,12 @@
             .Skip((paginaActual - 1) * PorPagina)
             .Take(PorPagina)
             .ToList();
+    }
+
+    private void CancelarFormCliente()
+    {
+        mostrarFormCliente = false;
+        mensajeError = string.Empty;
     }
 
     private async Task GuardarClienteAsync()
