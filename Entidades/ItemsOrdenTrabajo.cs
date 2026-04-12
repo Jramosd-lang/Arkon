@@ -32,6 +32,9 @@ namespace Entidades
         [Column("estado")]
         public string Estado { get; set; } = string.Empty;
 
+        [Column("producto_id")]
+        public int? ProductoId { get; set; }
+
         [Column("orden_trabajo_id")]
         public int OrdenTrabajoId { get; set; }
 

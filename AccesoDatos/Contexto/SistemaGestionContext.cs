@@ -31,6 +31,7 @@ namespace AccesoDatos.Contexto
         public DbSet<Usuario> Usuarios { get; set; }
         public DbSet<VarianteProducto> VariantesProductos { get; set; }
         public DbSet<ZonaHoraria> ZonasHorarias { get; set; }
+        public DbSet<ConfiguracionEmpresa> ConfiguracionEmpresa { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

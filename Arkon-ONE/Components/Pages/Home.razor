@@ -4,16 +4,11 @@
 @inject NavigationManager Nav
 
 <style>
-    .home-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:1.25rem; margin-bottom:2rem; }
     .home-split { display:grid; grid-template-columns:2fr 1fr; gap:1.5rem; margin-bottom:1.5rem; }
     .home-charts { display:grid; grid-template-columns:2fr 1fr; gap:1.5rem; margin-bottom:1.5rem; }
     .home-charts2 { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:1.5rem; }
-    @@media (max-width: 1100px) { .home-grid { grid-template-columns:repeat(2, 1fr); } .home-split, .home-charts, .home-charts2 { grid-template-columns:1fr; } }
-    @@media (max-width: 600px) { .home-grid { grid-template-columns:1fr; } .home-title { font-size:1.5rem !important; } }
-    .kpi-card { background:#fff; padding:1.25rem; border-radius:1rem; box-shadow:0 1px 4px rgba(0,0,0,.06); display:flex; flex-direction:column; gap:0.75rem; }
-    .kpi-icon { width:2.5rem; height:2.5rem; border-radius:0.625rem; display:flex; align-items:center; justify-content:center; }
-    .kpi-value { font-size:1.75rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:0; line-height:1; }
-    .kpi-label { font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; margin:0; }
+    @@media (max-width: 1100px) { .home-split, .home-charts, .home-charts2 { grid-template-columns:1fr; } }
+    @@media (max-width: 600px) { .home-title { font-size:1.5rem !important; } }
     .chart-card { background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06); }
     .chart-title { font-size:0.9375rem; font-weight:800; color:#0f172a; font-family:'Manrope',sans-serif; margin:0 0 0.25rem; }
     .chart-sub { font-size:0.6875rem; color:#64748b; margin:0 0 1rem; }
@@ -42,49 +37,38 @@
         }
         else
         {
-            <div class="home-grid">
-                <div class="kpi-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <p class="kpi-label">Ingresos Hoy</p>
-                        <div class="kpi-icon" style="background:#b2ebff; color:#004d5e;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                        </div>
-                    </div>
-                    <p class="kpi-value">Q @resumen.IngresosHoy.ToString("N2")</p>
-                    <p style="font-size:0.6875rem; color:#64748b; margin:0;">@resumen.OrdenesHoy órdenes hoy</p>
+            <!-- KPIs: layout asimétrico intencionalmente para romper la monotonía -->
+            <div style="display:grid; grid-template-columns:1.3fr 1fr 0.8fr 0.9fr; gap:1rem; margin-bottom:2rem;">
+
+                <!-- Card principal: ingresos hoy, más ancha y con fondo sólido -->
+                <div style="background:#004d5e; padding:1.5rem; border-radius:0.875rem; color:#fff; position:relative; overflow:hidden;">
+                    <div style="position:absolute; bottom:-20px; right:-10px; width:90px; height:90px; border-radius:50%; background:rgba(255,255,255,.06);"></div>
+                    <p style="font-size:0.6875rem; font-weight:600; color:rgba(255,255,255,.6); margin:0 0 0.75rem; text-transform:uppercase; letter-spacing:0.06em;">Hoy</p>
+                    <p style="font-size:2rem; font-weight:800; font-family:'Manrope',sans-serif; margin:0; line-height:1;">$ @resumen.IngresosHoy.ToString("N0")</p>
+                    <p style="font-size:0.6875rem; color:rgba(255,255,255,.55); margin:0.5rem 0 0;">@resumen.OrdenesHoy orden(es)</p>
                 </div>
 
-                <div class="kpi-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <p class="kpi-label">Ingresos Mes</p>
-                        <div class="kpi-icon" style="background:#dcfce7; color:#16a34a;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-                        </div>
-                    </div>
-                    <p class="kpi-value">Q @resumen.IngresosMes.ToString("N2")</p>
-                    <p style="font-size:0.6875rem; color:#64748b; margin:0;">@resumen.OrdenesMes órdenes este mes</p>
+                <!-- Ingresos mes: fondo blanco, borde izquierdo de color -->
+                <div style="background:#fff; padding:1.25rem; border-radius:0.875rem; border-left:4px solid #16a34a; box-shadow:0 1px 3px rgba(0,0,0,.04);">
+                    <p style="font-size:0.6875rem; font-weight:600; color:#64748b; margin:0 0 0.625rem;">Mes actual</p>
+                    <p style="font-size:1.5rem; font-weight:800; color:#0f172a; font-family:'Manrope',sans-serif; margin:0; line-height:1;">$ @resumen.IngresosMes.ToString("N0")</p>
+                    <p style="font-size:0.625rem; color:#16a34a; font-weight:600; margin:0.375rem 0 0;">@resumen.OrdenesMes completadas</p>
                 </div>
 
-                <div class="kpi-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <p class="kpi-label">Clientes Activos</p>
-                        <div class="kpi-icon" style="background:#fef3c7; color:#d97706;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                        </div>
-                    </div>
-                    <p class="kpi-value">@resumen.ClientesActivos</p>
-                    <p style="font-size:0.6875rem; color:#64748b; margin:0;">Total registrados</p>
+                <!-- Clientes: compacta -->
+                <div style="background:#fff; padding:1.25rem; border-radius:0.875rem; box-shadow:0 1px 3px rgba(0,0,0,.04); display:flex; flex-direction:column; justify-content:center;">
+                    <p style="font-size:0.625rem; font-weight:600; color:#64748b; margin:0 0 0.375rem;">Clientes</p>
+                    <p style="font-size:1.75rem; font-weight:800; color:#0f172a; font-family:'Manrope',sans-serif; margin:0; line-height:1;">@resumen.ClientesActivos</p>
                 </div>
 
-                <div class="kpi-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <p class="kpi-label">Productos</p>
-                        <div class="kpi-icon" style="background:#ede9fe; color:#7c3aed;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-                        </div>
-                    </div>
-                    <p class="kpi-value">@resumen.ProductosActivos</p>
-                    <p style="font-size:0.6875rem; color:@(resumen.ProductosBajoStock > 0 ? "#ba1a1a" : "#64748b"); margin:0;">@resumen.ProductosBajoStock con bajo stock</p>
+                <!-- Productos: alerta si hay bajo stock -->
+                <div style="background:@(resumen.ProductosBajoStock > 0 ? "#fef2f2" : "#fff"); padding:1.25rem; border-radius:0.875rem; box-shadow:0 1px 3px rgba(0,0,0,.04); display:flex; flex-direction:column; justify-content:center;">
+                    <p style="font-size:0.625rem; font-weight:600; color:#64748b; margin:0 0 0.375rem;">Productos</p>
+                    <p style="font-size:1.75rem; font-weight:800; color:#0f172a; font-family:'Manrope',sans-serif; margin:0; line-height:1;">@resumen.ProductosActivos</p>
+                    @if (resumen.ProductosBajoStock > 0)
+                    {
+                        <p style="font-size:0.5625rem; color:#dc2626; font-weight:700; margin:0.375rem 0 0;">@resumen.ProductosBajoStock bajo stock</p>
+                    }
                 </div>
             </div>
 
@@ -94,11 +78,11 @@
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.5rem;">
                         <div>
                             <h3 class="chart-title">Tendencia de ingresos</h3>
-                            <p class="chart-sub">Últimos 30 días • Total: Q @graficas.IngresosUltimos30Dias.Sum(p => p.Valor).ToString("N2")</p>
+                            <p class="chart-sub">Últimos 30 días • Total: $ @graficas.IngresosUltimos30Dias.Sum(p => p.Valor).ToString("N2")</p>
                         </div>
                         <div style="text-align:right;">
                             <p style="font-size:0.625rem; font-weight:700; color:#16a34a; margin:0;">MÁX DIARIO</p>
-                            <p style="font-size:0.9375rem; font-weight:800; color:#004d5e; margin:0;">Q @(graficas.IngresosUltimos30Dias.Any() ? graficas.IngresosUltimos30Dias.Max(p => p.Valor).ToString("N0") : "0")</p>
+                            <p style="font-size:0.9375rem; font-weight:800; color:#004d5e; margin:0;">$ @(graficas.IngresosUltimos30Dias.Any() ? graficas.IngresosUltimos30Dias.Max(p => p.Valor).ToString("N0") : "0")</p>
                         </div>
                     </div>
                     @((MarkupString)BuildLineChart(graficas.IngresosUltimos30Dias, "#004d5e", "#b2ebff", 720, 160))
@@ -121,7 +105,7 @@
                                 <div>
                                     <div style="display:flex; justify-content:space-between; font-size:0.6875rem; margin-bottom:0.25rem;">
                                         <span style="color:#0f172a; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%;">@p.Producto</span>
-                                        <span style="color:#004d5e; font-weight:700;">Q @p.IngresoTotal.ToString("N0")</span>
+                                        <span style="color:#004d5e; font-weight:700;">$ @p.IngresoTotal.ToString("N0")</span>
                                     </div>
                                     <div style="height:8px; background:#f1f5f9; border-radius:999px; overflow:hidden;">
                                         <div style="height:100%; width:@(pct)%; background:linear-gradient(90deg,#004d5e,#13677b); border-radius:999px;"></div>
@@ -210,7 +194,7 @@
                                         <p style="font-size:0.6875rem; color:#64748b; margin:0;">@(o.Cliente?.PrimerNombre ?? "Sin cliente") • @o.FechaCreacion.ToString("dd MMM HH:mm")</p>
                                     </div>
                                     <div style="text-align:right;">
-                                        <p style="font-size:0.8125rem; font-weight:700; color:#004d5e; margin:0;">Q @(o.TotalMonto?.ToString("N2") ?? "0.00")</p>
+                                        <p style="font-size:0.8125rem; font-weight:700; color:#004d5e; margin:0;">$ @(o.TotalMonto?.ToString("N2") ?? "0.00")</p>
                                         <span style="font-size:0.5625rem; padding:0.125rem 0.5rem; border-radius:9999px; font-weight:700; text-transform:uppercase; background:@EstadoColor(o.Estado).bg; color:@EstadoColor(o.Estado).fg;">@o.Estado</span>
                                     </div>
                                 </div>
@@ -320,8 +304,8 @@
             var gy = padT + plotH * g / 4.0;
             sb.Append($"<line x1='{padL}' y1='{F(gy)}' x2='{padL + plotW}' y2='{F(gy)}' stroke='#e2e8f0' stroke-width='1' />");
         }
-        sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='9' fill='#94a3b8' text-anchor='end'>Q{max.ToString("N0")}</text>");
-        sb.Append($"<text x='{padL - 4}' y='{padT + plotH}' font-size='9' fill='#94a3b8' text-anchor='end'>Q0</text>");
+        sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='9' fill='#94a3b8' text-anchor='end'>${max.ToString("N0")}</text>");
+        sb.Append($"<text x='{padL - 4}' y='{padT + plotH}' font-size='9' fill='#94a3b8' text-anchor='end'}>$0</text>");
         sb.Append($"<polygon points='{area.ToString().TrimEnd()}' fill='{fill}' opacity='0.35' />");
         sb.Append($"<polyline points='{points.ToString().TrimEnd()}' fill='none' stroke='{stroke}' stroke-width='2' stroke-linejoin='round' />");
 
@@ -355,7 +339,7 @@
             var gy = padT + plotH * g / 4.0;
             sb.Append($"<line x1='{padL}' y1='{F(gy)}' x2='{padL + plotW}' y2='{F(gy)}' stroke='#e2e8f0' stroke-width='1' />");
         }
-        sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='9' fill='#94a3b8' text-anchor='end'>Q{max.ToString("N0")}</text>");
+        sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='9' fill='#94a3b8' text-anchor='end'>${max.ToString("N0")}</text>");
 
         for (int i = 0; i < n; i++)
         {

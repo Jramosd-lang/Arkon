@@ -50,6 +50,12 @@ namespace Entidades
         [Column("anticipo_pagado", TypeName = "numeric(12,2)")]
         public decimal? AnticipoPagado { get; set; }
 
+        [Column("iva_porcentaje", TypeName = "numeric(5,2)")]
+        public decimal? IvaPorcentaje { get; set; }
+
+        [Column("iva_monto", TypeName = "numeric(12,2)")]
+        public decimal? IvaMonto { get; set; }
+
         [Column("total_monto", TypeName = "numeric(12,2)")]
         public decimal? TotalMonto { get; set; }
 

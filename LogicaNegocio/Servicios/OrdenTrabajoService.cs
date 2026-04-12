@@ -69,7 +69,53 @@ namespace LogicaNegocio.Servicios
             orden.Numero = await GenerarNumeroOrdenAsync();
             _context.OrdenesTrabajo.Add(orden);
             await _context.SaveChangesAsync();
+
+            // Descontar stock si es venta/encargo (no cotización) y los items tienen ProductoId
+            if (orden.TipoOrden != "cotizacion")
+            {
+                await DescontarStockAsync(orden);
+            }
+
             return orden;
+        }
+
+        private async Task DescontarStockAsync(OrdenTrabajo orden)
+        {
+            foreach (var item in orden.ItemsOrdenTrabajo)
+            {
+                if (item.ProductoId is null) continue;
+
+                // Buscar variante principal del producto
+                var variante = await _context.VariantesProductos
+                    .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == "activo")
+                    .FirstOrDefaultAsync();
+
+                if (variante is null) continue;
+
+                // Buscar existencia de esa variante
+                var existencia = await _context.ExistenciasInventario
+                    .FirstOrDefaultAsync(e => e.VarianteId == variante.Id);
+
+                if (existencia is null) continue;
+
+                // Registrar movimiento de salida
+                var movimiento = new MovimientoInventario
+                {
+                    ExistenciaId = existencia.Id,
+                    Cantidad = item.Cantidad,
+                    TipoMovimiento = "salida",
+                    TipoReferencia = "orden_trabajo",
+                    Observaciones = $"Venta {orden.Numero} - {item.Descripcion}",
+                    UsuarioId = orden.UsuarioId,
+                    FechaMovimiento = DateTime.UtcNow
+                };
+                _context.MovimientosInventario.Add(movimiento);
+
+                existencia.CantidadDisponible -= item.Cantidad;
+                if (existencia.CantidadDisponible < 0) existencia.CantidadDisponible = 0;
+                existencia.FechaActualizacion = DateTime.UtcNow;
+            }
+            await _context.SaveChangesAsync();
         }
 
         public async Task<OrdenTrabajo> ActualizarAsync(OrdenTrabajo orden)
