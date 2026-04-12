@@ -13,4 +13,27 @@ namespace LogicaNegocio.DTOs
         public int OrdenesEnProceso { get; set; }
         public int OrdenesCompletadas { get; set; }
     }
+
+    public class PuntoSerie
+    {
+        public string Etiqueta { get; set; } = string.Empty;
+        public decimal Valor { get; set; }
+    }
+
+    public class VentaProducto
+    {
+        public string Producto { get; set; } = string.Empty;
+        public int CantidadVendida { get; set; }
+        public decimal IngresoTotal { get; set; }
+        public int NumeroOrdenes { get; set; }
+    }
+
+    public class GraficasDashboard
+    {
+        public List<PuntoSerie> IngresosUltimos30Dias { get; set; } = new();
+        public List<PuntoSerie> IngresosUltimos12Meses { get; set; } = new();
+        public List<VentaProducto> TopProductos { get; set; } = new();
+        public List<PuntoSerie> OrdenesPorTipo { get; set; } = new();
+        public List<PuntoSerie> OrdenesPorPrioridad { get; set; } = new();
+    }
 }

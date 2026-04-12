@@ -35,6 +35,18 @@ namespace Entidades
         [Column("orden_trabajo_id")]
         public int OrdenTrabajoId { get; set; }
 
+        [MaxLength(30)]
+        [Column("color")]
+        public string? Color { get; set; }
+
+        [MaxLength(500)]
+        [Column("url_imagen_bordado")]
+        public string? UrlImagenBordado { get; set; }
+
+        [MaxLength(500)]
+        [Column("observaciones")]
+        public string? Observaciones { get; set; }
+
         // 🔥 Navegación
 
         public OrdenTrabajo OrdenTrabajo { get; set; } = null!;

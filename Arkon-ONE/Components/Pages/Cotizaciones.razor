@@ -1,0 +1,470 @@
+@page "/cotizaciones"
+@inject IOrdenTrabajoService OrdenTrabajoService
+@inject IProductoService ProductoService
+@inject IClienteService ClienteService
+@inject GlobalState GlobalState
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<style>
+    .cot-grid { display:grid; grid-template-columns:1.2fr 1fr; gap:1.5rem; }
+    @@media (max-width: 1100px) { .cot-grid { grid-template-columns:1fr; } }
+</style>
+
+<main style="min-height:100vh; background:#f7f9fb; font-family:'Inter',sans-serif; padding-top:5rem;">
+    <div style="max-width:1400px; margin:0 auto; padding:1.5rem 2rem;">
+
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:1.75rem; flex-wrap:wrap; gap:1rem;">
+            <div>
+                <p style="font-size:0.625rem; text-transform:uppercase; letter-spacing:0.1em; font-weight:700; color:#3f484d; margin:0;">ERP / Comercial</p>
+                <h1 style="font-size:2rem; font-weight:800; color:#004d5e; margin:4px 0 0; font-family:'Manrope',sans-serif;">Cotizaciones</h1>
+                <p style="font-size:0.8125rem; color:#64748b; margin:4px 0 0;">Presupuestos y proformas para clientes antes de convertir en venta.</p>
+            </div>
+            <button @onclick="NuevaCotizacion" style="display:flex; align-items:center; gap:0.5rem; background:linear-gradient(135deg,#004d5e,#13677b); color:#fff; padding:0.625rem 1.25rem; border-radius:0.625rem; font-weight:700; font-size:0.8125rem; border:none; cursor:pointer; box-shadow:0 6px 16px rgba(0,77,94,.2);">
+                + Nueva cotización
+            </button>
+        </div>
+
+        <!-- Estadísticas rápidas -->
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-bottom:1.5rem;">
+            <div style="background:#fff; padding:1rem 1.25rem; border-radius:0.875rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                <p style="font-size:0.5625rem; font-weight:700; color:#64748b; text-transform:uppercase; margin:0;">Total cotizaciones</p>
+                <p style="font-size:1.5rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:4px 0 0;">@cotizaciones.Count</p>
+            </div>
+            <div style="background:#fff; padding:1rem 1.25rem; border-radius:0.875rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                <p style="font-size:0.5625rem; font-weight:700; color:#64748b; text-transform:uppercase; margin:0;">Abiertas</p>
+                <p style="font-size:1.5rem; font-weight:800; color:#d97706; font-family:'Manrope',sans-serif; margin:4px 0 0;">@cotizaciones.Count(c => c.Estado == "cotizacion")</p>
+            </div>
+            <div style="background:#fff; padding:1rem 1.25rem; border-radius:0.875rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                <p style="font-size:0.5625rem; font-weight:700; color:#64748b; text-transform:uppercase; margin:0;">Convertidas</p>
+                <p style="font-size:1.5rem; font-weight:800; color:#16a34a; font-family:'Manrope',sans-serif; margin:4px 0 0;">@cotizaciones.Count(c => c.Estado == "convertida")</p>
+            </div>
+            <div style="background:linear-gradient(135deg,#004d5e,#13677b); padding:1rem 1.25rem; border-radius:0.875rem; color:#fff; box-shadow:0 8px 24px rgba(0,77,94,.2);">
+                <p style="font-size:0.5625rem; font-weight:700; color:#9ce2fa; text-transform:uppercase; margin:0;">Valor total</p>
+                <p style="font-size:1.5rem; font-weight:800; font-family:'Manrope',sans-serif; margin:4px 0 0;">$ @cotizaciones.Sum(c => c.TotalMonto ?? 0).ToString("N2")</p>
+            </div>
+        </div>
+
+        @if (mostrarForm)
+        {
+            <div style="background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:1.5rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                    <h3 style="font-size:1rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:0;">Nueva cotización</h3>
+                    <button @onclick="CerrarForm" style="background:#eceef0; border:none; padding:0.375rem 0.75rem; border-radius:0.5rem; font-size:0.75rem; font-weight:700; cursor:pointer; color:#3f484d;">Cancelar</button>
+                </div>
+
+                <div class="cot-grid">
+                    <!-- Catálogo de productos -->
+                    <div>
+                        <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Buscar producto</label>
+                        <input @bind="busquedaProducto" @bind:event="oninput" placeholder="Nombre o SKU..." style="width:100%; box-sizing:border-box; background:#f2f4f6; border:none; border-radius:0.5rem; padding:0.625rem 0.75rem; font-size:0.875rem; outline:none; margin-bottom:0.75rem;" />
+                        <div style="max-height:340px; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+                            @foreach (var p in ProductosFiltrados)
+                            {
+                                <button @onclick="() => AgregarItem(p)" style="text-align:left; background:#f7f9fb; border:1px solid #eceef0; padding:0.625rem; border-radius:0.625rem; cursor:pointer;">
+                                    <p style="font-size:0.75rem; font-weight:700; color:#0f172a; margin:0;">@p.Nombre</p>
+                                    <p style="font-size:0.625rem; color:#64748b; margin:2px 0 0;">@p.CodigoSku • $ @p.PrecioBase.ToString("N2")</p>
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Items seleccionados -->
+                    <div>
+                        <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Cliente</label>
+                        <select @bind="clienteSeleccionadoId" style="width:100%; box-sizing:border-box; background:#f2f4f6; border:none; border-radius:0.5rem; padding:0.625rem 0.75rem; font-size:0.875rem; outline:none; margin-bottom:0.75rem;">
+                            <option value="0">— Consumidor final —</option>
+                            @foreach (var c in clientes)
+                            {
+                                <option value="@c.Id">@c.PrimerNombre @c.PrimerApellido</option>
+                            }
+                        </select>
+
+                        <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Válida hasta</label>
+                        <input type="date" @bind="validaHasta" style="width:100%; box-sizing:border-box; background:#f2f4f6; border:none; border-radius:0.5rem; padding:0.625rem 0.75rem; font-size:0.875rem; outline:none; margin-bottom:0.75rem;" />
+
+                        <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Notas / condiciones</label>
+                        <textarea @bind="notas" placeholder="Entrega en 3-5 días hábiles, precios sujetos a cambio sin previo aviso..." style="width:100%; box-sizing:border-box; background:#f2f4f6; border:none; border-radius:0.5rem; padding:0.625rem 0.75rem; font-size:0.75rem; outline:none; resize:vertical; min-height:60px; margin-bottom:0.75rem;"></textarea>
+
+                        <p style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; margin:0.5rem 0 0.375rem;">Items (@items.Count)</p>
+                        <div style="display:flex; flex-direction:column; gap:0.375rem; max-height:220px; overflow-y:auto;">
+                            @if (!items.Any())
+                            {
+                                <p style="font-size:0.75rem; color:#94a3b8; text-align:center; padding:1rem 0;">Agrega productos al listado</p>
+                            }
+                            @foreach (var it in items)
+                            {
+                                <div style="background:#f7f9fb; padding:0.5rem 0.625rem; border-radius:0.5rem; display:flex; align-items:center; gap:0.5rem;">
+                                    <div style="flex:1; min-width:0;">
+                                        <p style="font-size:0.75rem; font-weight:700; color:#0f172a; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@it.Nombre</p>
+                                        <p style="font-size:0.625rem; color:#64748b; margin:0;">$ @it.PrecioUnitario.ToString("N2") c/u</p>
+                                    </div>
+                                    <button @onclick="() => it.Cantidad = Math.Max(1, it.Cantidad - 1)" style="width:1.5rem; height:1.5rem; background:#eceef0; border:none; border-radius:0.375rem; cursor:pointer; font-weight:700;">−</button>
+                                    <span style="min-width:1.25rem; text-align:center; font-weight:700; font-size:0.75rem;">@it.Cantidad</span>
+                                    <button @onclick="() => it.Cantidad++" style="width:1.5rem; height:1.5rem; background:#eceef0; border:none; border-radius:0.375rem; cursor:pointer; font-weight:700;">+</button>
+                                    <button @onclick="() => items.Remove(it)" style="width:1.5rem; height:1.5rem; background:#fee2e2; color:#b91c1c; border:none; border-radius:0.375rem; cursor:pointer; font-weight:700;">×</button>
+                                </div>
+                            }
+                        </div>
+
+                        <div style="margin-top:0.875rem; padding-top:0.75rem; border-top:1px dashed #cbd5e1; display:flex; justify-content:space-between; font-weight:800; color:#004d5e; font-size:1rem;">
+                            <span>Total</span><span>$ @TotalForm.ToString("N2")</span>
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(mensajeError))
+                        {
+                            <p style="font-size:0.75rem; color:#ba1a1a; margin:0.5rem 0 0;">@mensajeError</p>
+                        }
+
+                        <button @onclick="GuardarCotizacionAsync" disabled="@(!items.Any() || procesando)" style="margin-top:0.75rem; width:100%; padding:0.75rem; background:#004d5e; color:#fff; border:none; border-radius:0.625rem; font-size:0.8125rem; font-weight:800; cursor:pointer; opacity:@((!items.Any() || procesando) ? "0.5" : "1");">
+                            @(procesando ? "Guardando..." : "Guardar cotización")
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Listado -->
+        <section style="background:#fff; border-radius:1rem; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+            <div style="padding:1rem 1.25rem; border-bottom:1px solid #eceef0; display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="font-size:0.9375rem; font-weight:800; color:#0f172a; margin:0;">Cotizaciones registradas</h3>
+                <span style="font-size:0.6875rem; color:#64748b;">@cotizaciones.Count total</span>
+            </div>
+            <div style="overflow-x:auto;">
+                <table style="width:100%; text-align:left; border-collapse:collapse; font-size:0.8125rem;">
+                    <thead>
+                        <tr style="background:rgba(230,232,234,.5);">
+                            <th style="padding:0.875rem 1rem; font-size:0.625rem; font-weight:800; color:#3f484d; text-transform:uppercase;">Número</th>
+                            <th style="padding:0.875rem 1rem; font-size:0.625rem; font-weight:800; color:#3f484d; text-transform:uppercase;">Cliente</th>
+                            <th style="padding:0.875rem 1rem; font-size:0.625rem; font-weight:800; color:#3f484d; text-transform:uppercase;">Fecha</th>
+                            <th style="padding:0.875rem 1rem; font-size:0.625rem; font-weight:800; color:#3f484d; text-transform:uppercase;">Estado</th>
+                            <th style="padding:0.875rem 1rem; font-size:0.625rem; font-weight:800; color:#3f484d; text-transform:uppercase; text-align:right;">Total</th>
+                            <th style="padding:0.875rem 1rem; font-size:0.625rem; font-weight:800; color:#3f484d; text-transform:uppercase; text-align:center;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!cotizaciones.Any())
+                        {
+                            <tr><td colspan="6" style="text-align:center; padding:2rem; color:#70787e;">No hay cotizaciones registradas. Crea una nueva para empezar.</td></tr>
+                        }
+                        @foreach (var c in cotizaciones)
+                        {
+                            <tr style="border-top:1px solid rgba(191,200,205,.15);">
+                                <td style="padding:0.875rem 1rem; font-weight:700; color:#004d5e; font-family:monospace;">@c.Numero</td>
+                                <td style="padding:0.875rem 1rem; color:#191c1e;">@(c.Cliente is null ? "Consumidor final" : $"{c.Cliente.PrimerNombre} {c.Cliente.PrimerApellido}")</td>
+                                <td style="padding:0.875rem 1rem; color:#3f484d; font-size:0.75rem;">@c.FechaCreacion.ToString("dd MMM yyyy")</td>
+                                <td style="padding:0.875rem 1rem;">
+                                    @{
+                                        var (bg, fg) = c.Estado switch
+                                        {
+                                            "convertida" => ("#dcfce7", "#15803d"),
+                                            "expirada" => ("#fee2e2", "#b91c1c"),
+                                            _ => ("#fef3c7", "#92400e")
+                                        };
+                                        var texto = c.Estado == "convertida" ? "Convertida" : c.Estado == "expirada" ? "Expirada" : "Abierta";
+                                    }
+                                    <span style="display:inline-block; padding:3px 10px; background:@bg; color:@fg; font-size:0.625rem; font-weight:700; border-radius:9999px; text-transform:uppercase;">@texto</span>
+                                </td>
+                                <td style="padding:0.875rem 1rem; text-align:right; font-weight:700; color:#004d5e;">$ @(c.TotalMonto?.ToString("N2") ?? "0.00")</td>
+                                <td style="padding:0.875rem 1rem; text-align:center;">
+                                    <div style="display:inline-flex; gap:0.25rem;">
+                                        <button @onclick="() => AbrirVistaAsync(c.Id)" style="padding:0.375rem 0.625rem; background:#b2ebff; color:#004d5e; border:none; border-radius:0.375rem; font-size:0.625rem; font-weight:700; cursor:pointer;">Ver / Imprimir</button>
+                                        @if (c.Estado == "cotizacion")
+                                        {
+                                            <button @onclick="() => ConvertirEnVentaAsync(c.Id)" style="padding:0.375rem 0.625rem; background:#dcfce7; color:#15803d; border:none; border-radius:0.375rem; font-size:0.625rem; font-weight:700; cursor:pointer;">Convertir a venta</button>
+                                            <button @onclick="() => EliminarAsync(c.Id)" style="padding:0.375rem 0.625rem; background:#fee2e2; color:#b91c1c; border:none; border-radius:0.375rem; font-size:0.625rem; font-weight:700; cursor:pointer;">Eliminar</button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        @if (!string.IsNullOrEmpty(mensajeExito))
+        {
+            <div style="position:fixed; bottom:2rem; right:2rem; background:#004d5e; color:#fff; padding:0.875rem 1.25rem; border-radius:0.75rem; font-size:0.8125rem; font-weight:600; box-shadow:0 12px 32px rgba(0,77,94,.35); z-index:200;">@mensajeExito</div>
+        }
+    </div>
+
+    @if (cotizacionVista is not null)
+    {
+        <div style="position:fixed; inset:0; background:rgba(0,31,39,.75); display:flex; align-items:flex-start; justify-content:center; z-index:110; padding:1rem; overflow-y:auto;" @onclick="() => cotizacionVista = null">
+            <div @onclick:stopPropagation="true" style="background:#fff; border-radius:0.75rem; max-width:48rem; width:100%; margin:1rem auto; box-shadow:0 20px 60px rgba(0,0,0,.4);">
+                <div style="padding:0.875rem 1.25rem; border-bottom:1px solid #eceef0; display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; border-radius:0.75rem 0.75rem 0 0;">
+                    <h3 style="font-size:0.875rem; font-weight:800; color:#004d5e; margin:0;">Vista previa • @cotizacionVista.Numero</h3>
+                    <div style="display:flex; gap:0.5rem;">
+                        <button @onclick="ImprimirCotizacionAsync" style="padding:0.5rem 1rem; background:#004d5e; color:#fff; border:none; border-radius:0.5rem; font-size:0.75rem; font-weight:700; cursor:pointer;">Imprimir</button>
+                        <button @onclick="() => cotizacionVista = null" style="padding:0.5rem 0.75rem; background:#eceef0; color:#191c1e; border:none; border-radius:0.5rem; font-size:0.75rem; font-weight:700; cursor:pointer;">Cerrar</button>
+                    </div>
+                </div>
+                <div id="cotizacion-imprimible" style="padding:2.25rem 2.5rem; font-family:'Inter',system-ui,sans-serif; color:#0f172a;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:1.25rem; border-bottom:2px solid #13677b; margin-bottom:1.5rem;">
+                        <div style="display:flex; align-items:center; gap:0.75rem;">
+                            <div style="width:3rem; height:3rem; border-radius:0.75rem; background:linear-gradient(135deg,#004d5e,#13677b); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:1.25rem; font-family:'Manrope',sans-serif;">A1</div>
+                            <div>
+                                <h2 style="font-size:1.25rem; font-weight:800; color:#004d5e; margin:0;">Arkon ONE</h2>
+                                <p style="font-size:0.6875rem; color:#64748b; margin:2px 0 0;">Bordados y confección • Guatemala</p>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <p style="font-size:0.625rem; text-transform:uppercase; letter-spacing:0.08em; color:#64748b; margin:0; font-weight:700;">Cotización</p>
+                            <p style="font-size:1.5rem; font-weight:800; color:#13677b; margin:2px 0 0; font-family:'Manrope',sans-serif;">@cotizacionVista.Numero</p>
+                            <p style="font-size:0.6875rem; color:#64748b; margin:2px 0 0;">@cotizacionVista.FechaCreacion.ToString("dd 'de' MMMM, yyyy")</p>
+                            @if (cotizacionVista.FechaCompromisoEntrega.HasValue)
+                            {
+                                <p style="font-size:0.625rem; color:#d97706; margin:2px 0 0; font-weight:700;">Válida hasta: @cotizacionVista.FechaCompromisoEntrega.Value.ToString("dd/MM/yyyy")</p>
+                            }
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom:1.25rem;">
+                        <p style="font-size:0.625rem; text-transform:uppercase; letter-spacing:0.08em; color:#64748b; margin:0; font-weight:700;">Presentada a</p>
+                        <p style="font-size:0.9375rem; font-weight:700; color:#0f172a; margin:4px 0 0;">@(cotizacionVista.Cliente is null ? "Consumidor final" : $"{cotizacionVista.Cliente.PrimerNombre} {cotizacionVista.Cliente.PrimerApellido}")</p>
+                        @if (cotizacionVista.Cliente is not null)
+                        {
+                            <p style="font-size:0.75rem; color:#3f484d; margin:2px 0 0;">@cotizacionVista.Cliente.Correo • @cotizacionVista.Cliente.Telefono</p>
+                        }
+                    </div>
+
+                    <table style="width:100%; border-collapse:collapse; margin-bottom:1.5rem; font-size:0.75rem;">
+                        <thead>
+                            <tr style="background:#13677b; color:#fff;">
+                                <th style="padding:0.625rem 0.75rem; text-align:left; font-size:0.625rem; text-transform:uppercase;">Descripción</th>
+                                <th style="padding:0.625rem 0.75rem; text-align:center; font-size:0.625rem; text-transform:uppercase; width:60px;">Cant</th>
+                                <th style="padding:0.625rem 0.75rem; text-align:right; font-size:0.625rem; text-transform:uppercase; width:100px;">P. Unit</th>
+                                <th style="padding:0.625rem 0.75rem; text-align:right; font-size:0.625rem; text-transform:uppercase; width:110px;">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var it in cotizacionVista.ItemsOrdenTrabajo)
+                            {
+                                <tr style="border-bottom:1px solid #e2e8f0;">
+                                    <td style="padding:0.625rem 0.75rem; color:#0f172a; font-weight:600;">@it.Descripcion</td>
+                                    <td style="padding:0.625rem 0.75rem; text-align:center;">@it.Cantidad</td>
+                                    <td style="padding:0.625rem 0.75rem; text-align:right;">$ @it.PrecioUnitario.ToString("N2")</td>
+                                    <td style="padding:0.625rem 0.75rem; text-align:right; font-weight:700;">$ @((it.SubtotalMonto ?? it.PrecioUnitario * it.Cantidad).ToString("N2"))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    <div style="display:flex; justify-content:flex-end; margin-bottom:1.5rem;">
+                        <div style="width:260px; font-size:0.8125rem;">
+                            <div style="display:flex; justify-content:space-between; padding:0.375rem 0; color:#3f484d;">
+                                <span>Subtotal</span><span>$ @(cotizacionVista.SubtotalMonto?.ToString("N2") ?? "0.00")</span>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; padding:0.625rem 0; margin-top:0.25rem; border-top:2px solid #13677b; font-weight:800; color:#13677b; font-size:1rem;">
+                                <span>TOTAL</span><span>$ @(cotizacionVista.TotalMonto?.ToString("N2") ?? "0.00")</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(cotizacionVista.Descripcion))
+                    {
+                        <div style="background:#f7f9fb; padding:0.875rem; border-radius:0.5rem; margin-bottom:1rem;">
+                            <p style="font-size:0.625rem; font-weight:700; text-transform:uppercase; color:#64748b; margin:0;">Notas y condiciones</p>
+                            <p style="font-size:0.75rem; color:#3f484d; margin:4px 0 0; white-space:pre-wrap;">@cotizacionVista.Descripcion</p>
+                        </div>
+                    }
+
+                    <div style="padding-top:1rem; border-top:1px dashed #cbd5e1; text-align:center;">
+                        <p style="font-size:0.6875rem; color:#64748b; margin:0;">Esta cotización no constituye una factura. Precios sujetos a confirmación al momento de la compra.</p>
+                        <p style="font-size:0.5625rem; color:#94a3b8; margin:4px 0 0;">Generada el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</main>
+
+@code {
+    private List<OrdenTrabajo> cotizaciones = new();
+    private List<Producto> productos = new();
+    private List<Cliente> clientes = new();
+    private bool mostrarForm = false;
+    private bool procesando = false;
+    private string mensajeError = "";
+    private string mensajeExito = "";
+    private string busquedaProducto = "";
+    private int clienteSeleccionadoId = 0;
+    private DateTime? validaHasta = DateTime.Today.AddDays(15);
+    private string notas = "Precios expresados en quetzales (Q). Entrega en 3-5 días hábiles. Validez de la cotización indicada en el encabezado.";
+    private List<ItemCotizacion> items = new();
+    private OrdenTrabajo? cotizacionVista;
+
+    private IEnumerable<Producto> ProductosFiltrados =>
+        string.IsNullOrWhiteSpace(busquedaProducto)
+            ? productos.Take(20)
+            : productos.Where(p => p.Nombre.Contains(busquedaProducto, StringComparison.OrdinalIgnoreCase)
+                                || (p.CodigoSku ?? "").Contains(busquedaProducto, StringComparison.OrdinalIgnoreCase)).Take(20);
+
+    private decimal TotalForm => items.Sum(i => i.PrecioUnitario * i.Cantidad);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAsync();
+        productos = await ProductoService.ObtenerTodosAsync();
+        clientes = await ClienteService.ObtenerTodosAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        var todas = await OrdenTrabajoService.ObtenerTodosAsync();
+        cotizaciones = todas.Where(o => o.TipoOrden == "cotizacion").ToList();
+    }
+
+    private void NuevaCotizacion()
+    {
+        mostrarForm = true;
+        items = new();
+        clienteSeleccionadoId = 0;
+        validaHasta = DateTime.Today.AddDays(15);
+        mensajeError = "";
+    }
+
+    private void CerrarForm()
+    {
+        mostrarForm = false;
+        items.Clear();
+    }
+
+    private void AgregarItem(Producto p)
+    {
+        var existe = items.FirstOrDefault(i => i.ProductoId == p.Id);
+        if (existe is not null) existe.Cantidad++;
+        else items.Add(new ItemCotizacion { ProductoId = p.Id, Nombre = p.Nombre, PrecioUnitario = p.PrecioBase, Cantidad = 1 });
+    }
+
+    private async Task GuardarCotizacionAsync()
+    {
+        mensajeError = "";
+        if (!items.Any())
+        {
+            mensajeError = "Agrega al menos un producto.";
+            return;
+        }
+        procesando = true;
+        try
+        {
+            var orden = new OrdenTrabajo
+            {
+                ClienteId = clienteSeleccionadoId == 0 ? null : clienteSeleccionadoId,
+                UsuarioId = GlobalState.UsuarioActual?.Id ?? 0,
+                TipoOrden = "cotizacion",
+                Estado = "cotizacion",
+                Prioridad = "normal",
+                MetodoPago = null,
+                SubtotalMonto = TotalForm,
+                DescuentoMonto = 0,
+                AnticipoPagado = 0,
+                TotalMonto = TotalForm,
+                FechaCompromisoEntrega = validaHasta,
+                Descripcion = notas,
+                ItemsOrdenTrabajo = items.Select(i => new ItemOrdenTrabajo
+                {
+                    Descripcion = i.Nombre,
+                    Cantidad = i.Cantidad,
+                    PrecioUnitario = i.PrecioUnitario,
+                    DescuentoMonto = 0,
+                    SubtotalMonto = i.PrecioUnitario * i.Cantidad,
+                    Estado = "cotizacion"
+                }).ToList()
+            };
+            var creada = await OrdenTrabajoService.CrearAsync(orden);
+            mensajeExito = $"Cotización {creada.Numero} guardada.";
+            CerrarForm();
+            await CargarAsync();
+            _ = OcultarToastAsync();
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error: " + ex.Message;
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+
+    private async Task OcultarToastAsync()
+    {
+        await Task.Delay(3500);
+        mensajeExito = "";
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task AbrirVistaAsync(int id)
+    {
+        cotizacionVista = await OrdenTrabajoService.ObtenerPorIdAsync(id);
+    }
+
+    private async Task ImprimirCotizacionAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("arkonPrint.printElementById", "cotizacion-imprimible", $"Cotización {cotizacionVista?.Numero}");
+        }
+        catch { }
+    }
+
+    private async Task ConvertirEnVentaAsync(int id)
+    {
+        var orig = await OrdenTrabajoService.ObtenerPorIdAsync(id);
+        if (orig is null) return;
+
+        // Crear nueva orden tipo venta/encargo a partir de la cotización
+        var nueva = new OrdenTrabajo
+        {
+            ClienteId = orig.ClienteId,
+            UsuarioId = GlobalState.UsuarioActual?.Id ?? orig.UsuarioId,
+            TipoOrden = orig.ClienteId.HasValue ? "encargo" : "venta",
+            Estado = "pendiente",
+            Prioridad = orig.Prioridad,
+            MetodoPago = null,
+            SubtotalMonto = orig.SubtotalMonto,
+            DescuentoMonto = orig.DescuentoMonto,
+            AnticipoPagado = 0,
+            TotalMonto = orig.TotalMonto,
+            FechaCompromisoEntrega = orig.FechaCompromisoEntrega,
+            Descripcion = $"Convertida desde cotización {orig.Numero}",
+            ItemsOrdenTrabajo = orig.ItemsOrdenTrabajo.Select(i => new ItemOrdenTrabajo
+            {
+                Descripcion = i.Descripcion,
+                Cantidad = i.Cantidad,
+                PrecioUnitario = i.PrecioUnitario,
+                DescuentoMonto = i.DescuentoMonto,
+                SubtotalMonto = i.SubtotalMonto,
+                Estado = "pendiente",
+                Color = i.Color,
+                UrlImagenBordado = i.UrlImagenBordado,
+                Observaciones = i.Observaciones
+            }).ToList()
+        };
+        var creada = await OrdenTrabajoService.CrearAsync(nueva);
+
+        // Marcar la cotización original como convertida
+        orig.Estado = "convertida";
+        await OrdenTrabajoService.ActualizarAsync(orig);
+
+        mensajeExito = $"Convertida a orden {creada.Numero}";
+        await CargarAsync();
+        _ = OcultarToastAsync();
+    }
+
+    private async Task EliminarAsync(int id)
+    {
+        await OrdenTrabajoService.EliminarAsync(id);
+        await CargarAsync();
+    }
+
+    private class ItemCotizacion
+    {
+        public int ProductoId { get; set; }
+        public string Nombre { get; set; } = "";
+        public decimal PrecioUnitario { get; set; }
+        public int Cantidad { get; set; }
+    }
+}

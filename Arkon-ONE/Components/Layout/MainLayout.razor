@@ -1,19 +1,72 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@using LogicaNegocio.Servicios
+@inject GlobalState GlobalState
+@inject NavigationManager NavigationManager
+@implements IDisposable
 
-<div class="page">
-    <div class="" style="position: fixed; left: 0; top: 0; z-index: 100;">
-        <NavMenu />
-    </div>
-    <div class="" style="position: fixed; top: 0; left: 50px; right: 0; z-index: 100;">
-        <Header_/>
-    </div>
+@if (esRutaAuth)
+{
     <main>
-        <div class="top-row ">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
-
-        <article class="content" style="padding-left: 50px; padding-top: 10px;">
-            @Body
-        </article>
+        @Body
     </main>
-</div>
+}
+else if (GlobalState.UsuarioActual != null)
+{
+    <div class="page">
+        <div class="" style="position: fixed; left: 0; top: 0; z-index: 100;">
+            <NavMenu />
+        </div>
+        <div class="" style="position: fixed; top: 0; left: 50px; right: 0; z-index: 100;">
+            <Header_/>
+        </div>
+        <main>
+            <div class="top-row ">
+                <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+            </div>
+
+            <article class="content" style="padding-left: 50px; padding-top: 10px;">
+                @Body
+            </article>
+        </main>
+    </div>
+}
+else
+{
+    <div style="display:flex; justify-content:center; align-items:center; height:100vh;">
+        <p>Redirigiendo...</p>
+    </div>
+}
+
+@code {
+    private bool esRutaAuth => 
+        NavigationManager.Uri.Contains("/login", StringComparison.OrdinalIgnoreCase) || 
+        NavigationManager.Uri.Contains("/registro", StringComparison.OrdinalIgnoreCase);
+
+    protected override void OnInitialized()
+    {
+        GlobalState.OnChange += StateHasChanged;
+        NavigationManager.LocationChanged += OnLocationChanged;
+        
+        CheckAuth();
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        CheckAuth();
+        StateHasChanged();
+    }
+
+    private void CheckAuth()
+    {
+        if (GlobalState.UsuarioActual == null && !esRutaAuth)
+        {
+            NavigationManager.NavigateTo("/login");
+        }
+    }
+
+    public void Dispose()
+    {
+        GlobalState.OnChange -= StateHasChanged;
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}

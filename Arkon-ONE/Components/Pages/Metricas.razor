@@ -1,6 +1,8 @@
 @page "/metricas"
 @inject IDashboardService DashboardService
 @inject IOrdenTrabajoService OrdenService
+@using System.Text
+@using System.IO
 
 <main style="padding-top:5rem; padding-left:1.5rem; padding-right:2rem; padding-bottom:3rem; min-height:100vh; background:#f2f4f6; font-family:'Inter',sans-serif;">
 
@@ -42,7 +44,7 @@
                         </div>
                         <div style="text-align:right;">
                             <span style="font-size:0.625rem; font-weight:700; color:rgba(255,255,255,.5); text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.25rem;">Ingresos Hoy</span>
-                            <span style="font-size:0.875rem; font-weight:700; color:#34d399;">Q @resumen?.IngresosHoy.ToString("N2")</span>
+                            <span style="font-size:0.875rem; font-weight:700; color:#34d399;">$ @resumen?.IngresosHoy.ToString("N2")</span>
                         </div>
                     </div>
                     <!-- Barra de segmentos -->
@@ -91,9 +93,9 @@
                         </div>
                     </div>
                     <div style="grid-column:1/-1;">
-                        <button style="width:100%; background:#b2ebff; color:#004d5e; font-weight:700; font-size:0.75rem; padding:0.75rem; border-radius:0.75rem; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:0.5rem; box-shadow:0 8px 20px rgba(0,0,0,.2);">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-                            GENERAR REPORTE
+                        <button @onclick="RefrescarAsync" style="width:100%; background:#b2ebff; color:#004d5e; font-weight:700; font-size:0.75rem; padding:0.75rem; border-radius:0.75rem; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:0.5rem; box-shadow:0 8px 20px rgba(0,0,0,.2);">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                            ACTUALIZAR DATOS
                         </button>
                     </div>
                 </div>
@@ -104,7 +106,7 @@
         <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:1.5rem; margin-bottom:2rem;">
             <div style="background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
                 <span style="font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#3f484d;">Ingresos del Mes</span>
-                <p style="font-size:1.75rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:0.5rem 0 0;">Q @resumen?.IngresosMes.ToString("N0")</p>
+                <p style="font-size:1.75rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:0.5rem 0 0;">$ @resumen?.IngresosMes.ToString("N0")</p>
                 <p style="font-size:0.625rem; color:#16a34a; font-weight:700; margin:4px 0 0; display:flex; align-items:center; gap:4px;">
                     <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
                     @resumen?.OrdenesMes órdenes completadas
@@ -127,6 +129,126 @@
             </div>
         </div>
 
+        <!-- NUEVO: Gráficas analíticas -->
+        <div style="display:grid; grid-template-columns:2fr 1fr; gap:1.5rem; margin-bottom:2rem;">
+            <div style="background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:1rem;">
+                    <div>
+                        <h3 style="font-size:1rem; font-weight:800; color:#191c1e; font-family:'Manrope',sans-serif; margin:0;">Tendencia de ingresos</h3>
+                        <p style="font-size:0.6875rem; color:#64748b; margin:2px 0 0;">Últimos @rangoDias días • Total $ @graficas.IngresosUltimos30Dias.Sum(p => p.Valor).ToString("N2")</p>
+                    </div>
+                    <div style="display:flex; gap:0.375rem;">
+                        <button @onclick='() => CambiarRangoAsync(7)' style="padding:0.375rem 0.75rem; background:@(rangoDias == 7 ? "#004d5e" : "#eceef0"); color:@(rangoDias == 7 ? "#fff" : "#3f484d"); border:none; border-radius:0.5rem; font-size:0.625rem; font-weight:700; cursor:pointer;">7D</button>
+                        <button @onclick='() => CambiarRangoAsync(30)' style="padding:0.375rem 0.75rem; background:@(rangoDias == 30 ? "#004d5e" : "#eceef0"); color:@(rangoDias == 30 ? "#fff" : "#3f484d"); border:none; border-radius:0.5rem; font-size:0.625rem; font-weight:700; cursor:pointer;">30D</button>
+                        <button @onclick='() => CambiarRangoAsync(90)' style="padding:0.375rem 0.75rem; background:@(rangoDias == 90 ? "#004d5e" : "#eceef0"); color:@(rangoDias == 90 ? "#fff" : "#3f484d"); border:none; border-radius:0.5rem; font-size:0.625rem; font-weight:700; cursor:pointer;">90D</button>
+                    </div>
+                </div>
+                @((MarkupString)BuildLineChart(graficas.IngresosUltimos30Dias, "#004d5e", "#b2ebff", 720, 200))
+            </div>
+
+            <div style="background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
+                <h3 style="font-size:1rem; font-weight:800; color:#191c1e; font-family:'Manrope',sans-serif; margin:0 0 4px;">Ingresos por mes</h3>
+                <p style="font-size:0.6875rem; color:#64748b; margin:0 0 1rem;">Últimos 12 meses</p>
+                @((MarkupString)BuildBarChart(graficas.IngresosUltimos12Meses, "#13677b", 380, 200))
+            </div>
+        </div>
+
+        <!-- NUEVO: Análisis de ventas por producto -->
+        <div style="background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:2rem;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:1rem; flex-wrap:wrap; gap:0.75rem;">
+                <div>
+                    <h3 style="font-size:1rem; font-weight:800; color:#191c1e; font-family:'Manrope',sans-serif; margin:0;">Análisis de ventas por producto</h3>
+                    <p style="font-size:0.6875rem; color:#64748b; margin:2px 0 0;">Ranking de productos más vendidos en el periodo seleccionado</p>
+                </div>
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                    <select @bind="rangoProducto" @bind:after="RecargarAnalisisAsync" style="background:#f2f4f6; border:none; font-size:0.6875rem; font-weight:700; padding:0.5rem 0.875rem; border-radius:0.5rem; color:#191c1e; cursor:pointer; outline:none;">
+                        <option value="7">Últimos 7 días</option>
+                        <option value="30">Últimos 30 días</option>
+                        <option value="90">Últimos 90 días</option>
+                        <option value="365">Último año</option>
+                        <option value="0">Todo el histórico</option>
+                    </select>
+                </div>
+            </div>
+
+            @if (!ventasPorProducto.Any())
+            {
+                <p style="text-align:center; color:#94a3b8; font-size:0.8125rem; padding:2rem 0;">No hay datos de ventas en este rango.</p>
+            }
+            else
+            {
+                var totalIngresosProd = ventasPorProducto.Sum(v => v.IngresoTotal);
+                var totalUdsProd = ventasPorProducto.Sum(v => v.CantidadVendida);
+                <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-bottom:1.25rem;">
+                    <div style="background:#f7f9fb; padding:0.875rem; border-radius:0.625rem;">
+                        <p style="font-size:0.5625rem; font-weight:700; color:#64748b; text-transform:uppercase; margin:0;">Productos vendidos</p>
+                        <p style="font-size:1.25rem; font-weight:800; color:#004d5e; margin:4px 0 0;">@ventasPorProducto.Count</p>
+                    </div>
+                    <div style="background:#f7f9fb; padding:0.875rem; border-radius:0.625rem;">
+                        <p style="font-size:0.5625rem; font-weight:700; color:#64748b; text-transform:uppercase; margin:0;">Unidades totales</p>
+                        <p style="font-size:1.25rem; font-weight:800; color:#004d5e; margin:4px 0 0;">@totalUdsProd</p>
+                    </div>
+                    <div style="background:#f7f9fb; padding:0.875rem; border-radius:0.625rem;">
+                        <p style="font-size:0.5625rem; font-weight:700; color:#64748b; text-transform:uppercase; margin:0;">Ingresos totales</p>
+                        <p style="font-size:1.25rem; font-weight:800; color:#004d5e; margin:4px 0 0;">$ @totalIngresosProd.ToString("N2")</p>
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem;">
+                    <div>
+                        <p style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; margin:0 0 0.625rem;">Top 10 (por ingresos)</p>
+                        @{
+                            var top = ventasPorProducto.Take(10).ToList();
+                            var maxIng = top.Any() ? (double)top.Max(v => v.IngresoTotal) : 1;
+                        }
+                        <div style="display:flex; flex-direction:column; gap:0.5rem;">
+                            @foreach (var v in top)
+                            {
+                                var pct = maxIng == 0 ? 0 : (int)Math.Round((double)v.IngresoTotal / maxIng * 100);
+                                var share = totalIngresosProd == 0 ? 0 : Math.Round((double)v.IngresoTotal / (double)totalIngresosProd * 100, 1);
+                                <div>
+                                    <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                                        <span style="font-size:0.75rem; font-weight:700; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:65%;">@v.Producto</span>
+                                        <span style="font-size:0.75rem; font-weight:800; color:#004d5e;">$ @v.IngresoTotal.ToString("N0")</span>
+                                    </div>
+                                    <div style="height:8px; background:#f1f5f9; border-radius:999px; overflow:hidden; margin-top:2px;">
+                                        <div style="height:100%; width:@(pct)%; background:linear-gradient(90deg,#004d5e,#13677b); border-radius:999px;"></div>
+                                    </div>
+                                    <p style="font-size:0.5625rem; color:#94a3b8; margin:2px 0 0;">@v.CantidadVendida uds • @v.NumeroOrdenes órdenes • @share% del total</p>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div>
+                        <p style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; margin:0 0 0.625rem;">Tabla detallada</p>
+                        <div style="max-height:320px; overflow-y:auto; border:1px solid #eceef0; border-radius:0.625rem;">
+                            <table style="width:100%; border-collapse:collapse; font-size:0.6875rem;">
+                                <thead style="background:#f7f9fb; position:sticky; top:0;">
+                                    <tr>
+                                        <th style="padding:0.5rem 0.75rem; text-align:left; font-weight:700; color:#3f484d; text-transform:uppercase;">Producto</th>
+                                        <th style="padding:0.5rem 0.5rem; text-align:right; font-weight:700; color:#3f484d; text-transform:uppercase;">Uds</th>
+                                        <th style="padding:0.5rem 0.75rem; text-align:right; font-weight:700; color:#3f484d; text-transform:uppercase;">Ingresos</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var v in ventasPorProducto)
+                                    {
+                                        <tr style="border-top:1px solid #eceef0;">
+                                            <td style="padding:0.5rem 0.75rem; color:#0f172a;">@v.Producto</td>
+                                            <td style="padding:0.5rem 0.5rem; text-align:right; color:#3f484d;">@v.CantidadVendida</td>
+                                            <td style="padding:0.5rem 0.75rem; text-align:right; font-weight:700; color:#004d5e;">$ @v.IngresoTotal.ToString("N2")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <button @onclick="ExportarVentasProductoAsync" style="margin-top:0.75rem; width:100%; padding:0.5rem; background:#004d5e; color:#fff; border:none; border-radius:0.5rem; font-size:0.6875rem; font-weight:700; cursor:pointer;">Exportar análisis CSV</button>
+                    </div>
+                </div>
+            }
+        </div>
+
         <!-- Tabla de actividad -->
         <div>
             <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:1rem;">
@@ -134,14 +256,19 @@
                     <h3 style="font-size:1.125rem; font-weight:800; color:#191c1e; font-family:'Manrope',sans-serif; margin:0 0 0.25rem;">Registro de Actividad</h3>
                     <p style="font-size:0.75rem; color:#3f484d; margin:0;">Órdenes de trabajo recientes del sistema.</p>
                 </div>
-                <div style="display:flex; gap:0.5rem;">
-                    <button style="display:flex; align-items:center; gap:0.5rem; background:rgba(224,227,229,.5); padding:0.5rem 1rem; border-radius:0.75rem; font-size:0.75rem; font-weight:700; color:#191c1e; border:none; cursor:pointer;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-                        Filtrar
-                    </button>
-                    <button style="display:flex; align-items:center; gap:0.5rem; background:rgba(224,227,229,.5); padding:0.5rem 1rem; border-radius:0.75rem; font-size:0.75rem; font-weight:700; color:#191c1e; border:none; cursor:pointer;">
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                    <select @bind="filtroEstado" @bind:after="AplicarFiltro"
+                            style="background:rgba(224,227,229,.5); padding:0.5rem 1rem; border-radius:0.75rem; font-size:0.75rem; font-weight:700; color:#191c1e; border:none; cursor:pointer; outline:none;">
+                        <option value="">Estado: Todos</option>
+                        <option value="pendiente">Pendiente</option>
+                        <option value="en_proceso">En proceso</option>
+                        <option value="completado">Completado</option>
+                        <option value="entregado">Entregado</option>
+                        <option value="cancelado">Cancelado</option>
+                    </select>
+                    <button @onclick="ExportarCsvAsync" style="display:flex; align-items:center; gap:0.5rem; background:#004d5e; color:#fff; padding:0.5rem 1rem; border-radius:0.75rem; font-size:0.75rem; font-weight:700; border:none; cursor:pointer;">
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        Exportar
+                        Exportar CSV
                     </button>
                 </div>
             </div>
@@ -187,7 +314,7 @@
                                     </div>
                                 </td>
                                 <td style="padding:1rem 1.5rem;">
-                                    <span style="font-size:0.75rem; font-weight:700; color:#191c1e;">Q @orden.TotalMonto?.ToString("N2")</span>
+                                    <span style="font-size:0.75rem; font-weight:700; color:#191c1e;">$ @orden.TotalMonto?.ToString("N2")</span>
                                 </td>
                                 <td style="padding:1rem 1.5rem;">
                                     @{
@@ -214,12 +341,7 @@
                                 </td>
                                 <td style="padding:1rem 1.5rem; text-align:center;">
                                     <div style="display:flex; justify-content:center; gap:0.5rem;">
-                                        <button style="padding:0.375rem; color:#004d5e; background:none; border:none; cursor:pointer; border-radius:0.5rem;" title="Ver">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                                        </button>
-                                        <button style="padding:0.375rem; color:#3f484d; background:none; border:none; cursor:pointer; border-radius:0.5rem;" title="Editar">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                                        </button>
+                                        <button @onclick="() => VerDetalleAsync(orden.Id)" style="padding:0.375rem 0.625rem; color:#004d5e; background:#b2ebff; border:none; cursor:pointer; border-radius:0.5rem; font-size:0.6875rem; font-weight:700;" title="Ver">Ver</button>
                                     </div>
                                 </td>
                             </tr>
@@ -237,46 +359,271 @@
                 </div>
             </div>
         </div>
+
+        @if (!string.IsNullOrEmpty(mensajeToast))
+        {
+            <div style="position:fixed; bottom:2rem; right:2rem; background:#004d5e; color:#fff; padding:0.875rem 1.25rem; border-radius:0.75rem; font-size:0.8125rem; font-weight:600; box-shadow:0 12px 32px rgba(0,77,94,.35); z-index:200;">@mensajeToast</div>
+        }
+
+        @if (ordenDetalle is not null)
+        {
+            <div style="position:fixed; inset:0; background:rgba(0,31,39,.65); display:flex; align-items:center; justify-content:center; z-index:100; padding:1rem;" @onclick="() => ordenDetalle = null">
+                <div @onclick:stopPropagation="true" style="background:#fff; border-radius:1rem; max-width:40rem; width:100%; max-height:90vh; overflow-y:auto;">
+                    <div style="padding:1.25rem 1.75rem; border-bottom:1px solid #eceef0; display:flex; justify-content:space-between; align-items:center;">
+                        <h3 style="font-size:1rem; font-weight:800; color:#004d5e; font-family:monospace; margin:0;">@ordenDetalle.Numero</h3>
+                        <button @onclick="() => ordenDetalle = null" style="background:#eceef0; border:none; width:1.75rem; height:1.75rem; border-radius:50%; cursor:pointer;">✕</button>
+                    </div>
+                    <div style="padding:1.25rem 1.75rem;">
+                        <p style="font-size:0.75rem; color:#3f484d; margin:0 0 0.75rem;"><strong>Cliente:</strong> @(ordenDetalle.Cliente is null ? "—" : $"{ordenDetalle.Cliente.PrimerNombre} {ordenDetalle.Cliente.PrimerApellido}") • <strong>Tipo:</strong> @ordenDetalle.TipoOrden • <strong>Estado:</strong> @ordenDetalle.Estado</p>
+                        <p style="font-size:0.75rem; color:#3f484d; margin:0 0 1rem;"><strong>Fecha:</strong> @ordenDetalle.FechaCreacion.ToString("dd MMM yyyy HH:mm") • <strong>Total:</strong> $ @(ordenDetalle.TotalMonto?.ToString("N2") ?? "0.00")</p>
+                        <h4 style="font-size:0.6875rem; font-weight:700; color:#3f484d; text-transform:uppercase; margin:0 0 0.5rem;">Items</h4>
+                        @foreach (var it in ordenDetalle.ItemsOrdenTrabajo)
+                        {
+                            <div style="background:#f7f9fb; padding:0.625rem; border-radius:0.5rem; margin-bottom:0.375rem;">
+                                <p style="font-size:0.75rem; font-weight:700; color:#191c1e; margin:0;">@it.Descripcion × @it.Cantidad — $ @(it.SubtotalMonto?.ToString("N2") ?? "0.00")</p>
+                                @if (!string.IsNullOrEmpty(it.Color) || !string.IsNullOrEmpty(it.Observaciones))
+                                {
+                                    <p style="font-size:0.625rem; color:#3f484d; margin:2px 0 0;">@(string.IsNullOrEmpty(it.Color) ? "" : $"Color: {it.Color}") @(string.IsNullOrEmpty(it.Observaciones) ? "" : $"• {it.Observaciones}")</p>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
     }
 </main>
 
 @code {
     private ResumenDashboard? resumen;
+    private GraficasDashboard graficas = new();
+    private List<VentaProducto> ventasPorProducto = new();
+    private int rangoDias = 30;
+    private int rangoProducto = 30;
+
     private List<OrdenTrabajo> ordenes = new();
+    private List<OrdenTrabajo> todasOrdenes = new();
     private bool cargando = true;
     private int paginaActual = 1;
     private int totalOrdenes = 0;
     private const int PorPagina = 10;
+    private string filtroEstado = "";
+    private OrdenTrabajo? ordenDetalle;
+    private string mensajeToast = "";
 
     protected override async Task OnInitializedAsync()
     {
         resumen = await DashboardService.ObtenerResumenAsync();
-        await CargarOrdenesAsync();
+        graficas = await DashboardService.ObtenerGraficasAsync();
+        todasOrdenes = await OrdenService.ObtenerTodosAsync();
+        await RecargarAnalisisAsync();
+        AplicarFiltro();
         cargando = false;
     }
 
-    private async Task CargarOrdenesAsync()
+    private async Task CambiarRangoAsync(int dias)
     {
-        var todas = await OrdenService.ObtenerTodosAsync();
-        totalOrdenes = todas.Count;
-        ordenes = todas.Skip((paginaActual - 1) * PorPagina).Take(PorPagina).ToList();
+        rangoDias = dias;
+        graficas.IngresosUltimos30Dias = await DashboardService.ObtenerIngresosUltimosDiasAsync(dias);
     }
 
-    private async Task PaginaAnterior()
+    private async Task RecargarAnalisisAsync()
     {
-        if (paginaActual > 1)
-        {
-            paginaActual--;
-            await CargarOrdenesAsync();
-        }
+        DateTime? desde = rangoProducto > 0 ? DateTime.UtcNow.Date.AddDays(-rangoProducto) : null;
+        ventasPorProducto = await DashboardService.ObtenerVentasPorProductoAsync(desde, null);
     }
 
-    private async Task PaginaSiguiente()
+    private async Task ExportarVentasProductoAsync()
     {
-        if (paginaActual * PorPagina < totalOrdenes)
+        if (!ventasPorProducto.Any())
         {
-            paginaActual++;
-            await CargarOrdenesAsync();
+            await MostrarToastAsync("No hay datos para exportar");
+            return;
         }
+        var sb = new StringBuilder();
+        sb.AppendLine("Producto,Unidades,Ordenes,IngresoTotal");
+        foreach (var v in ventasPorProducto)
+        {
+            var nombre = v.Producto.Replace("\"", "\"\"");
+            sb.AppendLine($"\"{nombre}\",{v.CantidadVendida},{v.NumeroOrdenes},{v.IngresoTotal}");
+        }
+        var nombreArch = $"ventas_producto_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
+        var ruta = Path.Combine(FileSystem.AppDataDirectory, nombreArch);
+        await File.WriteAllTextAsync(ruta, sb.ToString(), Encoding.UTF8);
+        try
+        {
+            await Share.Default.RequestAsync(new ShareFileRequest { Title = "Análisis de ventas", File = new ShareFile(ruta) });
+        }
+        catch { }
+        await MostrarToastAsync($"Análisis exportado ({ventasPorProducto.Count} productos)");
+    }
+
+    private void AplicarFiltro()
+    {
+        var filtradas = string.IsNullOrEmpty(filtroEstado)
+            ? todasOrdenes
+            : todasOrdenes.Where(o => o.Estado == filtroEstado).ToList();
+        totalOrdenes = filtradas.Count;
+        paginaActual = 1;
+        ordenes = filtradas.Skip(0).Take(PorPagina).ToList();
+    }
+
+    private async Task RefrescarAsync()
+    {
+        cargando = true;
+        resumen = await DashboardService.ObtenerResumenAsync();
+        graficas = await DashboardService.ObtenerGraficasAsync();
+        todasOrdenes = await OrdenService.ObtenerTodosAsync();
+        await RecargarAnalisisAsync();
+        if (rangoDias != 30)
+            graficas.IngresosUltimos30Dias = await DashboardService.ObtenerIngresosUltimosDiasAsync(rangoDias);
+        AplicarFiltro();
+        cargando = false;
+        await MostrarToastAsync("Datos actualizados");
+    }
+
+    private void CargarPagina()
+    {
+        var filtradas = string.IsNullOrEmpty(filtroEstado)
+            ? todasOrdenes
+            : todasOrdenes.Where(o => o.Estado == filtroEstado).ToList();
+        ordenes = filtradas.Skip((paginaActual - 1) * PorPagina).Take(PorPagina).ToList();
+    }
+
+    private void PaginaAnterior()
+    {
+        if (paginaActual > 1) { paginaActual--; CargarPagina(); }
+    }
+
+    private void PaginaSiguiente()
+    {
+        if (paginaActual * PorPagina < totalOrdenes) { paginaActual++; CargarPagina(); }
+    }
+
+    private async Task VerDetalleAsync(int id)
+    {
+        ordenDetalle = await OrdenService.ObtenerPorIdAsync(id);
+    }
+
+    private async Task ExportarCsvAsync()
+    {
+        var filtradas = string.IsNullOrEmpty(filtroEstado)
+            ? todasOrdenes
+            : todasOrdenes.Where(o => o.Estado == filtroEstado).ToList();
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Numero,Fecha,Cliente,Tipo,Estado,Prioridad,MetodoPago,Subtotal,Anticipo,Total");
+        foreach (var o in filtradas)
+        {
+            var cliente = o.Cliente is null ? "" : $"{o.Cliente.PrimerNombre} {o.Cliente.PrimerApellido}";
+            sb.AppendLine($"{o.Numero},{o.FechaCreacion:yyyy-MM-dd HH:mm},\"{cliente}\",{o.TipoOrden},{o.Estado},{o.Prioridad},{o.MetodoPago},{o.SubtotalMonto},{o.AnticipoPagado},{o.TotalMonto}");
+        }
+
+        var nombre = $"ordenes_{DateTime.Now:yyyyMMdd_HHmmss}.csv";
+        var ruta = Path.Combine(FileSystem.AppDataDirectory, nombre);
+        await File.WriteAllTextAsync(ruta, sb.ToString(), Encoding.UTF8);
+
+        try
+        {
+            await Share.Default.RequestAsync(new ShareFileRequest
+            {
+                Title = "Exportar órdenes",
+                File = new ShareFile(ruta)
+            });
+        }
+        catch { /* Share no disponible en algunas plataformas */ }
+
+        await MostrarToastAsync($"Exportadas {filtradas.Count} órdenes a {nombre}");
+    }
+
+    private async Task MostrarToastAsync(string msg)
+    {
+        mensajeToast = msg;
+        StateHasChanged();
+        await Task.Delay(3000);
+        mensajeToast = "";
+        StateHasChanged();
+    }
+
+    // ------- SVG Chart helpers -------
+    private static string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private string BuildLineChart(List<PuntoSerie> puntos, string stroke, string fill, int width, int height)
+    {
+        if (puntos is null || puntos.Count == 0)
+            return "<p style='color:#94a3b8; font-size:0.8125rem; text-align:center; padding:2rem 0;'>Sin datos disponibles.</p>";
+
+        var max = Math.Max((double)puntos.Max(p => p.Valor), 1);
+        var n = puntos.Count;
+        int padL = 45, padR = 10, padT = 10, padB = 25;
+        var plotW = width - padL - padR;
+        var plotH = height - padT - padB;
+        var points = new StringBuilder();
+        var area = new StringBuilder();
+        area.Append($"{padL},{padT + plotH} ");
+        for (int i = 0; i < n; i++)
+        {
+            var x = padL + (n == 1 ? plotW / 2.0 : (plotW * i / (double)(n - 1)));
+            var y = padT + plotH - (plotH * (double)puntos[i].Valor / max);
+            points.Append($"{F(x)},{F(y)} ");
+            area.Append($"{F(x)},{F(y)} ");
+        }
+        area.Append($"{padL + plotW},{padT + plotH}");
+
+        var sb = new StringBuilder();
+        sb.Append($"<svg viewBox='0 0 {width} {height}' style='width:100%; height:auto; display:block;' xmlns='http://www.w3.org/2000/svg'>");
+        for (int g = 0; g <= 4; g++)
+        {
+            var gy = padT + plotH * g / 4.0;
+            sb.Append($"<line x1='{padL}' y1='{F(gy)}' x2='{padL + plotW}' y2='{F(gy)}' stroke='#e2e8f0' stroke-width='1' />");
+        }
+        sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='10' fill='#94a3b8' text-anchor='end'>Q{max.ToString("N0")}</text>");
+        sb.Append($"<text x='{padL - 4}' y='{padT + plotH}' font-size='10' fill='#94a3b8' text-anchor='end'>Q0</text>");
+        sb.Append($"<polygon points='{area.ToString().TrimEnd()}' fill='{fill}' opacity='0.35' />");
+        sb.Append($"<polyline points='{points.ToString().TrimEnd()}' fill='none' stroke='{stroke}' stroke-width='2.5' stroke-linejoin='round' />");
+
+        var indices = n <= 6 ? Enumerable.Range(0, n).ToArray() : new[] { 0, n / 4, n / 2, (3 * n) / 4, n - 1 };
+        foreach (var i in indices)
+        {
+            var x = padL + (n == 1 ? plotW / 2.0 : (plotW * i / (double)(n - 1)));
+            sb.Append($"<text x='{F(x)}' y='{padT + plotH + 15}' font-size='10' fill='#94a3b8' text-anchor='middle'>{System.Net.WebUtility.HtmlEncode(puntos[i].Etiqueta)}</text>");
+        }
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+
+    private string BuildBarChart(List<PuntoSerie> puntos, string color, int width, int height)
+    {
+        if (puntos is null || puntos.Count == 0)
+            return "<p style='color:#94a3b8; font-size:0.8125rem; text-align:center; padding:2rem 0;'>Sin datos disponibles.</p>";
+
+        var max = Math.Max((double)puntos.Max(p => p.Valor), 1);
+        var n = puntos.Count;
+        int padL = 40, padR = 10, padT = 10, padB = 25;
+        var plotW = width - padL - padR;
+        var plotH = height - padT - padB;
+        var gap = 4.0;
+        var barW = (plotW - gap * (n - 1)) / n;
+
+        var sb = new StringBuilder();
+        sb.Append($"<svg viewBox='0 0 {width} {height}' style='width:100%; height:auto; display:block;' xmlns='http://www.w3.org/2000/svg'>");
+        for (int g = 0; g <= 4; g++)
+        {
+            var gy = padT + plotH * g / 4.0;
+            sb.Append($"<line x1='{padL}' y1='{F(gy)}' x2='{padL + plotW}' y2='{F(gy)}' stroke='#e2e8f0' stroke-width='1' />");
+        }
+        sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='10' fill='#94a3b8' text-anchor='end'>Q{max.ToString("N0")}</text>");
+
+        for (int i = 0; i < n; i++)
+        {
+            var val = (double)puntos[i].Valor;
+            var h = plotH * val / max;
+            var x = padL + i * (barW + gap);
+            var y = padT + plotH - h;
+            sb.Append($"<rect x='{F(x)}' y='{F(y)}' width='{F(barW)}' height='{F(Math.Max(h, 0))}' fill='{color}' rx='3' />");
+            sb.Append($"<text x='{F(x + barW / 2)}' y='{padT + plotH + 15}' font-size='10' fill='#94a3b8' text-anchor='middle'>{System.Net.WebUtility.HtmlEncode(puntos[i].Etiqueta)}</text>");
+        }
+        sb.Append("</svg>");
+        return sb.ToString();
     }
 }

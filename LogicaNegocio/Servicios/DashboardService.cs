@@ -9,6 +9,12 @@ namespace LogicaNegocio.Servicios
     {
         private readonly SistemaGestionContext _context;
 
+        // Estados que cuentan como "venta realizada" a efectos de ingresos
+        private static readonly string[] EstadosVendidos = new[] { "entregado", "completado" };
+
+        // Tipos de orden que son ventas reales (excluye cotizaciones)
+        private static readonly string[] TiposVenta = new[] { "venta", "encargo" };
+
         public DashboardService(SistemaGestionContext context)
         {
             _context = context;
@@ -17,26 +23,29 @@ namespace LogicaNegocio.Servicios
         public async Task<ResumenDashboard> ObtenerResumenAsync()
         {
             var hoy = DateTime.UtcNow.Date;
+            var manana = hoy.AddDays(1);
             var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
 
-            var ordenesCompletadasHoy = _context.OrdenesTrabajo
-                .Where(o => o.FechaCreacion.Date == hoy
-                         && (o.Estado == "entregado" || o.Estado == "completado"));
+            var totalesHoy = await _context.OrdenesTrabajo
+                .Where(o => o.FechaCreacion >= hoy
+                         && o.FechaCreacion < manana
+                         && o.TotalMonto.HasValue
+                         && TiposVenta.Contains(o.TipoOrden)
+                         && EstadosVendidos.Contains(o.Estado))
+                .Select(o => o.TotalMonto!.Value)
+                .ToListAsync();
+            var ingresosHoy = totalesHoy.Sum();
+            var ordenesHoy = totalesHoy.Count;
 
-            var ordenesCompletadasMes = _context.OrdenesTrabajo
+            var totalesMes = await _context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= inicioMes
-                         && (o.Estado == "entregado" || o.Estado == "completado"));
-
-            var ingresosHoy = await ordenesCompletadasHoy
-                .Where(o => o.TotalMonto.HasValue)
-                .SumAsync(o => (decimal?)o.TotalMonto) ?? 0m;
-
-            var ingresosMes = await ordenesCompletadasMes
-                .Where(o => o.TotalMonto.HasValue)
-                .SumAsync(o => (decimal?)o.TotalMonto) ?? 0m;
-
-            var ordenesHoy = await ordenesCompletadasHoy.CountAsync();
-            var ordenesMes = await ordenesCompletadasMes.CountAsync();
+                         && o.TotalMonto.HasValue
+                         && TiposVenta.Contains(o.TipoOrden)
+                         && EstadosVendidos.Contains(o.Estado))
+                .Select(o => o.TotalMonto!.Value)
+                .ToListAsync();
+            var ingresosMes = totalesMes.Sum();
+            var ordenesMes = totalesMes.Count;
 
             var clientesActivos = await _context.Clientes
                 .CountAsync(c => c.Estado == "activo");
@@ -49,13 +58,13 @@ namespace LogicaNegocio.Servicios
                               && e.CantidadDisponible <= e.StockMinimo.Value);
 
             var ordenesPendientes = await _context.OrdenesTrabajo
-                .CountAsync(o => o.Estado == "pendiente");
+                .CountAsync(o => o.Estado == "pendiente" && TiposVenta.Contains(o.TipoOrden));
 
             var ordenesEnProceso = await _context.OrdenesTrabajo
-                .CountAsync(o => o.Estado == "en_proceso");
+                .CountAsync(o => o.Estado == "en_proceso" && TiposVenta.Contains(o.TipoOrden));
 
             var ordenesCompletadas = await _context.OrdenesTrabajo
-                .CountAsync(o => o.Estado == "entregado" || o.Estado == "completado");
+                .CountAsync(o => EstadosVendidos.Contains(o.Estado) && TiposVenta.Contains(o.TipoOrden));
 
             return new ResumenDashboard
             {
@@ -70,6 +79,141 @@ namespace LogicaNegocio.Servicios
                 OrdenesEnProceso = ordenesEnProceso,
                 OrdenesCompletadas = ordenesCompletadas
             };
+        }
+
+        public async Task<GraficasDashboard> ObtenerGraficasAsync()
+        {
+            var ingresos30 = await ObtenerIngresosUltimosDiasAsync(30);
+            var ingresos12m = await ObtenerIngresosUltimosMesesAsync(12);
+            var topProds = await ObtenerTopProductosAsync(5);
+
+            var inicioMes = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+
+            var ordenesMes = await _context.OrdenesTrabajo
+                .Where(o => o.FechaCreacion >= inicioMes && TiposVenta.Contains(o.TipoOrden))
+                .Select(o => new { o.TipoOrden, o.Prioridad })
+                .ToListAsync();
+
+            var porTipo = ordenesMes
+                .GroupBy(o => o.TipoOrden)
+                .Select(g => new PuntoSerie { Etiqueta = g.Key, Valor = g.Count() })
+                .ToList();
+
+            var porPrioridad = ordenesMes
+                .GroupBy(o => string.IsNullOrWhiteSpace(o.Prioridad) ? "normal" : o.Prioridad)
+                .Select(g => new PuntoSerie { Etiqueta = g.Key, Valor = g.Count() })
+                .ToList();
+
+            return new GraficasDashboard
+            {
+                IngresosUltimos30Dias = ingresos30,
+                IngresosUltimos12Meses = ingresos12m,
+                TopProductos = topProds,
+                OrdenesPorTipo = porTipo,
+                OrdenesPorPrioridad = porPrioridad
+            };
+        }
+
+        public async Task<List<PuntoSerie>> ObtenerIngresosUltimosDiasAsync(int dias = 30)
+        {
+            var hoy = DateTime.UtcNow.Date;
+            var desde = hoy.AddDays(-(dias - 1));
+
+            var datos = await _context.OrdenesTrabajo
+                .Where(o => o.FechaCreacion >= desde
+                         && o.TotalMonto.HasValue
+                         && TiposVenta.Contains(o.TipoOrden)
+                         && EstadosVendidos.Contains(o.Estado))
+                .Select(o => new { o.FechaCreacion, Total = o.TotalMonto!.Value })
+                .ToListAsync();
+
+            var agrupado = datos
+                .GroupBy(d => d.FechaCreacion.Date)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Total));
+
+            var serie = new List<PuntoSerie>();
+            for (int i = 0; i < dias; i++)
+            {
+                var dia = desde.AddDays(i);
+                serie.Add(new PuntoSerie
+                {
+                    Etiqueta = dia.ToString("dd/MM"),
+                    Valor = agrupado.TryGetValue(dia, out var v) ? v : 0m
+                });
+            }
+            return serie;
+        }
+
+        public async Task<List<PuntoSerie>> ObtenerIngresosUltimosMesesAsync(int meses = 12)
+        {
+            var hoy = DateTime.UtcNow.Date;
+            var inicio = new DateTime(hoy.Year, hoy.Month, 1).AddMonths(-(meses - 1));
+
+            var datos = await _context.OrdenesTrabajo
+                .Where(o => o.FechaCreacion >= inicio
+                         && o.TotalMonto.HasValue
+                         && TiposVenta.Contains(o.TipoOrden)
+                         && EstadosVendidos.Contains(o.Estado))
+                .Select(o => new { o.FechaCreacion, Total = o.TotalMonto!.Value })
+                .ToListAsync();
+
+            var agrupado = datos
+                .GroupBy(d => new { d.FechaCreacion.Year, d.FechaCreacion.Month })
+                .ToDictionary(g => (g.Key.Year, g.Key.Month), g => g.Sum(x => x.Total));
+
+            var serie = new List<PuntoSerie>();
+            for (int i = 0; i < meses; i++)
+            {
+                var m = inicio.AddMonths(i);
+                serie.Add(new PuntoSerie
+                {
+                    Etiqueta = m.ToString("MMM yy"),
+                    Valor = agrupado.TryGetValue((m.Year, m.Month), out var v) ? v : 0m
+                });
+            }
+            return serie;
+        }
+
+        public async Task<List<VentaProducto>> ObtenerTopProductosAsync(int top = 10, DateTime? desde = null)
+        {
+            var items = await ObtenerVentasPorProductoAsync(desde, null);
+            return items.OrderByDescending(x => x.IngresoTotal).Take(top).ToList();
+        }
+
+        public async Task<List<VentaProducto>> ObtenerVentasPorProductoAsync(DateTime? desde = null, DateTime? hasta = null)
+        {
+            var query = _context.ItemsOrdenTrabajo
+                .Include(i => i.OrdenTrabajo)
+                .Where(i => TiposVenta.Contains(i.OrdenTrabajo.TipoOrden)
+                         && EstadosVendidos.Contains(i.OrdenTrabajo.Estado));
+
+            if (desde.HasValue)
+                query = query.Where(i => i.OrdenTrabajo.FechaCreacion >= desde.Value);
+            if (hasta.HasValue)
+                query = query.Where(i => i.OrdenTrabajo.FechaCreacion < hasta.Value);
+
+            var data = await query
+                .Select(i => new
+                {
+                    i.Descripcion,
+                    i.Cantidad,
+                    i.PrecioUnitario,
+                    i.SubtotalMonto,
+                    i.OrdenTrabajoId
+                })
+                .ToListAsync();
+
+            return data
+                .GroupBy(x => string.IsNullOrWhiteSpace(x.Descripcion) ? "(sin nombre)" : x.Descripcion.Trim())
+                .Select(g => new VentaProducto
+                {
+                    Producto = g.Key,
+                    CantidadVendida = g.Sum(x => x.Cantidad),
+                    IngresoTotal = g.Sum(x => x.SubtotalMonto ?? (x.PrecioUnitario * x.Cantidad)),
+                    NumeroOrdenes = g.Select(x => x.OrdenTrabajoId).Distinct().Count()
+                })
+                .OrderByDescending(x => x.IngresoTotal)
+                .ToList();
         }
     }
 }

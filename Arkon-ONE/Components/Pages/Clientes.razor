@@ -1,5 +1,6 @@
 @page "/clientes"
 @inject IClienteService ClienteService
+@inject IOrdenTrabajoService OrdenTrabajoService
 
 <main style="padding-top:5rem; padding-left:1.5rem; padding-right:2rem; padding-bottom:3rem; min-height:100vh; background:#f7f9fb; font-family:'Inter',sans-serif;">
     <div style="max-width:80rem; margin:0 auto;">
@@ -34,7 +35,7 @@
             @if (mostrarFormCliente)
             {
                 <div style="background:#fff; border-radius:1rem; padding:2rem; margin-bottom:2rem; box-shadow:0 4px 16px rgba(0,0,0,.06); border:1px solid rgba(0,77,94,.08);">
-                    <h3 style="font-size:1rem; font-weight:700; color:#004d5e; font-family:'Manrope',sans-serif; margin:0 0 1.5rem;">Nuevo Cliente</h3>
+                    <h3 style="font-size:1rem; font-weight:700; color:#004d5e; font-family:'Manrope',sans-serif; margin:0 0 1.5rem;">@TituloForm</h3>
                     <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-bottom:1rem;">
                         <div>
                             <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Primer Nombre *</label>
@@ -70,7 +71,7 @@
                     }
                     <div style="display:flex; justify-content:flex-end; gap:0.75rem;">
                         <button @onclick="CancelarFormCliente" style="padding:0.625rem 1.25rem; background:#eceef0; color:#191c1e; font-weight:600; font-size:0.875rem; border:none; border-radius:0.5rem; cursor:pointer;">Cancelar</button>
-                        <button @onclick="GuardarClienteAsync" style="padding:0.625rem 1.25rem; background:#004d5e; color:#fff; font-weight:600; font-size:0.875rem; border:none; border-radius:0.5rem; cursor:pointer;">Guardar Cliente</button>
+                        <button @onclick="GuardarClienteAsync" style="padding:0.625rem 1.25rem; background:#004d5e; color:#fff; font-weight:600; font-size:0.875rem; border:none; border-radius:0.5rem; cursor:pointer;">@TextoBotonGuardar</button>
                     </div>
                 </div>
             }
@@ -159,11 +160,14 @@
                                 </td>
                                 <td style="padding:1.25rem 1.5rem; text-align:right;">
                                     <div style="display:flex; align-items:center; justify-content:flex-end; gap:0.25rem;">
-                                        <button style="padding:0.5rem; color:#70787e; background:none; border:none; cursor:pointer; border-radius:0.375rem;" title="Ver">
+                                        <button @onclick="() => VerClienteAsync(cliente)" style="padding:0.5rem; color:#004d5e; background:none; border:none; cursor:pointer; border-radius:0.375rem;" title="Ver detalle">
                                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                                         </button>
-                                        <button style="padding:0.5rem; color:#70787e; background:none; border:none; cursor:pointer; border-radius:0.375rem;" title="Editar">
+                                        <button @onclick="() => EditarCliente(cliente)" style="padding:0.5rem; color:#13677b; background:none; border:none; cursor:pointer; border-radius:0.375rem;" title="Editar">
                                             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                        </button>
+                                        <button @onclick="() => EliminarClienteAsync(cliente.Id)" style="padding:0.5rem; color:#ba1a1a; background:none; border:none; cursor:pointer; border-radius:0.375rem;" title="Eliminar">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                                         </button>
                                     </div>
                                 </td>
@@ -230,6 +234,77 @@
             </div>
         }
     </div>
+
+    @if (clienteDetalle is not null)
+    {
+        <div style="position:fixed; inset:0; background:rgba(0,31,39,.6); display:flex; align-items:center; justify-content:center; z-index:100; padding:1rem;" @onclick="CerrarDetalle">
+            <div @onclick:stopPropagation="true" style="background:#fff; border-radius:1rem; max-width:42rem; width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,.3);">
+                <div style="padding:1.5rem 2rem; border-bottom:1px solid #eceef0; display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <p style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; margin:0;">Cliente #CLI-@clienteDetalle.Id.ToString("D3")</p>
+                        <h3 style="font-size:1.25rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:0.25rem 0 0;">@clienteDetalle.PrimerNombre @clienteDetalle.PrimerApellido</h3>
+                    </div>
+                    <button @onclick="CerrarDetalle" style="background:#eceef0; border:none; width:2rem; height:2rem; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; color:#3f484d;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+                <div style="padding:1.5rem 2rem;">
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1.5rem;">
+                        <div><p style="font-size:0.625rem; font-weight:700; color:#70787e; text-transform:uppercase; margin:0;">Correo</p><p style="font-size:0.875rem; color:#191c1e; margin:2px 0 0;">@clienteDetalle.Correo</p></div>
+                        <div><p style="font-size:0.625rem; font-weight:700; color:#70787e; text-transform:uppercase; margin:0;">Teléfono</p><p style="font-size:0.875rem; color:#191c1e; margin:2px 0 0;">@clienteDetalle.Telefono</p></div>
+                        <div><p style="font-size:0.625rem; font-weight:700; color:#70787e; text-transform:uppercase; margin:0;">Tipo</p><p style="font-size:0.875rem; color:#191c1e; margin:2px 0 0; text-transform:capitalize;">@clienteDetalle.TipoCliente</p></div>
+                        <div><p style="font-size:0.625rem; font-weight:700; color:#70787e; text-transform:uppercase; margin:0;">Estado</p><p style="font-size:0.875rem; color:#191c1e; margin:2px 0 0; text-transform:capitalize;">@clienteDetalle.Estado</p></div>
+                        @if (!string.IsNullOrEmpty(clienteDetalle.NombreComercial))
+                        {
+                            <div style="grid-column:1/-1;"><p style="font-size:0.625rem; font-weight:700; color:#70787e; text-transform:uppercase; margin:0;">Nombre Comercial</p><p style="font-size:0.875rem; color:#191c1e; margin:2px 0 0;">@clienteDetalle.NombreComercial</p></div>
+                        }
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:0.75rem; margin-bottom:1.25rem;">
+                        <div style="background:#f7f9fb; padding:0.875rem; border-radius:0.625rem;">
+                            <p style="font-size:0.5625rem; font-weight:700; color:#70787e; text-transform:uppercase; margin:0;">Total órdenes</p>
+                            <p style="font-size:1.25rem; font-weight:800; color:#004d5e; margin:2px 0 0; font-family:'Manrope',sans-serif;">@ordenesCliente.Count</p>
+                        </div>
+                        <div style="background:#f7f9fb; padding:0.875rem; border-radius:0.625rem;">
+                            <p style="font-size:0.5625rem; font-weight:700; color:#70787e; text-transform:uppercase; margin:0;">Facturado</p>
+                            <p style="font-size:1.25rem; font-weight:800; color:#004d5e; margin:2px 0 0; font-family:'Manrope',sans-serif;">$ @ordenesCliente.Sum(o => o.TotalMonto ?? 0).ToString("N0")</p>
+                        </div>
+                        <div style="background:#f7f9fb; padding:0.875rem; border-radius:0.625rem;">
+                            <p style="font-size:0.5625rem; font-weight:700; color:#70787e; text-transform:uppercase; margin:0;">Pendientes</p>
+                            <p style="font-size:1.25rem; font-weight:800; color:#d97706; margin:2px 0 0; font-family:'Manrope',sans-serif;">@ordenesCliente.Count(o => o.Estado == "pendiente" || o.Estado == "en_proceso")</p>
+                        </div>
+                    </div>
+
+                    <h4 style="font-size:0.75rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; margin:0 0 0.625rem;">Historial de órdenes</h4>
+                    @if (!ordenesCliente.Any())
+                    {
+                        <p style="font-size:0.8125rem; color:#70787e; padding:1rem 0; margin:0; text-align:center;">Este cliente no tiene órdenes registradas.</p>
+                    }
+                    else
+                    {
+                        <div style="display:flex; flex-direction:column; gap:0.5rem; max-height:16rem; overflow-y:auto;">
+                            @foreach (var o in ordenesCliente)
+                            {
+                                <div style="display:flex; justify-content:space-between; align-items:center; background:#f7f9fb; padding:0.625rem 0.875rem; border-radius:0.5rem;">
+                                    <div>
+                                        <p style="font-size:0.75rem; font-weight:700; color:#004d5e; font-family:monospace; margin:0;">@o.Numero</p>
+                                        <p style="font-size:0.625rem; color:#70787e; margin:2px 0 0;">@o.FechaCreacion.ToString("dd MMM yyyy") • @o.TipoOrden</p>
+                                    </div>
+                                    <div style="text-align:right;">
+                                        <p style="font-size:0.75rem; font-weight:700; color:#191c1e; margin:0;">$ @(o.TotalMonto?.ToString("N2") ?? "0.00")</p>
+                                        <p style="font-size:0.5625rem; color:#3f484d; margin:2px 0 0; text-transform:uppercase;">@o.Estado</p>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+                <div style="padding:1rem 2rem; border-top:1px solid #eceef0; display:flex; justify-content:flex-end; gap:0.5rem;">
+                    <button @onclick="EditarClienteDesdeDetalle" style="padding:0.5rem 1rem; background:#004d5e; color:#fff; border:none; border-radius:0.5rem; font-size:0.75rem; font-weight:700; cursor:pointer;">Editar este cliente</button>
+                </div>
+            </div>
+        </div>
+    }
 </main>
 
 @code {
@@ -246,6 +321,12 @@
     private const int PorPagina = 10;
 
     private Cliente nuevoCliente = new() { Estado = "activo", TipoCliente = "individual" };
+    private int editandoId = 0;
+    private Cliente? clienteDetalle;
+    private List<OrdenTrabajo> ordenesCliente = new();
+
+    private string TituloForm => editandoId > 0 ? "Editar Cliente" : "Nuevo Cliente";
+    private string TextoBotonGuardar => editandoId > 0 ? "Guardar Cambios" : "Guardar Cliente";
 
     protected override async Task OnInitializedAsync()
     {
@@ -295,6 +376,8 @@
     {
         mostrarFormCliente = false;
         mensajeError = string.Empty;
+        editandoId = 0;
+        nuevoCliente = new() { Estado = "activo", TipoCliente = "individual" };
     }
 
     private async Task GuardarClienteAsync()
@@ -308,9 +391,64 @@
             mensajeError = "Los campos marcados con * son obligatorios.";
             return;
         }
-        await ClienteService.CrearAsync(nuevoCliente);
+        if (editandoId > 0)
+        {
+            nuevoCliente.Id = editandoId;
+            await ClienteService.ActualizarAsync(nuevoCliente);
+        }
+        else
+        {
+            await ClienteService.CrearAsync(nuevoCliente);
+        }
         nuevoCliente = new() { Estado = "activo", TipoCliente = "individual" };
+        editandoId = 0;
         mostrarFormCliente = false;
+        await CargarClientesAsync();
+    }
+
+    private void EditarCliente(Cliente c)
+    {
+        editandoId = c.Id;
+        nuevoCliente = new Cliente
+        {
+            Id = c.Id,
+            PrimerNombre = c.PrimerNombre,
+            PrimerApellido = c.PrimerApellido,
+            Correo = c.Correo,
+            Telefono = c.Telefono,
+            NombreComercial = c.NombreComercial,
+            TipoCliente = c.TipoCliente,
+            Estado = c.Estado
+        };
+        mostrarFormCliente = true;
+        mensajeError = "";
+    }
+
+    private async Task VerClienteAsync(Cliente c)
+    {
+        clienteDetalle = c;
+        ordenesCliente = await OrdenTrabajoService.ObtenerPorClienteAsync(c.Id);
+    }
+
+    private void CerrarDetalle()
+    {
+        clienteDetalle = null;
+        ordenesCliente = new();
+    }
+
+    private void EditarClienteDesdeDetalle()
+    {
+        var c = clienteDetalle;
+        CerrarDetalle();
+        if (c is not null)
+        {
+            EditarCliente(c);
+        }
+    }
+
+    private async Task EliminarClienteAsync(int id)
+    {
+        await ClienteService.EliminarAsync(id);
         await CargarClientesAsync();
     }
 }

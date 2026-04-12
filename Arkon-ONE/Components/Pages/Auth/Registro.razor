@@ -1,0 +1,313 @@
+@page "/registro"
+@using Entidades
+@using LogicaNegocio.Interfaces
+@using LogicaNegocio.Servicios
+@inject IUsuarioService UsuarioService
+@inject GlobalState GlobalState
+@inject NavigationManager NavigationManager
+
+<!-- Styling here is heavily inspired by modern glowing / liquid effects for a WOW factor -->
+<style>
+    .auth-layout {
+        min-height: 100vh;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f2f4f6;
+        font-family: 'Inter', sans-serif;
+        padding: 2rem 1rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .auth-layout::before {
+        content: "";
+        position: absolute;
+        top: -10%; right: -5%;
+        width: 50%; height: 50%;
+        background: radial-gradient(circle, rgba(0,77,94,0.04) 0%, rgba(242,244,246,0) 70%);
+        border-radius: 50%;
+        animation: floatBg 15s infinite alternate ease-in-out;
+    }
+
+    @@keyframes floatBg {
+        0% { transform: translateY(0) scale(1); }
+        100% { transform: translateY(30px) scale(1.1); }
+    }
+
+    .reg-card {
+        background: #ffffff;
+        border: 1px solid rgba(0,77,94,0.08);
+        border-radius: 1rem;
+        padding: 2.5rem;
+        width: 100%;
+        max-width: 600px;
+        box-shadow: 0 15px 40px -10px rgba(0,0,0,0.08);
+        z-index: 1;
+        opacity: 0;
+        transform: translateY(20px);
+        animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @@keyframes fadeUp {
+        100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .reg-title {
+        color: #004d5e;
+        font-size: 2rem;
+        font-weight: 800;
+        margin-bottom: 0.25rem;
+        font-family: 'Manrope', sans-serif;
+        letter-spacing: -0.025em;
+    }
+
+    .reg-subtitle {
+        color: #70787e;
+        font-size: 0.875rem;
+        margin-bottom: 2.5rem;
+    }
+
+    .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.25rem;
+    }
+
+    @@media (max-width: 500px) {
+        .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .input-grp {
+        margin-bottom: 1.25rem;
+        opacity: 0;
+        transform: translateX(-10px);
+        animation: slideIn 0.5s ease forwards;
+    }
+
+    .input-grp:nth-child(1) { animation-delay: 0.1s; }
+    .input-grp:nth-child(2) { animation-delay: 0.2s; }
+    .input-grp:nth-child(3) { animation-delay: 0.3s; }
+    .input-grp:nth-child(4) { animation-delay: 0.4s; }
+    .input-grp:nth-child(5) { animation-delay: 0.5s; }
+
+    @@keyframes slideIn {
+        100% { opacity: 1; transform: translateX(0); }
+    }
+
+    .input-grp label {
+        display: block;
+        color: #3f484d;
+        font-size: 0.625rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin-bottom: 0.375rem;
+    }
+
+    .input-grp input {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        background: #f7f9fb;
+        border: 1px solid #e0e3e5;
+        border-radius: 0.5rem;
+        color: #191c1e;
+        font-size: 0.9375rem;
+        transition: all 0.2s;
+        outline: none;
+    }
+
+    .input-grp input:focus {
+        border-color: #004d5e;
+        box-shadow: 0 0 0 3px rgba(0, 77, 94, 0.1);
+        background: #ffffff;
+    }
+
+    .btn-reg {
+        width: 100%;
+        padding: 1rem;
+        background: linear-gradient(135deg, #004d5e, #13677b);
+        color: #ffffff;
+        border: none;
+        border-radius: 0.5rem;
+        font-size: 0.9375rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s;
+        box-shadow: 0 4px 12px rgba(0, 77, 94, 0.25);
+        margin-top: 1.5rem;
+        opacity: 0;
+        animation: fadeUp 0.5s ease forwards;
+        animation-delay: 0.6s;
+    }
+
+    .btn-reg:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(0, 77, 94, 0.35);
+    }
+
+    .alert {
+        padding: 0.75rem 1rem;
+        border-radius: 0.375rem;
+        margin-bottom: 1.5rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+    .alert-err {
+        background: #ffebee;
+        color: #ba1a1a;
+        border: 1px solid rgba(186, 26, 26, 0.3);
+    }
+    .alert-succ {
+        background: #e6f4ea;
+        color: #006d3b;
+        border: 1px solid rgba(0, 109, 59, 0.3);
+    }
+</style>
+
+<div class="auth-layout">
+
+    <div class="reg-card">
+        <h1 class="reg-title">Crea tu cuenta</h1>
+        <p class="reg-subtitle">Unete y comienza a administrar con Arkon-ONE</p>
+
+        @if (!string.IsNullOrEmpty(mensaje))
+        {
+            <div class="alert @claseMensaje">@mensaje</div>
+        }
+
+        <EditForm Model="regModel" OnValidSubmit="RegistrarUsuario">
+            <DataAnnotationsValidator />
+
+            <div class="grid-2">
+                <div class="input-grp">
+                    <label>Primer Nombre *</label>
+                    <InputText @bind-Value="regModel.PrimerNombre" placeholder="Ej. Juan" required />
+                </div>
+                <div class="input-grp">
+                    <label>Segundo Nombre</label>
+                    <InputText @bind-Value="regModel.SegundoNombre" placeholder="Ej. Carlos" />
+                </div>
+                <div class="input-grp">
+                    <label>Primer Apellido *</label>
+                    <InputText @bind-Value="regModel.PrimerApellido" placeholder="Ej. Pérez" required />
+                </div>
+                <div class="input-grp">
+                    <label>Segundo Apellido</label>
+                    <InputText @bind-Value="regModel.SegundoApellido" placeholder="Ej. Gómez" />
+                </div>
+            </div>
+
+            <div class="input-grp">
+                <label>Correo Electrónico *</label>
+                <InputText @bind-Value="regModel.Correo" type="email" placeholder="usuario@empresa.com" required />
+            </div>
+
+            <div class="grid-2">
+                <div class="input-grp">
+                    <label>Teléfono *</label>
+                    <InputText @bind-Value="regModel.Telefono" placeholder="Ej. 12345678" required />
+                </div>
+                <div class="input-grp">
+                    <label>Contraseña *</label>
+                    <InputText @bind-Value="regModel.Contrasena" type="password" placeholder="Mín. 6 caracteres" required />
+                </div>
+            </div>
+
+            <button type="submit" class="btn-reg" disabled="@procesando">
+                @(procesando ? "REGISTRANDO..." : "CREAR CUENTA")
+            </button>
+        </EditForm>
+
+        <p style="text-align:center; color:#94a3b8; font-size:0.875rem; margin-top:2rem; position: relative; z-index: 2;">
+            ¿Ya tienes cuenta? <a href="/login" style="color:#2dd4bf; text-decoration:none; font-weight:600;">Inicia sesión</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    private RegistroModel regModel = new();
+    private bool procesando = false;
+    private string mensaje = "";
+    private string claseMensaje = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // If already logged in, redirect
+        if (GlobalState.UsuarioActual != null)
+        {
+            NavigationManager.NavigateTo("/");
+        }
+    }
+
+    private async Task RegistrarUsuario()
+    {
+        procesando = true;
+        mensaje = "";
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(regModel.PrimerNombre) || 
+                string.IsNullOrWhiteSpace(regModel.PrimerApellido) || 
+                string.IsNullOrWhiteSpace(regModel.Correo) || 
+                string.IsNullOrWhiteSpace(regModel.Telefono) ||
+                string.IsNullOrWhiteSpace(regModel.Contrasena))
+            {
+                MostrarMensaje("Por favor llena los campos obligatorios.", false);
+                return;
+            }
+
+            var usuarios = await UsuarioService.ObtenerTodosAsync();
+            string rolAsignado = usuarios.Any() ? "usuario" : "admin";
+
+            var nuevoUsuario = new Usuario
+            {
+                PrimerNombre = regModel.PrimerNombre,
+                SegundoNombre = regModel.SegundoNombre,
+                PrimerApellido = regModel.PrimerApellido,
+                SegundoApellido = regModel.SegundoApellido,
+                Correo = regModel.Correo,
+                Telefono = regModel.Telefono,
+                Rol = rolAsignado,
+                Estado = "activo"
+            };
+
+            var creado = await UsuarioService.CrearAsync(nuevoUsuario, regModel.Contrasena);
+            
+            // Login directly
+            GlobalState.SetUsuario(creado);
+
+            MostrarMensaje("¡Cuenta creada con éxito! Redirigiendo...", true);
+            
+            // Wait 1 second to show success and animated exit if needed, then navigate
+            await Task.Delay(1000);
+            NavigationManager.NavigateTo("/");
+        }
+        catch (Exception ex)
+        {
+            MostrarMensaje($"Error al crear cuenta: {ex.Message}", false);
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+
+    private void MostrarMensaje(string text, bool success)
+    {
+        mensaje = text;
+        claseMensaje = success ? "alert-succ" : "alert-err";
+    }
+
+    private class RegistroModel
+    {
+        public string PrimerNombre { get; set; } = "";
+        public string SegundoNombre { get; set; } = "";
+        public string PrimerApellido { get; set; } = "";
+        public string SegundoApellido { get; set; } = "";
+        public string Correo { get; set; } = "";
+        public string Telefono { get; set; } = "";
+        public string Contrasena { get; set; } = "";
+    }
+}

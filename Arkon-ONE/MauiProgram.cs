@@ -41,6 +41,7 @@ namespace Arkon_ONE
             builder.Services.AddTransient<ICajaService, CajaService>();
             builder.Services.AddTransient<IDashboardService, DashboardService>();
             builder.Services.AddTransient<ICategoriaService, CategoriaService>();
+            builder.Services.AddSingleton<GlobalState>();
 
             var app = builder.Build();
 

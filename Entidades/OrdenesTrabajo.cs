@@ -54,14 +54,19 @@ namespace Entidades
         public decimal? TotalMonto { get; set; }
 
         [Column("cliente_id")]
-        public int ClienteId { get; set; }
+        public int? ClienteId { get; set; }
+
+        [Required]
+        [MaxLength(20)]
+        [Column("tipo_orden")]
+        public string TipoOrden { get; set; } = "venta";
 
         [Column("usuario_id")]
         public int UsuarioId { get; set; }
 
         // 🔥 Navegación
 
-        public Cliente Cliente { get; set; } = null!;
+        public Cliente? Cliente { get; set; }
 
         public Usuario Usuario { get; set; } = null!;
 

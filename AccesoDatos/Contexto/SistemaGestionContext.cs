@@ -114,7 +114,8 @@ namespace AccesoDatos.Contexto
                 .HasOne(o => o.Cliente)
                 .WithMany(c => c.OrdenesTrabajo)
                 .HasForeignKey(o => o.ClienteId)
-                .OnDelete(DeleteBehavior.Restrict);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
 
             modelBuilder.Entity<OrdenTrabajo>()
                 .HasOne(o => o.Usuario)
