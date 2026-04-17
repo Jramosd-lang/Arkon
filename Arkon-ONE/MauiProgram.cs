@@ -45,11 +45,11 @@ namespace Arkon_ONE
 
             var app = builder.Build();
 
-            // Crear/migrar la base de datos al iniciar
+            // Migrar la base de datos al iniciar
             using (var scope = app.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<SistemaGestionContext>();
-                db.Database.EnsureCreated();
+                db.Database.Migrate();
             }
 
             return app;

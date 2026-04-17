@@ -1,0 +1,58 @@
+@* Componente stat-bar horizontal para reemplazar 4-KPI-cards *@
+
+@if (Stats?.Any() == true)
+{
+    <div class="stat-bar">
+        @foreach (var (label, value, subValue, color) in Stats)
+        {
+            <div class="stat-item">
+                <span class="stat-label">@label</span>
+                <span class="stat-value" style="color: @(color ?? "var(--color-primary)");">@value</span>
+                @if (!string.IsNullOrEmpty(subValue))
+                {
+                    <span class="stat-sub">@subValue</span>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public List<(string Label, string Value, string? SubValue, string? Color)>? Stats { get; set; }
+}
+
+<style>
+.stat-bar {
+    display: flex;
+    gap: var(--space-4);
+    padding: var(--space-4) 0;
+    border-bottom: 1px solid var(--color-border);
+    overflow-x: auto;
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    min-width: 120px;
+    gap: 2px;
+}
+
+.stat-label {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+}
+
+.stat-value {
+    font-size: var(--font-size-xl);
+    font-weight: 700;
+}
+
+.stat-sub {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-tertiary);
+}
+</style>

@@ -1,0 +1,23 @@
+@* Tabla genérica con Radzen DataGrid - reutilizable en todas las páginas *@
+
+@typeparam TItem
+
+<RadzenDataGrid TItem="TItem"
+                Data="Data"
+                AllowFiltering="true"
+                AllowColumnResize="true"
+                Striped="true"
+                AllowPaging="true"
+                PageSize="25"
+                AllowSorting="true"
+                Style="height: 100%">
+    @ChildContent
+</RadzenDataGrid>
+
+@code {
+    [Parameter]
+    public IEnumerable<TItem>? Data { get; set; }
+
+    [Parameter]
+    public RenderFragment<RadzenDataGrid<TItem>>? ChildContent { get; set; }
+}
