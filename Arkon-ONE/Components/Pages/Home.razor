@@ -305,7 +305,7 @@
             sb.Append($"<line x1='{padL}' y1='{F(gy)}' x2='{padL + plotW}' y2='{F(gy)}' stroke='#e2e8f0' stroke-width='1' />");
         }
         sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='9' fill='#94a3b8' text-anchor='end'>${max.ToString("N0")}</text>");
-        sb.Append($"<text x='{padL - 4}' y='{padT + plotH}' font-size='9' fill='#94a3b8' text-anchor='end'}>$0</text>");
+        sb.Append($"<text x='{padL - 4}' y='{padT + plotH}' font-size='9' fill='#94a3b8' text-anchor='end'>$0</text>");
         sb.Append($"<polygon points='{area.ToString().TrimEnd()}' fill='{fill}' opacity='0.35' />");
         sb.Append($"<polyline points='{points.ToString().TrimEnd()}' fill='none' stroke='{stroke}' stroke-width='2' stroke-linejoin='round' />");
 

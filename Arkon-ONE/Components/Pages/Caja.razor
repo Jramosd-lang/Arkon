@@ -3,117 +3,139 @@
 @inject IOrdenTrabajoService OrdenTrabajoService
 
 <style>
-    .caja-grid { display:grid; grid-template-columns:repeat(12, 1fr); gap:1.25rem; }
-    .caja-hero { grid-column:span 8; }
-    .caja-side { grid-column:span 4; }
-    .caja-bottom { grid-column:span 12; }
-    @@media (max-width: 1100px) { .caja-hero, .caja-side, .caja-bottom { grid-column:span 12; } }
-    @@media (max-width: 600px) { .caja-title { font-size:1.5rem !important; } }
+    .caja-body { padding: var(--space-6); padding-top: 5rem; min-height: 100vh; background: var(--color-bg); }
+    .caja-inner { max-width: 80rem; margin: 0 auto; }
+    .caja-header { margin-bottom: var(--space-6); }
+    .caja-breadcrumb { font-size: var(--font-size-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-secondary); }
+    .caja-title { font-size: var(--font-size-2xl); font-weight: 800; color: var(--color-primary); margin: var(--space-1) 0 0; }
+    .caja-subtitle { font-size: var(--font-size-sm); color: var(--color-text-secondary); margin: var(--space-1) 0 0; }
+
+    .caja-layout { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-6); margin-top: var(--space-6); }
+    @@media (max-width: 900px) { .caja-layout { grid-template-columns: 1fr; } }
+
+    /* Panel principal */
+    .caja-main-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-6); box-shadow: var(--shadow-sm); }
+    .caja-main-total { font-size: 2.75rem; font-weight: 800; color: var(--color-primary); line-height: 1; margin: var(--space-2) 0; }
+    .caja-main-sub { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+    .caja-split { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); margin-top: var(--space-4); }
+    .caja-mini { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-3); }
+    .caja-mini-label { font-size: var(--font-size-xs); font-weight: 700; color: var(--color-text-secondary); text-transform: uppercase; margin: 0 0 var(--space-1); }
+    .caja-mini-value { font-size: var(--font-size-lg); font-weight: 800; color: var(--color-primary); margin: 0; }
+
+    /* Panel desglose */
+    .caja-desglose-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-6); box-shadow: var(--shadow-sm); }
+    .caja-desglose-title { font-size: var(--font-size-sm); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-secondary); margin: 0 0 var(--space-4); }
+    .caja-bar-label { display: flex; justify-content: space-between; font-size: var(--font-size-sm); margin-bottom: var(--space-1); }
+    .caja-bar-track { height: 6px; background: var(--color-border); border-radius: 9999px; overflow: hidden; margin-bottom: var(--space-3); }
+    .caja-bar-fill { height: 100%; background: var(--color-primary); border-radius: 9999px; transition: width 0.4s ease; }
+
+    /* Tabla órdenes */
+    .caja-table-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-6); box-shadow: var(--shadow-sm); margin-top: var(--space-6); }
+    .caja-table-title { font-size: var(--font-size-lg); font-weight: 700; color: var(--color-text); margin: 0 0 var(--space-4); }
+    .caja-empty { color: var(--color-text-secondary); font-size: var(--font-size-sm); text-align: center; padding: var(--space-8) 0; margin: 0; }
+    .caja-tbl { width: 100%; text-align: left; border-collapse: collapse; font-size: var(--font-size-sm); }
+    .caja-tbl thead tr { background: var(--color-bg); }
+    .caja-tbl th { padding: var(--space-2) var(--space-3); font-size: var(--font-size-xs); font-weight: 800; color: var(--color-text-secondary); text-transform: uppercase; white-space: nowrap; }
+    .caja-tbl td { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--color-border); color: var(--color-text); }
+    .caja-tbl td.mono { font-family: monospace; font-weight: 700; color: var(--color-primary); }
+    .caja-tbl td.right { text-align: right; font-weight: 700; color: var(--color-primary); }
 </style>
 
-<div style="min-height:100vh; background:#f7f9fb; font-family:'Inter',sans-serif; padding-top:5rem; color:#191c1e;">
-    <div style="padding:1.5rem 2rem; max-width:80rem; margin:0 auto;">
+<div class="caja-body">
+    <div class="caja-inner">
 
-        <div style="display:flex; flex-direction:column; gap:0.25rem; margin-bottom:1.75rem;">
-            <span style="font-size:0.625rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#70787e;">Financiero / Cajero</span>
-            <h1 class="caja-title" style="font-size:2.25rem; font-weight:800; font-family:'Manrope',sans-serif; color:#004d5e; margin:0;">Caja</h1>
-            <p style="font-size:0.8125rem; color:#64748b; margin:0;">Resumen del día • @DateTime.Now.ToString("dd MMMM yyyy")</p>
+        <div class="caja-header">
+            <p class="caja-breadcrumb">Financiero / Cajero</p>
+            <h1 class="caja-title">Caja</h1>
+            <p class="caja-subtitle">Resumen del día • @DateTime.Now.ToString("dd MMMM yyyy")</p>
         </div>
 
         @if (cargando)
         {
-            <p style="color:#70787e;">Cargando...</p>
+            <p style="color:var(--color-text-secondary);">Cargando...</p>
         }
         else
         {
-            <div class="caja-grid">
+            <div class="caja-layout">
 
-                <div class="caja-hero" style="background:#fff; border-radius:1rem; padding:2rem; position:relative; overflow:hidden; box-shadow:0 1px 4px rgba(0,0,0,.06);">
-                    <div style="position:absolute; top:-3rem; right:-3rem; width:14rem; height:14rem; background:rgba(0,77,94,.06); border-radius:50%; filter:blur(60px);"></div>
-                    <div style="position:relative; z-index:1;">
-                        <div style="display:flex; align-items:center; gap:0.625rem; margin-bottom:1rem;">
-                            <span style="color:#004d5e; background:#b2ebff; padding:0.5rem; border-radius:0.5rem; display:inline-flex;">
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                            </span>
-                            <p style="font-size:0.625rem; font-weight:700; text-transform:uppercase; color:#3f484d; letter-spacing:0.08em; margin:0;">Ingresos del día</p>
+                <!-- Panel principal: total + desglose 3 cols -->
+                <div class="caja-main-card">
+                    <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0;">Ingresos del día</p>
+                    <p class="caja-main-total">$ @totalDiario.ToString("N2")</p>
+                    <p class="caja-main-sub">@cantidadOrdenes orden(es) procesada(s) hoy</p>
+
+                    <div class="caja-split">
+                        <div class="caja-mini">
+                            <p class="caja-mini-label">Efectivo</p>
+                            <p class="caja-mini-value">$ @totalEfectivo.ToString("N2")</p>
                         </div>
-                        <p style="font-size:3rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:0; line-height:1;">$ @totalDiario.ToString("N2")</p>
-                        <p style="font-size:0.75rem; color:#64748b; margin:0.5rem 0 0;">@cantidadOrdenes orden(es) procesada(s) hoy</p>
-
-                        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:1rem; margin-top:1.5rem;">
-                            <div style="background:#f7f9fb; padding:0.875rem; border-radius:0.625rem;">
-                                <p style="font-size:0.5625rem; font-weight:700; color:#3f484d; text-transform:uppercase; margin:0 0 0.25rem;">Efectivo</p>
-                                <p style="font-size:1rem; font-weight:800; color:#004d5e; margin:0;">$ @totalEfectivo.ToString("N2")</p>
-                            </div>
-                            <div style="background:#f7f9fb; padding:0.875rem; border-radius:0.625rem;">
-                                <p style="font-size:0.5625rem; font-weight:700; color:#3f484d; text-transform:uppercase; margin:0 0 0.25rem;">Tarjeta</p>
-                                <p style="font-size:1rem; font-weight:800; color:#004d5e; margin:0;">$ @totalTarjeta.ToString("N2")</p>
-                            </div>
-                            <div style="background:#f7f9fb; padding:0.875rem; border-radius:0.625rem;">
-                                <p style="font-size:0.5625rem; font-weight:700; color:#3f484d; text-transform:uppercase; margin:0 0 0.25rem;">Otros</p>
-                                <p style="font-size:1rem; font-weight:800; color:#004d5e; margin:0;">$ @totalOtros.ToString("N2")</p>
-                            </div>
+                        <div class="caja-mini">
+                            <p class="caja-mini-label">Tarjeta</p>
+                            <p class="caja-mini-value">$ @totalTarjeta.ToString("N2")</p>
+                        </div>
+                        <div class="caja-mini">
+                            <p class="caja-mini-label">Otros</p>
+                            <p class="caja-mini-value">$ @totalOtros.ToString("N2")</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="caja-side" style="background:linear-gradient(135deg,#004d5e,#13677b); border-radius:1rem; padding:2rem; color:#fff; box-shadow:0 8px 24px rgba(0,77,94,.25); display:flex; flex-direction:column; justify-content:space-between;">
-                    <div>
-                        <p style="font-size:0.625rem; font-weight:700; text-transform:uppercase; color:#9ce2fa; letter-spacing:0.08em; margin:0 0 0.75rem;">Desglose por método</p>
-                        <div style="display:flex; flex-direction:column; gap:0.75rem;">
-                            @if (!desglose.Any())
-                            {
-                                <p style="font-size:0.8125rem; color:#9ce2fa; margin:0;">Sin movimientos hoy.</p>
-                            }
-                            @foreach (var d in desglose)
-                            {
-                                <div>
-                                    <div style="display:flex; justify-content:space-between; font-size:0.75rem; margin-bottom:0.25rem;">
-                                        <span style="text-transform:capitalize;">@d.Key</span>
-                                        <span style="font-weight:700;">$ @d.Value.ToString("N2")</span>
-                                    </div>
-                                    <div style="height:6px; background:rgba(255,255,255,.2); border-radius:9999px; overflow:hidden;">
-                                        <div style="height:100%; background:#9ce2fa; width:@(PorcentajeMetodo(d.Value))%;"></div>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    </div>
-                </div>
-
-                <div class="caja-bottom" style="background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
-                    <h3 style="font-size:1rem; font-weight:700; color:#0f172a; font-family:'Manrope',sans-serif; margin:0 0 1rem;">Órdenes del día</h3>
-                    @if (!ordenesHoy.Any())
+                <!-- Desglose por método (sin gradiente) -->
+                <div class="caja-desglose-card">
+                    <p class="caja-desglose-title">Desglose por método</p>
+                    @if (!desglose.Any())
                     {
-                        <p style="color:#70787e; font-size:0.8125rem; padding:1rem 0; margin:0; text-align:center;">Sin órdenes registradas hoy.</p>
+                        <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary);">Sin movimientos hoy.</p>
                     }
                     else
                     {
-                        <div style="overflow-x:auto;">
-                            <table style="width:100%; text-align:left; border-collapse:collapse; font-size:0.8125rem;">
-                                <thead>
-                                    <tr style="background:#f7f9fb;">
-                                        <th style="padding:0.625rem 0.875rem; font-size:0.625rem; font-weight:800; color:#3f484d; text-transform:uppercase;">Número</th>
-                                        <th style="padding:0.625rem 0.875rem; font-size:0.625rem; font-weight:800; color:#3f484d; text-transform:uppercase;">Hora</th>
-                                        <th style="padding:0.625rem 0.875rem; font-size:0.625rem; font-weight:800; color:#3f484d; text-transform:uppercase;">Método</th>
-                                        <th style="padding:0.625rem 0.875rem; font-size:0.625rem; font-weight:800; color:#3f484d; text-transform:uppercase; text-align:right;">Total</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var o in ordenesHoy)
-                                    {
-                                        <tr style="border-top:1px solid #eceef0;">
-                                            <td style="padding:0.625rem 0.875rem; font-family:monospace; font-weight:700; color:#004d5e;">@o.Numero</td>
-                                            <td style="padding:0.625rem 0.875rem; color:#3f484d;">@o.FechaCreacion.ToString("HH:mm")</td>
-                                            <td style="padding:0.625rem 0.875rem; text-transform:capitalize; color:#3f484d;">@(o.MetodoPago ?? "—")</td>
-                                            <td style="padding:0.625rem 0.875rem; text-align:right; font-weight:700; color:#004d5e;">$ @(o.TotalMonto?.ToString("N2") ?? "0.00")</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
+                        @foreach (var d in desglose)
+                        {
+                            <div class="caja-bar-label">
+                                <span style="text-transform:capitalize; color:var(--color-text);">@d.Key</span>
+                                <span style="font-weight:700; color:var(--color-primary);">$ @d.Value.ToString("N2")</span>
+                            </div>
+                            <div class="caja-bar-track">
+                                <div class="caja-bar-fill" style="width:@(PorcentajeMetodo(d.Value))%;"></div>
+                            </div>
+                        }
                     }
                 </div>
+            </div>
+
+            <!-- Tabla órdenes del día -->
+            <div class="caja-table-card">
+                <h3 class="caja-table-title">Órdenes del día</h3>
+                @if (!ordenesHoy.Any())
+                {
+                    <p class="caja-empty">Sin órdenes registradas hoy.</p>
+                }
+                else
+                {
+                    <div style="overflow-x:auto;">
+                        <table class="caja-tbl">
+                            <thead>
+                                <tr>
+                                    <th>Número</th>
+                                    <th>Hora</th>
+                                    <th>Método</th>
+                                    <th style="text-align:right;">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var o in ordenesHoy)
+                                {
+                                    <tr>
+                                        <td class="mono">@o.Numero</td>
+                                        <td>@o.FechaCreacion.ToString("HH:mm")</td>
+                                        <td style="text-transform:capitalize;">@(o.MetodoPago ?? "—")</td>
+                                        <td class="right">$ @(o.TotalMonto?.ToString("N2") ?? "0.00")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
             </div>
         }
     </div>
