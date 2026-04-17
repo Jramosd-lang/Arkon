@@ -49,6 +49,21 @@ namespace Arkon_ONE
             using (var scope = app.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<SistemaGestionContext>();
+
+                // Si la DB existe pero fue creada con EnsureCreated() (sin historial de migraciones),
+                // registrar la migración inicial como ya aplicada para evitar "table already exists".
+                if (db.Database.CanConnect())
+                {
+                    db.Database.ExecuteSqlRaw(
+                        "CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\" " +
+                        "(\"MigrationId\" TEXT NOT NULL CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY, " +
+                        "\"ProductVersion\" TEXT NOT NULL)");
+
+                    db.Database.ExecuteSqlRaw(
+                        "INSERT OR IGNORE INTO \"__EFMigrationsHistory\" VALUES " +
+                        "('20260417170430_Initial', '8.0.25')");
+                }
+
                 db.Database.Migrate();
             }
 
