@@ -4,242 +4,268 @@
 @inject NavigationManager Nav
 
 <style>
-    .home-split { display:grid; grid-template-columns:2fr 1fr; gap:1.5rem; margin-bottom:1.5rem; }
-    .home-charts { display:grid; grid-template-columns:2fr 1fr; gap:1.5rem; margin-bottom:1.5rem; }
-    .home-charts2 { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:1.5rem; }
-    @@media (max-width: 1100px) { .home-split, .home-charts, .home-charts2 { grid-template-columns:1fr; } }
-    @@media (max-width: 600px) { .home-title { font-size:1.5rem !important; } }
-    .chart-card { background:#fff; border-radius:1rem; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06); }
-    .chart-title { font-size:0.9375rem; font-weight:800; color:#0f172a; font-family:'Manrope',sans-serif; margin:0 0 0.25rem; }
-    .chart-sub { font-size:0.6875rem; color:#64748b; margin:0 0 1rem; }
+    .home-body { padding-top:6rem; padding-left:var(--space-6); padding-right:var(--space-6); padding-bottom:var(--space-8); min-height:100vh; background:var(--color-bg); }
+    .home-inner { max-width:80rem; margin:0 auto; }
+
+    /* Header */
+    .home-breadcrumb { display:flex; gap:var(--space-2); font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:var(--color-text-secondary); margin-bottom:var(--space-1); }
+    .home-title { font-size:1.875rem; font-weight:800; color:var(--color-text); margin:0; }
+    .home-header-row { margin-bottom:var(--space-6); display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:var(--space-4); }
+
+    /* Chart cards */
+    .home-charts { display:grid; grid-template-columns:2fr 1fr; gap:var(--space-4); margin-bottom:var(--space-4); }
+    .home-charts2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-4); margin-bottom:var(--space-4); }
+    .home-split { display:grid; grid-template-columns:2fr 1fr; gap:var(--space-4); margin-bottom:var(--space-4); }
+    @@media (max-width: 1100px) { .home-charts, .home-charts2, .home-split { grid-template-columns:1fr; } }
+
+    .chart-card { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-4); box-shadow:var(--shadow-sm); }
+    .chart-title { font-size:var(--font-size-lg); font-weight:800; color:var(--color-text); margin:0 0 var(--space-1); }
+    .chart-sub { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0 0 var(--space-4); }
+
+    /* Top productos barra horizontal -->sin gradiente */
+    .bar-track { height:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:9999px; overflow:hidden; margin-top:2px; }
+    .bar-fill-primary { height:100%; background:var(--color-primary); border-radius:9999px; }
+    .bar-fill-pend { height:100%; background:#fef3c7; border-radius:9999px; }
+    .bar-fill-proc { height:100%; background:#b2ebff; border-radius:9999px; }
+    .bar-fill-done { height:100%; background:#22c55e; border-radius:9999px; }
+
+    /* Badges órdenes recientes */
+    .badge-sm { font-size:var(--font-size-xs); padding:1px 6px; border-radius:9999px; font-weight:700; text-transform:uppercase; }
+    .badge-sm-pend { background:#fef3c7; color:#92400e; }
+    .badge-sm-proc { background:#b2ebff; color:var(--color-primary); }
+    .badge-sm-done { background:#dcfce7; color:#15803d; }
+    .badge-sm-other { background:var(--color-bg); color:var(--color-text-secondary); }
+
+    /* Card Estado de Órdenes (antes gradiente, ahora flat) */
+    .estado-card { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-4); box-shadow:var(--shadow-sm); display:flex; flex-direction:column; }
+    .estado-bar-track { height:6px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:9999px; overflow:hidden; }
 </style>
 
-<main style="padding-top:6rem; padding-left:2rem; padding-right:2rem; padding-bottom:3rem; min-height:100vh; background:#f8fafc; font-family:'Inter',sans-serif;">
-    <div style="max-width:80rem; margin:0 auto;">
+<div class="home-body">
+    <div class="home-inner">
 
-        <div style="margin-bottom:2rem; display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:1rem;">
+        <!-- Header -->
+        <div class="home-header-row">
             <div>
-                <nav style="display:flex; gap:0.5rem; font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#94a3b8; margin-bottom:0.25rem;">
-                    <span>ERP</span><span style="opacity:.3;">/</span><span style="color:#004d5e;">Panel de Control</span>
+                <nav class="home-breadcrumb">
+                    <span>ERP</span>
+                    <span style="opacity:.3;">/</span>
+                    <span style="color:var(--color-primary);">Panel de Control</span>
                 </nav>
-                <h1 class="home-title" style="font-size:1.875rem; font-weight:800; color:#0f172a; font-family:'Manrope',sans-serif; margin:0;">Visión General del Sistema</h1>
-                <p style="font-size:0.8125rem; color:#64748b; margin:0.25rem 0 0;">Datos en tiempo real • @DateTime.Now.ToString("dd MMM yyyy HH:mm")</p>
+                <h1 class="home-title">Visión General del Sistema</h1>
+                <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:var(--space-1) 0 0;">Datos en tiempo real • @DateTime.Now.ToString("dd MMM yyyy HH:mm")</p>
             </div>
-            <div style="display:flex; gap:0.625rem;">
-                <button @onclick='() => Nav.NavigateTo("/metricas")' style="padding:0.625rem 1.25rem; background:#fff; border:2px solid rgba(0,77,94,.15); color:#004d5e; font-size:0.8125rem; font-weight:700; border-radius:0.625rem; cursor:pointer;">Ver Métricas</button>
-                <button @onclick='() => Nav.NavigateTo("/pedidos")' style="padding:0.625rem 1.25rem; background:linear-gradient(135deg,#004d5e,#13677b); color:#fff; font-size:0.8125rem; font-weight:700; border-radius:0.625rem; border:none; cursor:pointer; box-shadow:0 6px 16px rgba(0,77,94,.2);">+ Crear Pedido</button>
+            <div style="display:flex; gap:var(--space-2);">
+                <RadzenButton Text="Ver Métricas"
+                              ButtonStyle="ButtonStyle.Light"
+                              Click='() => Nav.NavigateTo("/metricas")'
+                              Size="ButtonSize.Small" />
+                <RadzenButton Text="+ Crear Pedido"
+                              Click='() => Nav.NavigateTo("/pedidos")'
+                              Size="ButtonSize.Small" />
             </div>
         </div>
 
         @if (cargando)
         {
-            <p style="color:#64748b;">Cargando...</p>
+            <p style="color:var(--color-text-secondary);">Cargando...</p>
         }
         else
         {
-            <!-- KPIs: layout asimétrico intencionalmente para romper la monotonía -->
-            <div style="display:grid; grid-template-columns:1.3fr 1fr 0.8fr 0.9fr; gap:1rem; margin-bottom:2rem;">
+            <!-- StatBar: reemplaza los 4 KPI cards grandes -->
+            <StatBar Stats="@GetHomeStats()" />
 
-                <!-- Card principal: ingresos hoy, más ancha y con fondo sólido -->
-                <div style="background:#004d5e; padding:1.5rem; border-radius:0.875rem; color:#fff; position:relative; overflow:hidden;">
-                    <div style="position:absolute; bottom:-20px; right:-10px; width:90px; height:90px; border-radius:50%; background:rgba(255,255,255,.06);"></div>
-                    <p style="font-size:0.6875rem; font-weight:600; color:rgba(255,255,255,.6); margin:0 0 0.75rem; text-transform:uppercase; letter-spacing:0.06em;">Hoy</p>
-                    <p style="font-size:2rem; font-weight:800; font-family:'Manrope',sans-serif; margin:0; line-height:1;">$ @resumen.IngresosHoy.ToString("N0")</p>
-                    <p style="font-size:0.6875rem; color:rgba(255,255,255,.55); margin:0.5rem 0 0;">@resumen.OrdenesHoy orden(es)</p>
-                </div>
+            <div style="margin-top:var(--space-6);">
 
-                <!-- Ingresos mes: fondo blanco, borde izquierdo de color -->
-                <div style="background:#fff; padding:1.25rem; border-radius:0.875rem; border-left:4px solid #16a34a; box-shadow:0 1px 3px rgba(0,0,0,.04);">
-                    <p style="font-size:0.6875rem; font-weight:600; color:#64748b; margin:0 0 0.625rem;">Mes actual</p>
-                    <p style="font-size:1.5rem; font-weight:800; color:#0f172a; font-family:'Manrope',sans-serif; margin:0; line-height:1;">$ @resumen.IngresosMes.ToString("N0")</p>
-                    <p style="font-size:0.625rem; color:#16a34a; font-weight:600; margin:0.375rem 0 0;">@resumen.OrdenesMes completadas</p>
-                </div>
-
-                <!-- Clientes: compacta -->
-                <div style="background:#fff; padding:1.25rem; border-radius:0.875rem; box-shadow:0 1px 3px rgba(0,0,0,.04); display:flex; flex-direction:column; justify-content:center;">
-                    <p style="font-size:0.625rem; font-weight:600; color:#64748b; margin:0 0 0.375rem;">Clientes</p>
-                    <p style="font-size:1.75rem; font-weight:800; color:#0f172a; font-family:'Manrope',sans-serif; margin:0; line-height:1;">@resumen.ClientesActivos</p>
-                </div>
-
-                <!-- Productos: alerta si hay bajo stock -->
-                <div style="background:@(resumen.ProductosBajoStock > 0 ? "#fef2f2" : "#fff"); padding:1.25rem; border-radius:0.875rem; box-shadow:0 1px 3px rgba(0,0,0,.04); display:flex; flex-direction:column; justify-content:center;">
-                    <p style="font-size:0.625rem; font-weight:600; color:#64748b; margin:0 0 0.375rem;">Productos</p>
-                    <p style="font-size:1.75rem; font-weight:800; color:#0f172a; font-family:'Manrope',sans-serif; margin:0; line-height:1;">@resumen.ProductosActivos</p>
-                    @if (resumen.ProductosBajoStock > 0)
-                    {
-                        <p style="font-size:0.5625rem; color:#dc2626; font-weight:700; margin:0.375rem 0 0;">@resumen.ProductosBajoStock bajo stock</p>
-                    }
-                </div>
-            </div>
-
-            <!-- Gráfica de tendencia 30 días + Top productos -->
-            <div class="home-charts">
-                <div class="chart-card">
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.5rem;">
-                        <div>
-                            <h3 class="chart-title">Tendencia de ingresos</h3>
-                            <p class="chart-sub">Últimos 30 días • Total: $ @graficas.IngresosUltimos30Dias.Sum(p => p.Valor).ToString("N2")</p>
+                <!-- Tendencia 30 días + Top productos -->
+                <div class="home-charts">
+                    <div class="chart-card">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:var(--space-2);">
+                            <div>
+                                <h3 class="chart-title">Tendencia de ingresos</h3>
+                                <p class="chart-sub">Últimos 30 días • Total: $ @graficas.IngresosUltimos30Dias.Sum(p => p.Valor).ToString("N2")</p>
+                            </div>
+                            <div style="text-align:right;">
+                                <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-success); margin:0;">MÁX DIARIO</p>
+                                <p style="font-size:var(--font-size-sm); font-weight:800; color:var(--color-primary); margin:0;">$ @(graficas.IngresosUltimos30Dias.Any() ? graficas.IngresosUltimos30Dias.Max(p => p.Valor).ToString("N0") : "0")</p>
+                            </div>
                         </div>
-                        <div style="text-align:right;">
-                            <p style="font-size:0.625rem; font-weight:700; color:#16a34a; margin:0;">MÁX DIARIO</p>
-                            <p style="font-size:0.9375rem; font-weight:800; color:#004d5e; margin:0;">$ @(graficas.IngresosUltimos30Dias.Any() ? graficas.IngresosUltimos30Dias.Max(p => p.Valor).ToString("N0") : "0")</p>
-                        </div>
+                        @((MarkupString)BuildLineChart(graficas.IngresosUltimos30Dias, "#004d5e", "#b2ebff", 720, 160))
                     </div>
-                    @((MarkupString)BuildLineChart(graficas.IngresosUltimos30Dias, "#004d5e", "#b2ebff", 720, 160))
-                </div>
 
-                <div class="chart-card">
-                    <h3 class="chart-title">Top 5 productos</h3>
-                    <p class="chart-sub">Por ingresos acumulados</p>
-                    @if (!graficas.TopProductos.Any())
-                    {
-                        <p style="color:#94a3b8; font-size:0.8125rem; padding:1rem 0; text-align:center;">Sin ventas aún.</p>
-                    }
-                    else
-                    {
-                        var maxIng = graficas.TopProductos.Max(p => p.IngresoTotal);
-                        <div style="display:flex; flex-direction:column; gap:0.75rem;">
-                            @foreach (var p in graficas.TopProductos)
-                            {
-                                var pct = maxIng == 0 ? 0 : (int)Math.Round((double)(p.IngresoTotal / maxIng) * 100);
-                                <div>
-                                    <div style="display:flex; justify-content:space-between; font-size:0.6875rem; margin-bottom:0.25rem;">
-                                        <span style="color:#0f172a; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%;">@p.Producto</span>
-                                        <span style="color:#004d5e; font-weight:700;">$ @p.IngresoTotal.ToString("N0")</span>
-                                    </div>
-                                    <div style="height:8px; background:#f1f5f9; border-radius:999px; overflow:hidden;">
-                                        <div style="height:100%; width:@(pct)%; background:linear-gradient(90deg,#004d5e,#13677b); border-radius:999px;"></div>
-                                    </div>
-                                    <p style="font-size:0.5625rem; color:#94a3b8; margin:2px 0 0;">@p.CantidadVendida uds • @p.NumeroOrdenes órdenes</p>
-                                </div>
-                            }
-                        </div>
-                    }
-                </div>
-            </div>
-
-            <!-- Gráfica de 12 meses + Órdenes por tipo/prioridad -->
-            <div class="home-charts2">
-                <div class="chart-card">
-                    <h3 class="chart-title">Ingresos por mes</h3>
-                    <p class="chart-sub">Últimos 12 meses</p>
-                    @((MarkupString)BuildBarChart(graficas.IngresosUltimos12Meses, "#13677b", 480, 170))
-                </div>
-
-                <div class="chart-card">
-                    <h3 class="chart-title">Órdenes del mes</h3>
-                    <p class="chart-sub">Distribución por tipo y prioridad</p>
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
-                        <div>
-                            <p style="font-size:0.625rem; font-weight:700; color:#64748b; text-transform:uppercase; margin:0 0 0.5rem;">Por tipo</p>
-                            @if (!graficas.OrdenesPorTipo.Any())
-                            {
-                                <p style="font-size:0.75rem; color:#94a3b8;">Sin datos</p>
-                            }
-                            else
-                            {
-                                @foreach (var t in graficas.OrdenesPorTipo)
+                    <div class="chart-card">
+                        <h3 class="chart-title">Top 5 productos</h3>
+                        <p class="chart-sub">Por ingresos acumulados</p>
+                        @if (!graficas.TopProductos.Any())
+                        {
+                            <p style="color:var(--color-text-tertiary); font-size:var(--font-size-sm); padding:var(--space-4) 0; text-align:center;">Sin ventas aún.</p>
+                        }
+                        else
+                        {
+                            var maxIng = graficas.TopProductos.Max(p => p.IngresoTotal);
+                            <div style="display:flex; flex-direction:column; gap:var(--space-3);">
+                                @foreach (var p in graficas.TopProductos)
                                 {
-                                    var total = graficas.OrdenesPorTipo.Sum(x => x.Valor);
-                                    var pct = total == 0 ? 0 : (int)Math.Round((double)(t.Valor / total) * 100);
-                                    <div style="margin-bottom:0.5rem;">
-                                        <div style="display:flex; justify-content:space-between; font-size:0.625rem;"><span style="text-transform:capitalize; color:#0f172a;">@t.Etiqueta</span><span style="color:#64748b;">@t.Valor (@(pct)%)</span></div>
-                                        <div style="height:6px; background:#f1f5f9; border-radius:999px; margin-top:2px;"><div style="height:100%; width:@(pct)%; background:#004d5e; border-radius:999px;"></div></div>
-                                    </div>
-                                }
-                            }
-                        </div>
-                        <div>
-                            <p style="font-size:0.625rem; font-weight:700; color:#64748b; text-transform:uppercase; margin:0 0 0.5rem;">Por prioridad</p>
-                            @if (!graficas.OrdenesPorPrioridad.Any())
-                            {
-                                <p style="font-size:0.75rem; color:#94a3b8;">Sin datos</p>
-                            }
-                            else
-                            {
-                                @foreach (var t in graficas.OrdenesPorPrioridad)
-                                {
-                                    var total = graficas.OrdenesPorPrioridad.Sum(x => x.Valor);
-                                    var pct = total == 0 ? 0 : (int)Math.Round((double)(t.Valor / total) * 100);
-                                    var color = t.Etiqueta switch { "alta" or "urgente" => "#ba1a1a", "media" => "#d97706", _ => "#16a34a" };
-                                    <div style="margin-bottom:0.5rem;">
-                                        <div style="display:flex; justify-content:space-between; font-size:0.625rem;"><span style="text-transform:capitalize; color:#0f172a;">@t.Etiqueta</span><span style="color:#64748b;">@t.Valor (@(pct)%)</span></div>
-                                        <div style="height:6px; background:#f1f5f9; border-radius:999px; margin-top:2px;"><div style="height:100%; width:@(pct)%; background:@color; border-radius:999px;"></div></div>
-                                    </div>
-                                }
-                            }
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="home-split">
-                <div class="chart-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
-                        <h3 class="chart-title">Órdenes Recientes</h3>
-                        <button @onclick='() => Nav.NavigateTo("/ventas")' style="font-size:0.6875rem; font-weight:700; color:#004d5e; background:none; border:none; cursor:pointer; text-transform:uppercase;">Ver todas →</button>
-                    </div>
-                    @if (!ordenesRecientes.Any())
-                    {
-                        <p style="color:#94a3b8; font-size:0.8125rem; padding:1.5rem 0; text-align:center;">No hay órdenes registradas.</p>
-                    }
-                    else
-                    {
-                        <div style="display:flex; flex-direction:column; gap:0.625rem;">
-                            @foreach (var o in ordenesRecientes)
-                            {
-                                <div style="display:flex; justify-content:space-between; align-items:center; padding:0.75rem; background:#f8fafc; border-radius:0.625rem;">
+                                    var pct = maxIng == 0 ? 0 : (int)Math.Round((double)(p.IngresoTotal / maxIng) * 100);
                                     <div>
-                                        <p style="font-size:0.8125rem; font-weight:700; color:#0f172a; margin:0;">@o.Numero</p>
-                                        <p style="font-size:0.6875rem; color:#64748b; margin:0;">@(o.Cliente?.PrimerNombre ?? "Sin cliente") • @o.FechaCreacion.ToString("dd MMM HH:mm")</p>
+                                        <div style="display:flex; justify-content:space-between; font-size:var(--font-size-xs); margin-bottom:var(--space-1);">
+                                            <span style="color:var(--color-text); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%;">@p.Producto</span>
+                                            <span style="color:var(--color-primary); font-weight:700;">$ @p.IngresoTotal.ToString("N0")</span>
+                                        </div>
+                                        <div class="bar-track">
+                                            <div class="bar-fill-primary" style="width:@(pct)%;"></div>
+                                        </div>
+                                        <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:2px 0 0;">@p.CantidadVendida uds • @p.NumeroOrdenes órdenes</p>
                                     </div>
-                                    <div style="text-align:right;">
-                                        <p style="font-size:0.8125rem; font-weight:700; color:#004d5e; margin:0;">$ @(o.TotalMonto?.ToString("N2") ?? "0.00")</p>
-                                        <span style="font-size:0.5625rem; padding:0.125rem 0.5rem; border-radius:9999px; font-weight:700; text-transform:uppercase; background:@EstadoColor(o.Estado).bg; color:@EstadoColor(o.Estado).fg;">@o.Estado</span>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    }
+                                }
+                            </div>
+                        }
+                    </div>
                 </div>
 
-                <div style="background:linear-gradient(135deg,#004d5e,#13677b); border-radius:1rem; padding:1.5rem; color:#fff; box-shadow:0 8px 24px rgba(0,77,94,.2);">
-                    <h3 style="font-size:1rem; font-weight:700; font-family:'Manrope',sans-serif; margin:0 0 1rem;">Estado de Órdenes</h3>
-                    <div style="display:flex; flex-direction:column; gap:0.875rem;">
-                        <div>
-                            <div style="display:flex; justify-content:space-between; font-size:0.6875rem; margin-bottom:0.25rem;">
-                                <span>Pendientes</span><span style="font-weight:700;">@resumen.OrdenenesPendientes</span>
+                <!-- Ingresos 12 meses + Distribución órdenes -->
+                <div class="home-charts2">
+                    <div class="chart-card">
+                        <h3 class="chart-title">Ingresos por mes</h3>
+                        <p class="chart-sub">Últimos 12 meses</p>
+                        @((MarkupString)BuildBarChart(graficas.IngresosUltimos12Meses, "#13677b", 480, 170))
+                    </div>
+
+                    <div class="chart-card">
+                        <h3 class="chart-title">Órdenes del mes</h3>
+                        <p class="chart-sub">Distribución por tipo y prioridad</p>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-4);">
+                            <div>
+                                <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; margin:0 0 var(--space-2);">Por tipo</p>
+                                @if (!graficas.OrdenesPorTipo.Any())
+                                {
+                                    <p style="font-size:var(--font-size-sm); color:var(--color-text-tertiary);">Sin datos</p>
+                                }
+                                else
+                                {
+                                    @foreach (var t in graficas.OrdenesPorTipo)
+                                    {
+                                        var total = graficas.OrdenesPorTipo.Sum(x => x.Valor);
+                                        var pct = total == 0 ? 0 : (int)Math.Round((double)(t.Valor / total) * 100);
+                                        <div style="margin-bottom:var(--space-2);">
+                                            <div style="display:flex; justify-content:space-between; font-size:var(--font-size-xs);">
+                                                <span style="text-transform:capitalize; color:var(--color-text);">@t.Etiqueta</span>
+                                                <span style="color:var(--color-text-secondary);">@t.Valor (@(pct)%)</span>
+                                            </div>
+                                            <div class="bar-track">
+                                                <div class="bar-fill-primary" style="width:@(pct)%;"></div>
+                                            </div>
+                                        </div>
+                                    }
+                                }
                             </div>
-                            <div style="height:6px; background:rgba(255,255,255,.2); border-radius:9999px; overflow:hidden;">
-                                <div style="height:100%; background:#fef3c7; width:@(PorcentajeEstado(resumen.OrdenenesPendientes))%;"></div>
-                            </div>
-                        </div>
-                        <div>
-                            <div style="display:flex; justify-content:space-between; font-size:0.6875rem; margin-bottom:0.25rem;">
-                                <span>En proceso</span><span style="font-weight:700;">@resumen.OrdenesEnProceso</span>
-                            </div>
-                            <div style="height:6px; background:rgba(255,255,255,.2); border-radius:9999px; overflow:hidden;">
-                                <div style="height:100%; background:#b2ebff; width:@(PorcentajeEstado(resumen.OrdenesEnProceso))%;"></div>
-                            </div>
-                        </div>
-                        <div>
-                            <div style="display:flex; justify-content:space-between; font-size:0.6875rem; margin-bottom:0.25rem;">
-                                <span>Completadas</span><span style="font-weight:700;">@resumen.OrdenesCompletadas</span>
-                            </div>
-                            <div style="height:6px; background:rgba(255,255,255,.2); border-radius:9999px; overflow:hidden;">
-                                <div style="height:100%; background:#22c55e; width:@(PorcentajeEstado(resumen.OrdenesCompletadas))%;"></div>
+                            <div>
+                                <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; margin:0 0 var(--space-2);">Por prioridad</p>
+                                @if (!graficas.OrdenesPorPrioridad.Any())
+                                {
+                                    <p style="font-size:var(--font-size-sm); color:var(--color-text-tertiary);">Sin datos</p>
+                                }
+                                else
+                                {
+                                    @foreach (var t in graficas.OrdenesPorPrioridad)
+                                    {
+                                        var total = graficas.OrdenesPorPrioridad.Sum(x => x.Valor);
+                                        var pct = total == 0 ? 0 : (int)Math.Round((double)(t.Valor / total) * 100);
+                                        var color = t.Etiqueta switch { "alta" or "urgente" => "var(--color-danger)", "media" => "var(--color-warning)", _ => "var(--color-success)" };
+                                        <div style="margin-bottom:var(--space-2);">
+                                            <div style="display:flex; justify-content:space-between; font-size:var(--font-size-xs);">
+                                                <span style="text-transform:capitalize; color:var(--color-text);">@t.Etiqueta</span>
+                                                <span style="color:var(--color-text-secondary);">@t.Valor (@(pct)%)</span>
+                                            </div>
+                                            <div class="bar-track">
+                                                <div style="height:100%; width:@(pct)%; background:@color; border-radius:9999px;"></div>
+                                            </div>
+                                        </div>
+                                    }
+                                }
                             </div>
                         </div>
                     </div>
-                    <div style="margin-top:1.25rem; padding-top:1rem; border-top:1px solid rgba(255,255,255,.1); display:flex; flex-direction:column; gap:0.5rem;">
-                        <button @onclick='() => Nav.NavigateTo("/cotizaciones")' style="background:rgba(255,255,255,.1); color:#fff; border:1px solid rgba(255,255,255,.2); padding:0.5rem; border-radius:0.5rem; font-size:0.6875rem; font-weight:700; cursor:pointer;">+ Nueva Cotización</button>
-                        <button @onclick='() => Nav.NavigateTo("/metricas")' style="background:#b2ebff; color:#004d5e; border:none; padding:0.5rem; border-radius:0.5rem; font-size:0.6875rem; font-weight:700; cursor:pointer;">Ver análisis completo</button>
+                </div>
+
+                <!-- Órdenes recientes + Estado de órdenes -->
+                <div class="home-split">
+                    <div class="chart-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
+                            <h3 class="chart-title" style="margin:0;">Órdenes Recientes</h3>
+                            <button @onclick='() => Nav.NavigateTo("/ventas")' style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-primary); background:none; border:none; cursor:pointer; text-transform:uppercase;">Ver todas →</button>
+                        </div>
+                        @if (!ordenesRecientes.Any())
+                        {
+                            <p style="color:var(--color-text-tertiary); font-size:var(--font-size-sm); padding:var(--space-6) 0; text-align:center;">No hay órdenes registradas.</p>
+                        }
+                        else
+                        {
+                            <div style="display:flex; flex-direction:column; gap:var(--space-2);">
+                                @foreach (var o in ordenesRecientes)
+                                {
+                                    <div style="display:flex; justify-content:space-between; align-items:center; padding:var(--space-3); background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm);">
+                                        <div>
+                                            <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0;">@o.Numero</p>
+                                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">@(o.Cliente?.PrimerNombre ?? "Sin cliente") • @o.FechaCreacion.ToString("dd MMM HH:mm")</p>
+                                        </div>
+                                        <div style="text-align:right;">
+                                            <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-primary); margin:0;">$ @(o.TotalMonto?.ToString("N2") ?? "0.00")</p>
+                                            <span class="badge-sm @EstadoBadgeClass(o.Estado)">@o.Estado</span>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Estado de Órdenes (flat, sin gradiente) -->
+                    <div class="estado-card">
+                        <h3 style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:0 0 var(--space-4);">Estado de Órdenes</h3>
+                        <div style="display:flex; flex-direction:column; gap:var(--space-3); flex:1;">
+                            <div>
+                                <div style="display:flex; justify-content:space-between; font-size:var(--font-size-xs); margin-bottom:var(--space-1);">
+                                    <span style="color:var(--color-text-secondary);">Pendientes</span>
+                                    <span style="font-weight:700; color:var(--color-warning);">@resumen.OrdenenesPendientes</span>
+                                </div>
+                                <div class="estado-bar-track">
+                                    <div class="bar-fill-pend" style="width:@(PorcentajeEstado(resumen.OrdenenesPendientes))%;"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div style="display:flex; justify-content:space-between; font-size:var(--font-size-xs); margin-bottom:var(--space-1);">
+                                    <span style="color:var(--color-text-secondary);">En proceso</span>
+                                    <span style="font-weight:700; color:var(--color-info);">@resumen.OrdenesEnProceso</span>
+                                </div>
+                                <div class="estado-bar-track">
+                                    <div class="bar-fill-proc" style="width:@(PorcentajeEstado(resumen.OrdenesEnProceso))%;"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div style="display:flex; justify-content:space-between; font-size:var(--font-size-xs); margin-bottom:var(--space-1);">
+                                    <span style="color:var(--color-text-secondary);">Completadas</span>
+                                    <span style="font-weight:700; color:var(--color-success);">@resumen.OrdenesCompletadas</span>
+                                </div>
+                                <div class="estado-bar-track">
+                                    <div class="bar-fill-done" style="width:@(PorcentajeEstado(resumen.OrdenesCompletadas))%;"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="margin-top:var(--space-4); padding-top:var(--space-3); border-top:1px solid var(--color-border); display:flex; flex-direction:column; gap:var(--space-2);">
+                            <RadzenButton Text="+ Nueva Cotización"
+                                          ButtonStyle="ButtonStyle.Light"
+                                          Click='() => Nav.NavigateTo("/cotizaciones")'
+                                          Style="width:100%;" Size="ButtonSize.Small" />
+                            <RadzenButton Text="Ver análisis completo"
+                                          Click='() => Nav.NavigateTo("/metricas")'
+                                          Style="width:100%;" Size="ButtonSize.Small" />
+                        </div>
                     </div>
                 </div>
             </div>
         }
     </div>
-</main>
+</div>
 
 @code {
     private ResumenDashboard resumen = new();
@@ -256,6 +282,17 @@
         cargando = false;
     }
 
+    private List<(string, string, string, string)> GetHomeStats()
+    {
+        return new List<(string, string, string, string)>
+        {
+            ("Ingresos hoy", $"$ {resumen.IngresosHoy:N0}", $"{resumen.OrdenesHoy} orden(es)", ""),
+            ("Ingresos mes", $"$ {resumen.IngresosMes:N0}", $"{resumen.OrdenesMes} completadas", "var(--color-success)"),
+            ("Clientes activos", resumen.ClientesActivos.ToString(), "", ""),
+            ("Productos", resumen.ProductosActivos.ToString(), resumen.ProductosBajoStock > 0 ? $"{resumen.ProductosBajoStock} bajo stock" : "", resumen.ProductosBajoStock > 0 ? "var(--color-danger)" : ""),
+        };
+    }
+
     private int PorcentajeEstado(int valor)
     {
         var total = resumen.OrdenenesPendientes + resumen.OrdenesEnProceso + resumen.OrdenesCompletadas;
@@ -263,22 +300,21 @@
         return (int)Math.Round((double)valor / total * 100);
     }
 
-    private (string bg, string fg) EstadoColor(string estado) => estado switch
+    private string EstadoBadgeClass(string estado) => estado switch
     {
-        "pendiente" => ("#fef3c7", "#92400e"),
-        "en_proceso" => ("#b2ebff", "#004d5e"),
-        "completado" => ("#dcfce7", "#15803d"),
-        "entregado" => ("#dcfce7", "#15803d"),
-        _ => ("#eceef0", "#3f484d")
+        "pendiente" => "badge-sm-pend",
+        "en_proceso" => "badge-sm-proc",
+        "completado" or "entregado" => "badge-sm-done",
+        _ => "badge-sm-other"
     };
 
-    // ------- SVG Chart helpers (retornan HTML/SVG como string) -------
+    // ------- SVG Chart helpers -------
     private static string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
     private string BuildLineChart(List<PuntoSerie> puntos, string stroke, string fill, int width, int height)
     {
         if (puntos is null || puntos.Count == 0)
-            return "<p style='color:#94a3b8; font-size:0.8125rem; text-align:center; padding:2rem 0;'>Sin datos disponibles.</p>";
+            return "<p style='color:var(--color-text-tertiary); font-size:13px; text-align:center; padding:2rem 0;'>Sin datos disponibles.</p>";
 
         var max = Math.Max((double)puntos.Max(p => p.Valor), 1);
         var n = puntos.Count;
@@ -322,7 +358,7 @@
     private string BuildBarChart(List<PuntoSerie> puntos, string color, int width, int height)
     {
         if (puntos is null || puntos.Count == 0)
-            return "<p style='color:#94a3b8; font-size:0.8125rem; text-align:center; padding:2rem 0;'>Sin datos disponibles.</p>";
+            return "<p style='color:var(--color-text-tertiary); font-size:13px; text-align:center; padding:2rem 0;'>Sin datos disponibles.</p>";
 
         var max = Math.Max((double)puntos.Max(p => p.Valor), 1);
         var n = puntos.Count;
