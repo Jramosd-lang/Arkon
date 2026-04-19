@@ -67,6 +67,10 @@
     </ItemGroup>
 
     <ItemGroup>
+      <None Include="wwwroot\images\logo.png" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.25" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.25" />
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
@@ -77,6 +81,10 @@
 
     <ItemGroup>
         <ProjectReference Include="..\LogicaNegocio\LogicaNegocio.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="Components\Layout\utils\" />
     </ItemGroup>
 
     <ProjectExtensions><VisualStudio><UserProperties wwwroot_4lib_4bootstrap_4dist_4css_4bootstrap_1min_1css_1map__JsonSchema="" /></VisualStudio></ProjectExtensions>

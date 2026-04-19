@@ -199,18 +199,42 @@ namespace LogicaNegocio.Servicios
                     i.Cantidad,
                     i.PrecioUnitario,
                     i.SubtotalMonto,
-                    i.OrdenTrabajoId
+                    i.OrdenTrabajoId,
+                    i.ProductoId,
+                    i.VarianteProductoId,
+                    i.Talla,
+                    i.Color
                 })
                 .ToListAsync();
 
+            // Agrupar por (producto, variante, talla, color) para que tops muestre cada variante aparte
             return data
-                .GroupBy(x => string.IsNullOrWhiteSpace(x.Descripcion) ? "(sin nombre)" : x.Descripcion.Trim())
-                .Select(g => new VentaProducto
+                .GroupBy(x => new
                 {
-                    Producto = g.Key,
-                    CantidadVendida = g.Sum(x => x.Cantidad),
-                    IngresoTotal = g.Sum(x => x.SubtotalMonto ?? (x.PrecioUnitario * x.Cantidad)),
-                    NumeroOrdenes = g.Select(x => x.OrdenTrabajoId).Distinct().Count()
+                    ProdKey = x.ProductoId?.ToString() ?? ("desc:" + (x.Descripcion ?? "").Trim().ToLowerInvariant()),
+                    x.VarianteProductoId,
+                    Talla = (x.Talla ?? "").Trim(),
+                    Color = (x.Color ?? "").Trim()
+                })
+                .Select(g =>
+                {
+                    var first = g.First();
+                    var nombre = string.IsNullOrWhiteSpace(first.Descripcion) ? "(sin nombre)" : first.Descripcion.Trim();
+                    // Si la descripción no trae ya el detalle de variante, anéxalo
+                    if (!nombre.Contains('(') && (!string.IsNullOrEmpty(g.Key.Talla) || !string.IsNullOrEmpty(g.Key.Color)))
+                    {
+                        var parts = new List<string>();
+                        if (!string.IsNullOrEmpty(g.Key.Talla)) parts.Add($"Talla {g.Key.Talla}");
+                        if (!string.IsNullOrEmpty(g.Key.Color)) parts.Add(g.Key.Color);
+                        nombre += $" ({string.Join(" · ", parts)})";
+                    }
+                    return new VentaProducto
+                    {
+                        Producto = nombre,
+                        CantidadVendida = g.Sum(x => x.Cantidad),
+                        IngresoTotal = g.Sum(x => x.SubtotalMonto ?? (x.PrecioUnitario * x.Cantidad)),
+                        NumeroOrdenes = g.Select(x => x.OrdenTrabajoId).Distinct().Count()
+                    };
                 })
                 .OrderByDescending(x => x.IngresoTotal)
                 .ToList();

@@ -131,7 +131,7 @@
                                 </Template>
                             </RadzenDataGridColumn>
 
-                            <RadzenDataGridColumn TItem="Producto" Title="Stock" Width="110px" TextAlign="TextAlign.Center">
+                            <RadzenDataGridColumn TItem="Producto" Title="Stock" Width="130px" TextAlign="TextAlign.Center">
                                 <Template Context="p">
                                     @{
                                         if (!p.RequiereInventario)
@@ -141,18 +141,13 @@
                                         else
                                         {
                                             var stock = StockTotal(p);
-                                            if (stock > 5)
-                                            {
-                                                <span class="stock-ok">@stock</span>
-                                            }
-                                            else if (stock > 0)
-                                            {
-                                                <span class="stock-low">⚠ @stock</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="stock-cero">0</span>
-                                            }
+                                            var cls = stock > 5 ? "stock-ok" : (stock > 0 ? "stock-low" : "stock-cero");
+                                            var prefix = stock > 0 && stock <= 5 ? "⚠ " : "";
+                                            <button @onclick="() => AbrirDetalleVariantes(p)"
+                                                    title="Ver variantes"
+                                                    style="background:none; border:none; padding:0; cursor:pointer;">
+                                                <span class="@cls" style="cursor:pointer;">@prefix@stock</span>
+                                            </button>
                                         }
                                     }
                                 </Template>
@@ -416,6 +411,73 @@
     </div>
 }
 
+@* ─── Modal Detalle de variantes ─── *@
+@if (mostrarDetalleVar && productoDetalleVar is not null)
+{
+    <div class="inv-overlay" @onclick="CerrarDetalleVariantes">
+        <div class="inv-edit-modal" @onclick:stopPropagation="true" style="max-width:560px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-5);">
+                <div>
+                    <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0;">Desglose de inventario</p>
+                    <h3 style="font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:var(--space-1) 0 0;">@productoDetalleVar.Nombre</h3>
+                    @if (!string.IsNullOrEmpty(productoDetalleVar.CodigoSku))
+                    {
+                        <p style="font-size:var(--font-size-xs); font-family:monospace; color:var(--color-text-secondary); margin:2px 0 0;">@productoDetalleVar.CodigoSku</p>
+                    }
+                </div>
+                <button @onclick="CerrarDetalleVariantes" style="background:none; border:none; cursor:pointer; color:var(--color-text-tertiary); font-size:1.25rem; padding:4px; line-height:1;">✕</button>
+            </div>
+
+            @if (!detalleVariantes.Any())
+            {
+                <p style="padding:var(--space-6) 0; text-align:center; color:var(--color-text-secondary);">
+                    Este producto no tiene variantes registradas en inventario.
+                </p>
+            }
+            else
+            {
+                <div style="border:1px solid var(--color-border); border-radius:var(--radius-sm); overflow:hidden;">
+                    <table style="width:100%; border-collapse:collapse; font-size:var(--font-size-sm);">
+                        <thead style="background:var(--color-bg);">
+                            <tr>
+                                <th style="text-align:left; padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs); font-weight:800; text-transform:uppercase; color:var(--color-text-secondary);">Talla</th>
+                                <th style="text-align:left; padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs); font-weight:800; text-transform:uppercase; color:var(--color-text-secondary);">Color</th>
+                                <th style="text-align:left; padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs); font-weight:800; text-transform:uppercase; color:var(--color-text-secondary);">Ubicación</th>
+                                <th style="text-align:right; padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs); font-weight:800; text-transform:uppercase; color:var(--color-text-secondary);">Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var e in detalleVariantes.OrderBy(x => x.Variante.Talla).ThenBy(x => x.Variante.Color))
+                            {
+                                var st = e.CantidadDisponible;
+                                var cls = st > 5 ? "stock-ok" : (st > 0 ? "stock-low" : "stock-cero");
+                                <tr style="border-top:1px solid var(--color-border);">
+                                    <td style="padding:var(--space-2) var(--space-3); font-weight:700; color:var(--color-text);">@(e.Variante.Talla ?? "—")</td>
+                                    <td style="padding:var(--space-2) var(--space-3); color:var(--color-text);">@(e.Variante.Color ?? "—")</td>
+                                    <td style="padding:var(--space-2) var(--space-3); color:var(--color-text-secondary); font-size:var(--font-size-xs);">@(e.Ubicacion?.Nombre ?? "—")</td>
+                                    <td style="padding:var(--space-2) var(--space-3); text-align:right;">
+                                        <span class="@cls">@st</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr style="background:var(--color-bg); border-top:2px solid var(--color-border);">
+                                <td colspan="3" style="padding:var(--space-2) var(--space-3); font-weight:800; color:var(--color-text); text-transform:uppercase; font-size:var(--font-size-xs);">Total</td>
+                                <td style="padding:var(--space-2) var(--space-3); text-align:right; font-weight:800; color:var(--color-primary);">@detalleVariantes.Sum(x => x.CantidadDisponible)</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+
+            <div style="display:flex; justify-content:flex-end; margin-top:var(--space-4);">
+                <RadzenButton Text="Cerrar" ButtonStyle="ButtonStyle.Light" Click="CerrarDetalleVariantes" />
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private record CategoriaOpcion(int Id, string Nombre);
 
@@ -494,6 +556,25 @@
         {
             guardandoEditar = false;
         }
+    }
+
+    // ─── Detalle variantes modal ───
+    private bool mostrarDetalleVar = false;
+    private Producto? productoDetalleVar = null;
+    private List<ExistenciaInventario> detalleVariantes = new();
+
+    private void AbrirDetalleVariantes(Producto p)
+    {
+        productoDetalleVar = p;
+        detalleVariantes   = existenciasPorProducto.GetValueOrDefault(p.Id, new());
+        mostrarDetalleVar  = true;
+    }
+
+    private void CerrarDetalleVariantes()
+    {
+        mostrarDetalleVar  = false;
+        productoDetalleVar = null;
+        detalleVariantes   = new();
     }
 
     // ─── Ajuste modal ───

@@ -718,10 +718,19 @@ namespace AccesoDatos.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("subtotal_monto");
 
+                    b.Property<string>("Talla")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("talla");
+
                     b.Property<string>("UrlImagenBordado")
                         .HasMaxLength(500)
                         .HasColumnType("TEXT")
                         .HasColumnName("url_imagen_bordado");
+
+                    b.Property<int?>("VarianteProductoId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("variante_producto_id");
 
                     b.HasKey("Id");
 

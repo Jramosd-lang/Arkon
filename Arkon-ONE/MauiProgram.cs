@@ -55,7 +55,6 @@ namespace Arkon_ONE
             {
                 var db = scope.ServiceProvider.GetRequiredService<SistemaGestionContext>();
 
-
                 // Si la DB existe pero fue creada con EnsureCreated() (sin historial de migraciones),
                 // registrar la migración inicial como ya aplicada para evitar "table already exists".
                 if (db.Database.CanConnect())

@@ -90,10 +90,19 @@ namespace LogicaNegocio.Servicios
             {
                 if (item.ProductoId is null) continue;
 
-                // Buscar variante principal del producto
-                var variante = await _context.VariantesProductos
-                    .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == "activo")
-                    .FirstOrDefaultAsync();
+                // Preferir variante explícita del item; si no, primera activa del producto
+                VarianteProducto? variante = null;
+                if (item.VarianteProductoId.HasValue)
+                {
+                    variante = await _context.VariantesProductos
+                        .FirstOrDefaultAsync(v => v.Id == item.VarianteProductoId.Value);
+                }
+                if (variante is null)
+                {
+                    variante = await _context.VariantesProductos
+                        .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == "activo")
+                        .FirstOrDefaultAsync();
+                }
 
                 if (variante is null) continue;
 

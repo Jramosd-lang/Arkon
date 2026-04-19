@@ -205,7 +205,7 @@
                         }
                         else
                         {
-                            <button class="prod-add-btn" @onclick="() => AgregarAlCarrito(p)">
+                            <button class="prod-add-btn" @onclick="() => IniciarAgregar(p)">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                                 </svg>
@@ -323,6 +323,10 @@
                         <div class="cart-item-row">
                             <div style="flex:1; min-width:0;">
                                 <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@item.Producto.Nombre</p>
+                                @if (!string.IsNullOrEmpty(item.VariantLabel))
+                                {
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-primary); margin:0; font-weight:600;">@item.VariantLabel</p>
+                                }
                                 <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">$ @item.Producto.PrecioBase.ToString("N2") c/u</p>
                             </div>
                             <div style="display:flex; align-items:center; gap:var(--space-1);">
@@ -378,7 +382,7 @@
                 <span style="font-weight:600;">$ @Subtotal.ToString("N2")</span>
             </div>
             <div class="total-row">
-                <span>IVA (12%)</span>
+                <span>IVA (19%)</span>
                 <span style="font-weight:600;">$ @Iva.ToString("N2")</span>
             </div>
             @if (tipoOrden == "encargo" && anticipo > 0)
@@ -554,6 +558,57 @@
     </div>
 }
 
+@* ─── Modal Variant Picker ─── *@
+@if (mostrarVariante && productoVariante is not null)
+{
+    <div class="fac-overlay" @onclick="CerrarVariante">
+        <div class="fac-modal" @onclick:stopPropagation="true" style="max-width:440px; padding:var(--space-6);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:var(--space-4);">
+                <div>
+                    <p class="fac-lbl">Elige variante</p>
+                    <h3 style="font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); margin:var(--space-1) 0 0;">@productoVariante.Nombre</h3>
+                </div>
+                <button @onclick="CerrarVariante" style="background:none; border:none; cursor:pointer; color:var(--color-text-tertiary); font-size:1.25rem; padding:4px; line-height:1;">✕</button>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:var(--space-2); margin-bottom:var(--space-4); max-height:360px; overflow-y:auto;">
+                @foreach (var e in variantesDisponibles.OrderBy(x => x.Variante.Talla).ThenBy(x => x.Variante.Color))
+                {
+                    var sel = varianteSeleccionadaId == e.VarianteId;
+                    var lbl = string.Join(" · ", new[] {
+                        string.IsNullOrWhiteSpace(e.Variante.Talla) ? null : $"Talla {e.Variante.Talla}",
+                        string.IsNullOrWhiteSpace(e.Variante.Color) ? null : e.Variante.Color,
+                        string.IsNullOrWhiteSpace(e.Variante.Nombre) || e.Variante.Nombre == "Estándar" ? null : e.Variante.Nombre
+                    }.Where(s => !string.IsNullOrEmpty(s)));
+                    if (string.IsNullOrEmpty(lbl)) lbl = "Variante estándar";
+
+                    <label style="display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); padding:var(--space-3); border:1px solid @(sel ? "var(--color-primary)" : "var(--color-border)"); background:@(sel ? "var(--color-primary-muted)" : "var(--color-surface)"); border-radius:var(--radius-sm); cursor:pointer; transition:all .15s;">
+                        <div style="display:flex; align-items:center; gap:var(--space-2); flex:1; min-width:0;">
+                            <input type="radio" name="varianteOpt" value="@e.VarianteId"
+                                   checked="@sel"
+                                   @onchange="@(() => varianteSeleccionadaId = e.VarianteId)" />
+                            <span style="font-weight:700; color:var(--color-text); font-size:var(--font-size-sm);">@lbl</span>
+                        </div>
+                        <span class="stock-ok" style="display:inline-flex; padding:2px 8px; background:var(--color-primary-muted); color:var(--color-primary); border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:800;">
+                            @e.CantidadDisponible ud.
+                        </span>
+                    </label>
+                }
+            </div>
+
+            @if (!string.IsNullOrEmpty(mensajeVariante))
+            {
+                <p class="msg-error">@mensajeVariante</p>
+            }
+
+            <div style="display:flex; gap:var(--space-2); justify-content:flex-end;">
+                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarVariante" />
+                <RadzenButton Text="Añadir al carrito" ButtonStyle="ButtonStyle.Primary" Click="ConfirmarVariante" />
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private record CategoriaOpcion(int Id, string Nombre);
     private record ClienteOpcion(int Id, string Nombre);
@@ -566,12 +621,21 @@
     private ConfiguracionEmpresa? facturaEmpresa;
 
     private Dictionary<int, int> stockPorProducto = new();
+    private Dictionary<int, int> stockPorVariante = new();
+    private Dictionary<int, List<ExistenciaInventario>> existenciasPorProducto = new();
 
     private int StockTotal(Producto p)   => stockPorProducto.GetValueOrDefault(p.Id, 0);
     // Agotado solo si requiere inventario, tiene al menos 1 existencia registrada, y está en 0
     private bool EstaAgotado(Producto p) => p.RequiereInventario
                                          && stockPorProducto.ContainsKey(p.Id)
                                          && stockPorProducto[p.Id] <= 0;
+
+    // ─── Variant picker modal ───
+    private bool mostrarVariante = false;
+    private Producto? productoVariante = null;
+    private List<ExistenciaInventario> variantesDisponibles = new();
+    private int varianteSeleccionadaId = 0;
+    private string mensajeVariante = "";
 
     private List<Producto> productosOriginal = new();
     private List<Producto> productosFiltrados = new();
@@ -603,7 +667,7 @@
     private string errorClienteRapido = "";
 
     private decimal Subtotal => carrito.Sum(i => i.Producto.PrecioBase * i.Cantidad);
-    private decimal Iva => Math.Round(Subtotal * 0.12m, 2);
+    private decimal Iva => Math.Round(Subtotal * 0.19m, 2);
     private decimal Total => Subtotal + Iva;
     private decimal SaldoFinal => tipoOrden == "encargo" ? Total - anticipo : Total;
 
@@ -619,6 +683,12 @@
         stockPorProducto = existencias
             .GroupBy(e => e.Variante.ProductoId)
             .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
+        stockPorVariante = existencias
+            .GroupBy(e => e.VarianteId)
+            .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
+        existenciasPorProducto = existencias
+            .GroupBy(e => e.Variante.ProductoId)
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         categoriasOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Todas las categorías") };
         categoriasOpciones.AddRange(categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)));
@@ -666,19 +736,110 @@
         productosFiltrados = q.ToList();
     }
 
-    private void AgregarAlCarrito(Producto p)
+    private void IniciarAgregar(Producto p)
     {
-        if (EstaAgotado(p)) return;   // double-guard (button already disabled)
-        var existente = carrito.FirstOrDefault(i => i.Producto.Id == p.Id);
+        if (EstaAgotado(p)) return;
+
+        // Si requiere inventario, abrir modal para elegir variante (talla/color)
+        if (p.RequiereInventario)
+        {
+            var disponibles = existenciasPorProducto
+                .GetValueOrDefault(p.Id, new())
+                .Where(e => e.CantidadDisponible > 0)
+                .ToList();
+
+            // Si no hay variantes registradas, fallback a flujo antiguo (sin variante)
+            if (disponibles.Count == 0)
+            {
+                AgregarDirecto(p, null, null, null);
+                return;
+            }
+            // Aun con una sola variante, mostramos modal para consistencia de UX
+            productoVariante = p;
+            variantesDisponibles = disponibles;
+            varianteSeleccionadaId = disponibles[0].VarianteId;
+            mensajeVariante = "";
+            mostrarVariante = true;
+            return;
+        }
+
+        // Producto de servicio / sin inventario
+        AgregarDirecto(p, null, null, null);
+    }
+
+    private void AgregarDirecto(Producto p, int? varianteId, string? talla, string? color)
+    {
+        var existente = carrito.FirstOrDefault(i =>
+            i.Producto.Id == p.Id && i.VarianteProductoId == varianteId);
+
         if (existente is not null)
+        {
+            // Validar no exceder stock disponible de esa variante
+            if (varianteId.HasValue)
+            {
+                var stockVar = stockPorVariante.GetValueOrDefault(varianteId.Value, 0);
+                if (existente.Cantidad + 1 > stockVar)
+                {
+                    mensajeError = $"Stock insuficiente para esta variante (máx {stockVar}).";
+                    return;
+                }
+            }
             existente.Cantidad++;
+        }
         else
-            carrito.Add(new ItemCarrito { Producto = p, Cantidad = 1 });
+        {
+            carrito.Add(new ItemCarrito
+            {
+                Producto = p,
+                Cantidad = 1,
+                VarianteProductoId = varianteId,
+                Talla = talla,
+                Color = color
+            });
+        }
         mensajeError = "";
         mensajeExito = "";
     }
 
-    private void AumentarCantidad(ItemCarrito item) => item.Cantidad++;
+    private void ConfirmarVariante()
+    {
+        if (productoVariante is null) return;
+        var existencia = variantesDisponibles.FirstOrDefault(v => v.VarianteId == varianteSeleccionadaId);
+        if (existencia is null)
+        {
+            mensajeVariante = "Selecciona una variante.";
+            return;
+        }
+        AgregarDirecto(productoVariante,
+                       existencia.VarianteId,
+                       existencia.Variante.Talla,
+                       existencia.Variante.Color);
+        CerrarVariante();
+    }
+
+    private void CerrarVariante()
+    {
+        mostrarVariante = false;
+        productoVariante = null;
+        variantesDisponibles = new();
+        varianteSeleccionadaId = 0;
+        mensajeVariante = "";
+    }
+
+    private void AumentarCantidad(ItemCarrito item)
+    {
+        if (item.VarianteProductoId.HasValue)
+        {
+            var stockVar = stockPorVariante.GetValueOrDefault(item.VarianteProductoId.Value, 0);
+            if (item.Cantidad + 1 > stockVar)
+            {
+                mensajeError = $"Stock insuficiente para {item.Producto.Nombre} {item.VariantLabel} (máx {stockVar}).";
+                return;
+            }
+        }
+        item.Cantidad++;
+        mensajeError = "";
+    }
 
     private void DisminuirCantidad(ItemCarrito item)
     {
@@ -724,7 +885,7 @@
                 Prioridad = "normal",
                 MetodoPago = tipoOrden == "venta" ? metodoPago : null,
                 SubtotalMonto = Subtotal,
-                IvaPorcentaje = 12m,
+                IvaPorcentaje = 19m,
                 IvaMonto = Iva,
                 DescuentoMonto = 0,
                 AnticipoPagado = tipoOrden == "encargo" ? anticipo : Total,
@@ -734,13 +895,18 @@
                 Descripcion = $"{(tipoOrden == "encargo" ? "Encargo" : "Venta")} con {carrito.Sum(i => i.Cantidad)} producto(s)",
                 ItemsOrdenTrabajo = carrito.Select(i => new ItemOrdenTrabajo
                 {
-                    Descripcion = i.Producto.Nombre,
+                    Descripcion = string.IsNullOrEmpty(i.VariantLabel)
+                                    ? i.Producto.Nombre
+                                    : $"{i.Producto.Nombre} ({i.VariantLabel})",
                     Cantidad = i.Cantidad,
                     PrecioUnitario = i.Producto.PrecioBase,
                     DescuentoMonto = 0,
                     SubtotalMonto = i.Producto.PrecioBase * i.Cantidad,
                     Estado = tipoOrden == "encargo" ? "pendiente" : "entregado",
-                    Color = tipoOrden == "encargo" ? i.Color : null,
+                    ProductoId = i.Producto.Id,
+                    VarianteProductoId = i.VarianteProductoId,
+                    Talla = i.Talla,
+                    Color = !string.IsNullOrEmpty(i.Color) ? i.Color : (tipoOrden == "encargo" ? i.Color : null),
                     UrlImagenBordado = tipoOrden == "encargo" ? i.UrlImagenBordado : null,
                     Observaciones = tipoOrden == "encargo" ? i.Observaciones : null
                 }).ToList()
@@ -755,7 +921,9 @@
             facturaCliente = snapClienteId > 0 ? clientes.FirstOrDefault(c => c.Id == snapClienteId) : null;
             facturaItems  = snapCarrito.Select(i => new ItemFacturaVm
             {
-                Descripcion    = i.Producto.Nombre,
+                Descripcion    = string.IsNullOrEmpty(i.VariantLabel)
+                                    ? i.Producto.Nombre
+                                    : $"{i.Producto.Nombre} ({i.VariantLabel})",
                 Cantidad       = i.Cantidad,
                 PrecioUnitario = i.Producto.PrecioBase,
                 Subtotal       = i.Producto.PrecioBase * i.Cantidad
@@ -821,9 +989,22 @@
     {
         public Producto Producto { get; set; } = null!;
         public int Cantidad { get; set; }
+        public int? VarianteProductoId { get; set; }
+        public string? Talla { get; set; }
         public string? Color { get; set; }
         public string? UrlImagenBordado { get; set; }
         public string? Observaciones { get; set; }
+
+        public string VariantLabel
+        {
+            get
+            {
+                var parts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(Talla))  parts.Add($"Talla {Talla}");
+                if (!string.IsNullOrWhiteSpace(Color))  parts.Add(Color!);
+                return string.Join(" · ", parts);
+            }
+        }
     }
 
     private class ItemFacturaVm
