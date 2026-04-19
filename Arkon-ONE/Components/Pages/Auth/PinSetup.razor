@@ -1,0 +1,178 @@
+@page "/pin-setup"
+@using LogicaNegocio.Servicios
+@inject GlobalState GlobalState
+@inject NavigationManager NavigationManager
+
+<style>
+    .pin-root { min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--color-bg); padding:var(--space-4); }
+    .pin-card { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-lg); padding:var(--space-8); width:100%; max-width:400px; box-shadow:var(--shadow-lg); text-align:center; }
+    .pin-icon  { width:4rem; height:4rem; border-radius:50%; background:var(--color-primary); color:#fff; display:flex; align-items:center; justify-content:center; margin:0 auto var(--space-4); }
+    .pin-title { font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:0 0 var(--space-1); }
+    .pin-sub   { font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:0 0 var(--space-6); }
+    .pin-dots  { display:flex; justify-content:center; gap:var(--space-3); margin-bottom:var(--space-4); }
+    .pin-dot   { width:14px; height:14px; border-radius:50%; border:2px solid var(--color-border); background:transparent; transition:background .15s, border-color .15s; }
+    .pin-dot.filled { background:var(--color-primary); border-color:var(--color-primary); }
+    .pin-pad   { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--space-2); max-width:240px; margin:0 auto var(--space-4); }
+    .pin-key   { padding:var(--space-4) 0; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-md); font-size:var(--font-size-xl); font-weight:700; color:var(--color-text); cursor:pointer; transition:background .1s; user-select:none; }
+    .pin-key:hover { background:var(--color-border); }
+    .pin-key:active { background:var(--color-primary); color:#fff; }
+    .pin-key.del { font-size:var(--font-size-sm); color:var(--color-danger); }
+    .pin-error { font-size:var(--font-size-sm); color:var(--color-danger); margin:0 0 var(--space-3); min-height:1.25em; }
+    .pin-label { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--color-text-secondary); margin-bottom:var(--space-3); display:block; }
+</style>
+
+<div class="pin-root">
+    <div class="pin-card">
+        <div class="pin-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h1 class="pin-title">@(esCambio ? "Cambiar PIN de Caja" : "Crear PIN de Caja")</h1>
+        <p class="pin-sub">
+            @if (!esCambio)
+            { <span>Hola @(GlobalState.UsuarioActual?.PrimerNombre ?? "")! Crea tu PIN de 4 dígitos para autorizar el cierre de caja.</span> }
+            else
+            { <span>Ingresa tu PIN actual y luego el nuevo PIN.</span> }
+        </p>
+
+        @* Paso actual *@
+        @if (esCambio && paso == 0)
+        {
+            <span class="pin-label">PIN actual</span>
+        }
+        else if (paso == 0)
+        {
+            <span class="pin-label">Nuevo PIN</span>
+        }
+        else
+        {
+            <span class="pin-label">Confirmar PIN</span>
+        }
+
+        @* Indicador de dígitos *@
+        <div class="pin-dots">
+            @for (int i = 0; i < 4; i++)
+            {
+                var filled = i < pinActual.Length;
+                <div class="pin-dot @(filled ? "filled" : "")"></div>
+            }
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <p class="pin-error">@mensajeError</p>
+        }
+
+        @* Teclado numérico *@
+        <div class="pin-pad">
+            @foreach (var n in new[] { "1","2","3","4","5","6","7","8","9","","0","⌫" })
+            {
+                if (n == "")
+                {
+                    <div></div>
+                }
+                else if (n == "⌫")
+                {
+                    <button class="pin-key del" @onclick="Borrar">⌫</button>
+                }
+                else
+                {
+                    var digit = n;
+                    <button class="pin-key" @onclick="() => PulsarDigito(digit)">@digit</button>
+                }
+            }
+        </div>
+
+        @if (!esCambio || paso > 0)
+        {
+            <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">El PIN protege el cierre de caja. Sólo el cajero autorizado puede cerrarlo.</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter][SupplyParameterFromQuery] public bool esCambio { get; set; } = false;
+
+    private string pinActual  = "";   // dígitos del paso actual
+    private string pinNuevo   = "";   // guardado del primer paso
+    private string pinAntiguo = "";   // para modo cambio
+    private int    paso       = 0;    // 0=primer pin, 1=confirmar (o 0=actual, 1=nuevo, 2=confirmar)
+    private string mensajeError = "";
+
+    private void PulsarDigito(string d)
+    {
+        if (pinActual.Length >= 4) return;
+        mensajeError = "";
+        pinActual += d;
+        if (pinActual.Length == 4) AvanzarPaso();
+    }
+
+    private void Borrar()
+    {
+        if (pinActual.Length > 0)
+            pinActual = pinActual[..^1];
+        mensajeError = "";
+    }
+
+    private void AvanzarPaso()
+    {
+        var userId = GlobalState.UsuarioActual?.Id ?? 0;
+
+        if (esCambio)
+        {
+            if (paso == 0)
+            {
+                // Verificar PIN actual
+                var pinGuardado = Preferences.Get($"pin_caja_{userId}", "");
+                if (pinActual != pinGuardado)
+                {
+                    mensajeError = "PIN actual incorrecto.";
+                    pinActual = "";
+                    return;
+                }
+                pinAntiguo = pinActual;
+                pinActual = "";
+                paso = 1;
+            }
+            else if (paso == 1)
+            {
+                pinNuevo  = pinActual;
+                pinActual = "";
+                paso = 2;
+            }
+            else // paso == 2
+            {
+                if (pinActual != pinNuevo)
+                {
+                    mensajeError = "Los PINs no coinciden. Intenta de nuevo.";
+                    pinActual = "";
+                    paso = 1;
+                    return;
+                }
+                Preferences.Set($"pin_caja_{userId}", pinNuevo);
+                NavigationManager.NavigateTo("/configuracion");
+            }
+        }
+        else
+        {
+            // Flujo inicial: paso 0 = nuevo, paso 1 = confirmar
+            if (paso == 0)
+            {
+                pinNuevo  = pinActual;
+                pinActual = "";
+                paso = 1;
+            }
+            else
+            {
+                if (pinActual != pinNuevo)
+                {
+                    mensajeError = "Los PINs no coinciden. Intenta de nuevo.";
+                    pinActual = "";
+                    paso = 0;
+                    return;
+                }
+                Preferences.Set($"pin_caja_{userId}", pinNuevo);
+                NavigationManager.NavigateTo("/");
+            }
+        }
+    }
+}

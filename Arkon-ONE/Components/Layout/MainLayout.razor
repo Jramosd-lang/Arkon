@@ -1,7 +1,10 @@
 @inherits LayoutComponentBase
 @using LogicaNegocio.Servicios
+@using AccesoDatos.Contexto
+@using Microsoft.EntityFrameworkCore
 @inject GlobalState GlobalState
 @inject NavigationManager NavigationManager
+@inject SistemaGestionContext Db
 @implements IDisposable
 
 @if (esRutaAuth)
@@ -38,29 +41,55 @@ else
 }
 
 @code {
-    private bool esRutaAuth => 
-        NavigationManager.Uri.Contains("/login", StringComparison.OrdinalIgnoreCase) || 
-        NavigationManager.Uri.Contains("/registro", StringComparison.OrdinalIgnoreCase);
+    private bool esRutaAuth =>
+        NavigationManager.Uri.Contains("/login",       StringComparison.OrdinalIgnoreCase) ||
+        NavigationManager.Uri.Contains("/registro",    StringComparison.OrdinalIgnoreCase) ||
+        NavigationManager.Uri.Contains("/pin-setup",   StringComparison.OrdinalIgnoreCase) ||
+        NavigationManager.Uri.Contains("/sede-setup",  StringComparison.OrdinalIgnoreCase);
 
-    protected override void OnInitialized()
+    private bool esRutaSedeSetup =>
+        NavigationManager.Uri.Contains("/sede-setup", StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnInitializedAsync()
     {
         GlobalState.OnChange += StateHasChanged;
         NavigationManager.LocationChanged += OnLocationChanged;
-        
-        CheckAuth();
+
+        await CheckAuthAsync();
     }
 
-    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    private async void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
-        CheckAuth();
+        await CheckAuthAsync();
         StateHasChanged();
     }
 
-    private void CheckAuth()
+    private async Task CheckAuthAsync()
     {
+        // 1) Sede obligatoria ANTES de cualquier otra cosa
+        if (!esRutaSedeSetup)
+        {
+            var haySede = await Db.Ubicaciones.AsNoTracking().AnyAsync();
+            if (!haySede)
+            {
+                NavigationManager.NavigateTo("/sede-setup");
+                return;
+            }
+        }
+
         if (GlobalState.UsuarioActual == null && !esRutaAuth)
         {
             NavigationManager.NavigateTo("/login");
+            return;
+        }
+        if (GlobalState.UsuarioActual != null && !esRutaAuth)
+        {
+            var userId = GlobalState.UsuarioActual.Id;
+            var pin = Preferences.Get($"pin_caja_{userId}", "");
+            if (string.IsNullOrEmpty(pin))
+            {
+                NavigationManager.NavigateTo("/pin-setup");
+            }
         }
     }
 

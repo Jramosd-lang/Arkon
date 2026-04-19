@@ -5,7 +5,14 @@
       "Bash(dotnet ef *)",
       "Bash(dotnet restore *)",
       "Bash(dotnet build *)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(xargs grep *)",
+      "Bash(cmd /c \"dir /s /b %LOCALAPPDATA%\\\\arkon_one.db 2>nul\")",
+      "Bash(cmd /c \"dir /s /b %LOCALAPPDATA%\\\\arkon_one.db & dir /s /b %APPDATA%\\\\arkon_one.db & dir /s /b %LOCALAPPDATA%\\\\Packages\\\\*arkon* 2>nul\")",
+      "Bash(cmd /c \"dir /s /b C:\\\\arkon_one.db C:\\\\Users\\\\jr10p\\\\arkon_one.db 2>nul & dir /s /b C:\\\\Users\\\\jr10p\\\\AppData\\\\Local\\\\Packages 2>nul | findstr /i arkon\")",
+      "Bash(cmd /c \"where /r C:\\\\Users\\\\jr10p arkon_one.db 2>nul\")",
+      "Bash(git checkout *)"
     ]
   }
 }

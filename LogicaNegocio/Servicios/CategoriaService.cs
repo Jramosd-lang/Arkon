@@ -17,6 +17,7 @@ namespace LogicaNegocio.Servicios
         public async Task<List<CategoriaProducto>> ObtenerTodasAsync()
         {
             return await _context.CategoriasProductos
+                .AsNoTracking()
                 .OrderBy(c => c.Nombre)
                 .ToListAsync();
         }

@@ -2,6 +2,9 @@
 @inject IUsuarioService UsuarioService
 @inject IProductoService ProductoService
 @inject ICategoriaService CategoriaService
+@inject IAutorizacionService AutorizacionService
+@inject ICatalogoVarianteService CatalogoVarianteService
+@inject NavigationManager NavigationManager
 
 <style>
     .cfg-body { padding-top:5rem; padding-left:var(--space-6); padding-right:var(--space-6); padding-bottom:var(--space-8); min-height:100vh; background:var(--color-bg); }
@@ -65,8 +68,10 @@
 
     /* Catálogo productos mini */
     .prod-mini { background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3); display:flex; gap:var(--space-3); align-items:center; position:relative; }
+    .prod-mini:hover .prod-mini-actions { opacity:1; }
     .prod-mini:hover .prod-mini-del { opacity:1; }
-    .prod-mini-del { position:absolute; right:var(--space-2); top:var(--space-2); background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-1); cursor:pointer; color:var(--color-danger); opacity:0; transition:opacity .15s; }
+    .prod-mini-actions { position:absolute; right:var(--space-2); top:var(--space-2); opacity:0; transition:opacity .15s; }
+    .prod-mini-del { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-1); cursor:pointer; color:var(--color-danger); opacity:0; transition:opacity .15s; }
     .prod-mini-icon { width:3.5rem; height:3.5rem; border-radius:var(--radius-sm); background:var(--color-border); flex-shrink:0; display:flex; align-items:center; justify-content:center; color:var(--color-text-tertiary); }
 
     /* Log */
@@ -80,6 +85,23 @@
     /* mensajes */
     .msg-error { font-size:var(--font-size-sm); color:var(--color-danger); margin:0 0 var(--space-2); }
     .msg-ok { font-size:var(--font-size-sm); color:var(--color-success); margin:0 0 var(--space-2); }
+
+    /* Chips tallas / colores catálogo */
+    .var-chip-list  { display:flex; flex-wrap:wrap; gap:var(--space-1); margin-top:var(--space-2); }
+    .var-chip       { display:inline-flex; align-items:center; gap:4px; padding:3px 10px;
+                      border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:700;
+                      border:1px solid var(--color-border); background:var(--color-bg); color:var(--color-text-secondary); }
+    .var-chip-del   { background:none; border:none; cursor:pointer; color:inherit; font-size:.9rem; line-height:1; padding:0; opacity:.6; }
+    .var-chip-del:hover { opacity:1; }
+    .var-chip-talla  { background:var(--color-primary-muted); border-color:var(--color-primary); color:var(--color-primary); }
+    .var-chip-color  { background:rgba(245,158,11,.1); border-color:var(--color-warning); color:var(--color-warning); }
+
+    /* Checkboxes de variantes en form producto */
+    .var-check-grid { display:flex; flex-wrap:wrap; gap:var(--space-2); padding:var(--space-3);
+                      background:var(--color-bg); border-radius:var(--radius-sm); border:1px solid var(--color-border); }
+    .var-check-item { display:flex; align-items:center; gap:6px; font-size:var(--font-size-sm);
+                      font-weight:600; color:var(--color-text); cursor:pointer; }
+    .var-add-row    { display:flex; gap:var(--space-2); align-items:center; }
 </style>
 
 <div class="cfg-body">
@@ -140,9 +162,11 @@
                                 </div>
                                 <div>
                                     <label class="field-label">Rol</label>
-                                    <RadzenDropDown TValue="string"
-                                                    @bind-Value="nuevoUsuario.Rol"
+                                    <RadzenDropDown TValue="int"
+                                                    @bind-Value="nuevoUsuario.RolId"
                                                     Data="@rolesOpciones"
+                                                    TextProperty="Nombre"
+                                                    ValueProperty="Id"
                                                     Style="width:100%; height:var(--height-input);" />
                                 </div>
                                 <div>
@@ -170,8 +194,8 @@
                         {
                             <div class="user-row">
                                 <div style="display:flex; align-items:center; gap:var(--space-3);">
-                                    <div class="user-avatar @(usuario.Rol == "administrador" ? "admin" : "other")">
-                                        @if (usuario.Rol == "administrador")
+                                    <div class="user-avatar @(usuario.Rol?.Nombre == "Administrador" ? "admin" : "other")">
+                                        @if (usuario.Rol?.Nombre == "Administrador")
                                         {
                                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                                         }
@@ -182,7 +206,7 @@
                                     </div>
                                     <div>
                                         <p style="font-size:var(--font-size-sm); font-weight:600; color:var(--color-text); margin:0 0 1px;">@usuario.PrimerNombre @usuario.PrimerApellido</p>
-                                        <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">@usuario.Correo • <span style="color:var(--color-primary); font-weight:600;">@usuario.Rol</span></p>
+                                        <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">@usuario.Correo • <span style="color:var(--color-primary); font-weight:600;">@(usuario.Rol?.Nombre ?? "—")</span></p>
                                     </div>
                                 </div>
                                 <div style="display:flex; gap:var(--space-1);">
@@ -278,6 +302,73 @@
                 </div>
             </div>
 
+            <!-- ─── Catálogo de Variantes (Tallas + Colores) ─── -->
+            <div class="cfg-card" style="margin-bottom:var(--space-6);">
+                <div class="cfg-card-hdr">
+                    <div>
+                        <h3 class="cfg-card-title">Tallas y Colores</h3>
+                        <p class="cfg-card-sub">Catálogo global de tallas y colores disponibles para los productos.</p>
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-5);">
+
+                    @* ── Tallas ── *@
+                    <div>
+                        <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Tallas</p>
+                        <div class="var-add-row" style="margin-bottom:var(--space-3);">
+                            <RadzenTextBox @bind-Value="nuevaTallaCatalogo"
+                                           Placeholder="Ej: S, M, 38, XXL…"
+                                           Style="flex:1; height:var(--height-input);"
+                                           @onkeydown="OnTallaCatalogoKeyDown" />
+                            <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                          Click="AgregarTallaCatalogoAsync" />
+                        </div>
+                        <div class="var-chip-list">
+                            @foreach (var t in catTallas)
+                            {
+                                <span class="var-chip var-chip-talla">
+                                    <span title="@t.Nombre">@t.Nombre</span>
+                                    <span style="font-size:var(--font-size-xs); opacity:.6; margin-left:2px;">(·@t.CodigoCorto)</span>
+                                    <button class="var-chip-del" @onclick="() => EliminarTallaCatalogoAsync(t.Id)" title="Desactivar">×</button>
+                                </span>
+                            }
+                            @if (!catTallas.Any())
+                            {
+                                <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:0;">Sin tallas definidas.</p>
+                            }
+                        </div>
+                    </div>
+
+                    @* ── Colores ── *@
+                    <div>
+                        <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Colores</p>
+                        <div class="var-add-row" style="margin-bottom:var(--space-3);">
+                            <RadzenTextBox @bind-Value="nuevoColorCatalogo"
+                                           Placeholder="Ej: Blanco, Azul Metálico…"
+                                           Style="flex:1; height:var(--height-input);"
+                                           @onkeydown="OnColorCatalogoKeyDown" />
+                            <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                          Click="AgregarColorCatalogoAsync" />
+                        </div>
+                        <div class="var-chip-list">
+                            @foreach (var c in catColores)
+                            {
+                                <span class="var-chip var-chip-color">
+                                    <span title="@c.Nombre">@c.Nombre</span>
+                                    <span style="font-size:var(--font-size-xs); opacity:.6; margin-left:2px;">(·@c.CodigoCorto)</span>
+                                    <button class="var-chip-del" @onclick="() => EliminarColorCatalogoAsync(c.Id)" title="Desactivar">×</button>
+                                </span>
+                            }
+                            @if (!catColores.Any())
+                            {
+                                <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:0;">Sin colores definidos.</p>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Agregar Producto -->
             <div class="cfg-card" style="margin-bottom:var(--space-6);">
                 <div class="cfg-card-hdr">
@@ -298,10 +389,6 @@
                             <div>
                                 <label class="field-label">Nombre *</label>
                                 <RadzenTextBox @bind-Value="nuevoProducto.Nombre" Placeholder="Ej: Camiseta básica" Style="width:100%; height:var(--height-input);" />
-                            </div>
-                            <div>
-                                <label class="field-label">Código SKU</label>
-                                <RadzenTextBox @bind-Value="nuevoProducto.CodigoSku" Placeholder="Ej: CAM-001" Style="width:100%; height:var(--height-input);" />
                             </div>
                             <div>
                                 <label class="field-label">Categoría *</label>
@@ -325,21 +412,108 @@
                             </div>
                             <div>
                                 <label class="field-label">Costo Estimado (COP)</label>
-                                <RadzenNumeric TValue="decimal?" @bind-Value="nuevoProducto.CostoEstimado" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
+                                <RadzenNumeric TValue="decimal" @bind-Value="nuevoProducto.CostoEstimado" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
                             </div>
-                        </div>
-                        <div class="form-grid-2">
                             <div>
                                 <label class="field-label">Descripción</label>
                                 <RadzenTextBox @bind-Value="nuevoProducto.Descripcion" Placeholder="Descripción del producto..." Style="width:100%; height:var(--height-input);" />
                             </div>
-                            <div style="display:flex; align-items:flex-end; padding-bottom:2px;">
-                                <label style="display:flex; align-items:center; gap:var(--space-2); font-size:var(--font-size-sm); font-weight:600; color:var(--color-text-secondary); cursor:pointer;">
-                                    <input type="checkbox" @bind="nuevoProducto.RequiereInventario" style="width:1.125rem; height:1.125rem; accent-color:var(--color-primary); cursor:pointer;" />
-                                    Requiere inventario
-                                </label>
-                            </div>
                         </div>
+
+                        <div style="display:flex; align-items:center; gap:var(--space-2); margin-bottom:var(--space-3);">
+                            <label style="display:flex; align-items:center; gap:var(--space-2); font-size:var(--font-size-sm); font-weight:600; color:var(--color-text-secondary); cursor:pointer;">
+                                <input type="checkbox" @bind="nuevoProducto.RequiereInventario" style="width:1.125rem; height:1.125rem; accent-color:var(--color-primary); cursor:pointer;" />
+                                Requiere inventario
+                            </label>
+                            <span style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">· El SKU se genera automáticamente: CAT-{n}-{talla}-{color}</span>
+                        </div>
+
+                        @if (nuevoProducto.RequiereInventario)
+                        {
+                            <div class="form-inset" style="margin-bottom:var(--space-3);">
+                                <p class="form-inset-title">Variantes — Tallas × Colores</p>
+                                @if (!catTallas.Any() && !catColores.Any())
+                                {
+                                    <p style="font-size:var(--font-size-sm); color:var(--color-warning); margin:0;">
+                                        Catálogo vacío. Agrega tallas y colores en la sección <strong>Tallas y Colores</strong> arriba.
+                                    </p>
+                                }
+                                else
+                                {
+                                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-4);">
+
+                                        @* ── Tallas ── *@
+                                        <div>
+                                            <p class="field-label" style="margin-bottom:var(--space-2);">Tallas</p>
+                                            <div class="var-add-row" style="margin-bottom:var(--space-2);">
+                                                <RadzenDropDown TValue="int"
+                                                                @bind-Value="prodTallaDropdownId"
+                                                                Data="@catTallas.Where(t => !prodTallasSeleccionadas.Any(s => s.Id == t.Id)).ToList()"
+                                                                TextProperty="Nombre"
+                                                                ValueProperty="Id"
+                                                                Placeholder="Seleccionar talla…"
+                                                                Style="flex:1; height:var(--height-input);" />
+                                                <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                                              Click="AgregarTallaAProducto"
+                                                              Disabled="@(prodTallaDropdownId == 0)" />
+                                            </div>
+                                            <div class="var-chip-list">
+                                                @foreach (var t in prodTallasSeleccionadas)
+                                                {
+                                                    <span class="var-chip var-chip-talla">
+                                                        @t.Nombre
+                                                        <span style="font-size:var(--font-size-xs); opacity:.5;">(·@t.CodigoCorto)</span>
+                                                        <button class="var-chip-del" @onclick="() => prodTallasSeleccionadas.Remove(t)">×</button>
+                                                    </span>
+                                                }
+                                                @if (!prodTallasSeleccionadas.Any())
+                                                { <span style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">Sin tallas seleccionadas.</span> }
+                                            </div>
+                                        </div>
+
+                                        @* ── Colores ── *@
+                                        <div>
+                                            <p class="field-label" style="margin-bottom:var(--space-2);">Colores</p>
+                                            <div class="var-add-row" style="margin-bottom:var(--space-2);">
+                                                <RadzenDropDown TValue="int"
+                                                                @bind-Value="prodColorDropdownId"
+                                                                Data="@catColores.Where(c => !prodColoresSeleccionados.Any(s => s.Id == c.Id)).ToList()"
+                                                                TextProperty="Nombre"
+                                                                ValueProperty="Id"
+                                                                Placeholder="Seleccionar color…"
+                                                                Style="flex:1; height:var(--height-input);" />
+                                                <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                                              Click="AgregarColorAProducto"
+                                                              Disabled="@(prodColorDropdownId == 0)" />
+                                            </div>
+                                            <div class="var-chip-list">
+                                                @foreach (var c in prodColoresSeleccionados)
+                                                {
+                                                    <span class="var-chip var-chip-color">
+                                                        @c.Nombre
+                                                        <span style="font-size:var(--font-size-xs); opacity:.5;">(·@c.CodigoCorto)</span>
+                                                        <button class="var-chip-del" @onclick="() => prodColoresSeleccionados.Remove(c)">×</button>
+                                                    </span>
+                                                }
+                                                @if (!prodColoresSeleccionados.Any())
+                                                { <span style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">Sin colores seleccionados.</span> }
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    @if (prodTallasSeleccionadas.Any() && prodColoresSeleccionados.Any())
+                                    {
+                                        <p style="font-size:var(--font-size-xs); color:var(--color-primary); font-weight:700; margin:var(--space-2) 0 0; background:var(--color-primary-muted); padding:var(--space-1) var(--space-2); border-radius:var(--radius-sm); display:inline-block;">
+                                            ✓ @(prodTallasSeleccionadas.Count * prodColoresSeleccionados.Count) variantes — @prodTallasSeleccionadas.Count tallas × @prodColoresSeleccionados.Count colores
+                                        </p>
+                                    }
+                                    else
+                                    {
+                                        <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:var(--space-2) 0 0;">Sin variantes seleccionadas — se creará variante "Estándar".</p>
+                                    }
+                                }
+                            </div>
+                        }
 
                         @if (!string.IsNullOrEmpty(mensajeErrorProducto))
                         {
@@ -356,6 +530,190 @@
                     </div>
                 }
             </div>
+
+            <!-- ─── Modal editar producto ─── -->
+            @if (mostrarEditarProducto && productoEditando != null)
+            {
+                <div style="position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; z-index:1000;">
+                    <div style="background:var(--color-surface); border-radius:var(--radius-md); box-shadow:var(--shadow-lg); max-width:600px; width:90%; max-height:90vh; overflow-y:auto; padding:var(--space-6);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
+                            <h3 style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:0;">Editar Producto</h3>
+                            <button @onclick="CancelarEditarProducto" style="background:none; border:none; cursor:pointer; color:var(--color-text-secondary); font-size:var(--font-size-lg);">✕</button>
+                        </div>
+                        <div class="form-grid-3">
+                            <div>
+                                <label class="field-label">Nombre *</label>
+                                <RadzenTextBox @bind-Value="productoEditando.Nombre" Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label">Código SKU</label>
+                                <RadzenTextBox @bind-Value="productoEditando.CodigoSku" Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label">Categoría *</label>
+                                <RadzenDropDown TValue="int"
+                                                @bind-Value="productoEditando.CategoriaId"
+                                                Data="@categoriasProductoOpciones.Skip(1)" TextProperty="Nombre"
+                                                ValueProperty="Id"
+                                                Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label">Unidad de Medida *</label>
+                                <RadzenDropDown TValue="string"
+                                                @bind-Value="productoEditando.UnidadMedida"
+                                                Data="@unidadesOpciones"
+                                                Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label">Precio Base (COP) *</label>
+                                <RadzenNumeric TValue="decimal" @bind-Value="productoEditando.PrecioBase" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label">Costo Estimado (COP)</label>
+                                <RadzenNumeric TValue="decimal" @bind-Value="productoEditando.CostoEstimado" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
+                            </div>
+                        </div>
+                        <div class="form-grid-2">
+                            <div>
+                                <label class="field-label">Descripción</label>
+                                <RadzenTextBox @bind-Value="productoEditando.Descripcion" Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label">URL Imagen</label>
+                                <RadzenTextBox @bind-Value="productoEditando.UrlImagen" Placeholder="https://..." Style="width:100%; height:var(--height-input);" />
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:var(--space-2); margin-bottom:var(--space-3);">
+                            <label style="display:flex; align-items:center; gap:var(--space-2); font-size:var(--font-size-sm); font-weight:600; color:var(--color-text-secondary); cursor:pointer;">
+                                <input type="checkbox" @bind="productoEditando.RequiereInventario" style="width:1.125rem; height:1.125rem; accent-color:var(--color-primary); cursor:pointer;" />
+                                Requiere inventario
+                            </label>
+                            <label style="display:flex; align-items:center; gap:var(--space-2); font-size:var(--font-size-sm); font-weight:600; color:var(--color-text-secondary); cursor:pointer;">
+                                <select @bind="productoEditando.Estado" style="padding:4px 8px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-bg); color:var(--color-text);">
+                                    <option value="activo">Activo</option>
+                                    <option value="inactivo">Inactivo</option>
+                                </select>
+                            </label>
+                        </div>
+                        @* ─── Variantes del producto ─── *@
+                        @if (productoEditando.RequiereInventario)
+                        {
+                            <div class="form-inset" style="margin-bottom:var(--space-3);">
+                                <p class="form-inset-title">Variantes</p>
+
+                                @* Variantes existentes *@
+                                @{
+                                    var variantesActivas = productoEditando.Variantes?
+                                        .Where(v => v.Estado == "activo").ToList() ?? new();
+                                }
+                                @if (variantesActivas.Any())
+                                {
+                                    <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Existentes (@variantesActivas.Count)</p>
+                                    <div class="var-chip-list" style="margin-bottom:var(--space-4);">
+                                        @foreach (var v in variantesActivas)
+                                        {
+                                            <span class="var-chip" style="gap:6px;">
+                                                <span style="font-weight:700;">@v.Nombre</span>
+                                                @if (!string.IsNullOrEmpty(v.CodigoVariante))
+                                                {
+                                                    <span style="font-size:var(--font-size-xs); opacity:.5;">·@v.CodigoVariante</span>
+                                                }
+                                                <button class="var-chip-del" @onclick="() => EliminarVarianteEditAsync(v.Id)" title="Desactivar variante">×</button>
+                                            </span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:0 0 var(--space-3);">Sin variantes activas.</p>
+                                }
+
+                                @* Agregar más *@
+                                <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Agregar variantes</p>
+                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3);">
+                                    <div>
+                                        <p class="field-label" style="margin-bottom:var(--space-1);">Tallas</p>
+                                        <div class="var-add-row" style="margin-bottom:var(--space-2);">
+                                            <RadzenDropDown TValue="int"
+                                                            @bind-Value="editTallaDropdownId"
+                                                            Data="@catTallas.Where(t => !editTallasSeleccionadas.Any(s => s.Id == t.Id)).ToList()"
+                                                            TextProperty="Nombre"
+                                                            ValueProperty="Id"
+                                                            Placeholder="Seleccionar talla…"
+                                                            Style="flex:1; height:var(--height-input);" />
+                                            <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                                          Click="AgregarTallaAEdit"
+                                                          Disabled="@(editTallaDropdownId == 0)" />
+                                        </div>
+                                        <div class="var-chip-list">
+                                            @foreach (var t in editTallasSeleccionadas)
+                                            {
+                                                <span class="var-chip var-chip-talla">
+                                                    @t.Nombre
+                                                    <span style="font-size:var(--font-size-xs); opacity:.5;">(·@t.CodigoCorto)</span>
+                                                    <button class="var-chip-del" @onclick="() => editTallasSeleccionadas.Remove(t)">×</button>
+                                                </span>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <p class="field-label" style="margin-bottom:var(--space-1);">Colores</p>
+                                        <div class="var-add-row" style="margin-bottom:var(--space-2);">
+                                            <RadzenDropDown TValue="int"
+                                                            @bind-Value="editColorDropdownId"
+                                                            Data="@catColores.Where(c => !editColoresSeleccionados.Any(s => s.Id == c.Id)).ToList()"
+                                                            TextProperty="Nombre"
+                                                            ValueProperty="Id"
+                                                            Placeholder="Seleccionar color…"
+                                                            Style="flex:1; height:var(--height-input);" />
+                                            <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                                          Click="AgregarColorAEdit"
+                                                          Disabled="@(editColorDropdownId == 0)" />
+                                        </div>
+                                        <div class="var-chip-list">
+                                            @foreach (var c in editColoresSeleccionados)
+                                            {
+                                                <span class="var-chip var-chip-color">
+                                                    @c.Nombre
+                                                    <span style="font-size:var(--font-size-xs); opacity:.5;">(·@c.CodigoCorto)</span>
+                                                    <button class="var-chip-del" @onclick="() => editColoresSeleccionados.Remove(c)">×</button>
+                                                </span>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if (editTallasSeleccionadas.Any() && editColoresSeleccionados.Any())
+                                {
+                                    <div style="display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-3);">
+                                        <span style="font-size:var(--font-size-xs); color:var(--color-primary); font-weight:700; background:var(--color-primary-muted); padding:3px 8px; border-radius:var(--radius-sm);">
+                                            + @(editTallasSeleccionadas.Count * editColoresSeleccionados.Count) variantes nuevas
+                                        </span>
+                                        <RadzenButton Text="@(guardandoVariantes ? "Guardando…" : "Guardar Variantes")"
+                                                      ButtonStyle="ButtonStyle.Primary"
+                                                      Size="ButtonSize.Small"
+                                                      Click="AgregarVariantesEditAsync"
+                                                      Disabled="@guardandoVariantes" />
+                                    </div>
+                                }
+                                else if (editTallasSeleccionadas.Any() || editColoresSeleccionados.Any())
+                                {
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:var(--space-2) 0 0;">Selecciona al menos una talla y un color para crear variantes.</p>
+                                }
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrEmpty(mensajeErrorEditarProducto))
+                        {
+                            <p class="msg-error">@mensajeErrorEditarProducto</p>
+                        }
+                        <div style="display:flex; gap:var(--space-2); justify-content:flex-end;">
+                            <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CancelarEditarProducto" Size="ButtonSize.Small" />
+                            <RadzenButton Text="@(guardandoEditarProducto ? "Guardando..." : "Guardar Cambios")" Click="GuardarEditarProductoAsync" Disabled="@guardandoEditarProducto" Size="ButtonSize.Small" />
+                        </div>
+                    </div>
+                </div>
+            }
 
             <!-- Catálogo + Log -->
             <div class="cfg-bottom-grid">
@@ -382,9 +740,14 @@
                                     <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0 0 var(--space-1); text-transform:uppercase;">@producto.Categoria?.Nombre • @producto.CodigoSku</p>
                                     <span style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-primary);">$ @producto.PrecioBase.ToString("N2")</span>
                                 </div>
-                                <button class="prod-mini-del" @onclick="() => EliminarProductoAsync(producto.Id)" title="Desactivar">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                                </button>
+                                <div style="display:flex; gap:4px; position:absolute; right:var(--space-2); top:var(--space-2); transition:opacity .15s;" class="prod-mini-actions">
+                                    <button style="background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-1); cursor:pointer; color:var(--color-primary); display:flex; align-items:center; justify-content:center;" @onclick="() => AbrirEditarProductoAsync(producto.Id)" title="Editar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                    </button>
+                                    <button class="prod-mini-del" @onclick="() => EliminarProductoAsync(producto.Id)" title="Desactivar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                                    </button>
+                                </div>
                             </div>
                         }
                     </div>
@@ -420,6 +783,74 @@
     </div>
 </div>
 
+<!-- ─── Firebase / Integración remota ─── -->
+<div style="max-width:90rem; margin:0 auto; padding:0 var(--space-6) var(--space-8);">
+    <div class="cfg-card">
+        <div class="cfg-card-hdr">
+            <div>
+                <h3 class="cfg-card-title">Integración Firebase</h3>
+                <p class="cfg-card-sub">El dueño podrá ver los reportes de cierre de caja en tiempo real desde su celular.</p>
+            </div>
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-warning)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+            </svg>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr; gap:var(--space-4); max-width:640px;">
+            <div>
+                <label class="field-label">URL de Firebase Realtime Database *</label>
+                <RadzenTextBox @bind-Value="firebaseUrl"
+                               Placeholder="https://tu-proyecto-default-rtdb.firebaseio.com"
+                               Style="width:100%; height:var(--height-input);" />
+                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:4px 0 0;">
+                    Consola Firebase → Realtime Database → URL del proyecto (sin barra final)
+                </p>
+            </div>
+            <div>
+                <label class="field-label">Secreto de base de datos (opcional)</label>
+                <RadzenPassword @bind-Value="firebaseSecret"
+                                Placeholder="Secreto o token de acceso..."
+                                Style="width:100%; height:var(--height-input);" />
+                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:4px 0 0;">
+                    Firebase → Configuración del proyecto → Cuentas de servicio → Secretos de BD (legacy).
+                    Déjalo vacío si tus reglas de BD permiten escritura pública.
+                </p>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensajeFirebase))
+        {
+            <p class="@(exitoFirebase ? "msg-ok" : "msg-error")" style="margin-top:var(--space-3);">@mensajeFirebase</p>
+        }
+
+        <div style="display:flex; gap:var(--space-2); margin-top:var(--space-4);">
+            <RadzenButton Text="Guardar configuración" Click="GuardarFirebaseConfigAsync" />
+            <RadzenButton Text="Probar conexión" ButtonStyle="ButtonStyle.Light"
+                          Click="ProbarFirebaseAsync" Disabled="@probandoFirebase" />
+        </div>
+    </div>
+</div>
+
+<!-- Cambiar PIN de Caja -->
+<div class="cfg-card" style="margin-top:var(--space-6);">
+    <div class="cfg-card-hdr">
+        <div>
+            <h3 class="cfg-card-title">PIN de Caja</h3>
+            <p class="cfg-card-sub">El PIN protege el cierre de caja. Solo el cajero autorizado puede cerrarla.</p>
+        </div>
+        <div style="width:2.5rem; height:2.5rem; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; color:var(--color-primary);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+    </div>
+    <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:0 0 var(--space-4);">
+        Cada usuario tiene su propio PIN de 4 dígitos ligado a su cuenta. Si olvidaste tu PIN, contacta al administrador para restablecer el registro local.
+    </p>
+    <RadzenButton Text="Cambiar mi PIN de Caja"
+                  Click="@IrACambiarPin"
+                  ButtonStyle="ButtonStyle.Secondary"
+                  Icon="lock" />
+</div>
+
 <!-- FAB nuevo usuario -->
 <button class="cfg-fab" @onclick="AbrirNuevoUsuarioFab" title="Nuevo usuario">
     <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -427,6 +858,79 @@
 
 @code {
     private record CategoriaOpcion(int Id, string Nombre);
+
+    // ─── Firebase config ───
+    private string firebaseUrl    = Preferences.Get("firebase_db_url", "");
+    private string firebaseSecret = Preferences.Get("firebase_db_secret", "");
+    private string mensajeFirebase = "";
+    private bool   exitoFirebase   = false;
+    private bool   probandoFirebase = false;
+
+    private void GuardarFirebaseConfigAsync()
+    {
+        Preferences.Set("firebase_db_url",    firebaseUrl.Trim());
+        Preferences.Set("firebase_db_secret", firebaseSecret.Trim());
+        exitoFirebase   = true;
+        mensajeFirebase = "Configuración guardada. Reinicia la app para que Caja use los nuevos valores.";
+    }
+
+    private async Task ProbarFirebaseAsync()
+    {
+        if (string.IsNullOrWhiteSpace(firebaseUrl))
+        {
+            exitoFirebase   = false;
+            mensajeFirebase = "Ingresa la URL de Firebase antes de probar.";
+            return;
+        }
+        probandoFirebase = true;
+        mensajeFirebase  = "";
+        try
+        {
+            // Prueba: escribe un documento de test
+            var testReporte = new ReporteDiario
+            {
+                Fecha           = "test",
+                NombreEmpresa   = "Arkon ONE Test",
+                TotalDiario     = 0,
+                CantidadOrdenes = 0,
+                HoraCierre      = DateTime.Now.ToString("HH:mm"),
+                CerradoPor      = "Prueba de conexión"
+            };
+            // Guardar config temporal para la prueba
+            var urlAnterior    = Preferences.Get("firebase_db_url", "");
+            var secretAnterior = Preferences.Get("firebase_db_secret", "");
+            Preferences.Set("firebase_db_url",    firebaseUrl.Trim());
+            Preferences.Set("firebase_db_secret", firebaseSecret.Trim());
+
+            var svc = new FirebaseService();
+            var ok  = await svc.EnviarReporteDiarioAsync(testReporte);
+
+            // Restaurar si el usuario no ha guardado aún
+            if (urlAnterior != firebaseUrl.Trim())
+            {
+                Preferences.Set("firebase_db_url",    urlAnterior);
+                Preferences.Set("firebase_db_secret", secretAnterior);
+            }
+
+            exitoFirebase   = ok;
+            mensajeFirebase = ok
+                ? "Conexión exitosa. Firebase recibió el documento de prueba."
+                : "Firebase rechazó la solicitud. Revisa la URL, el secreto y las reglas de seguridad de la BD.";
+        }
+        catch (Exception ex)
+        {
+            exitoFirebase   = false;
+            mensajeFirebase = $"Error de conexión: {ex.Message}";
+        }
+        finally
+        {
+            probandoFirebase = false;
+        }
+    }
+
+    private void IrACambiarPin() => NavigationManager.NavigateTo("/pin-setup?esCambio=true");
+
+    // ─── Fin Firebase config ───
 
     private List<Usuario> usuarios = new();
     private List<Producto> productos = new();
@@ -441,17 +945,43 @@
     private string mensajeErrorProducto = "";
     private string mensajeExitoProducto = "";
 
-    private static readonly string[] rolesOpciones = { "administrador", "vendedor", "bodeguero" };
+    // ─── Catálogo variantes (sección global) ───
+    private List<CatalogoTalla> catTallas  = new();
+    private List<CatalogoColor> catColores = new();
+    private string nuevaTallaCatalogo = "";
+    private string nuevoColorCatalogo = "";
 
-    private Usuario nuevoUsuario = new() { Estado = "activo", Rol = "vendedor", Telefono = "" };
+    // ─── Variantes — crear producto (selección de catálogo) ───
+    private List<CatalogoTalla> prodTallasSeleccionadas  = new();
+    private List<CatalogoColor> prodColoresSeleccionados = new();
+    private int prodTallaDropdownId  = 0;
+    private int prodColorDropdownId  = 0;
+
+    // ─── Variantes — editar producto (selección de catálogo) ───
+    private List<CatalogoTalla> editTallasSeleccionadas  = new();
+    private List<CatalogoColor> editColoresSeleccionados = new();
+    private int  editTallaDropdownId  = 0;
+    private int  editColorDropdownId  = 0;
+    private bool guardandoVariantes   = false;
+
+    private List<Entidades.Rol> rolesOpciones = new();
+
+    private Usuario nuevoUsuario = new() { Estado = "activo", RolId = 2, Telefono = "" };
     private Producto nuevoProducto = new() { Estado = "activo", UnidadMedida = "unidad" };
     private int editandoUsuarioId = 0;
+
+    // ─── Edición de productos ───
+    private bool mostrarEditarProducto = false;
+    private Producto? productoEditando = null;
+    private bool guardandoEditarProducto = false;
+    private string mensajeErrorEditarProducto = "";
+    private static readonly string[] unidadesOpciones = { "unidad", "metro", "kilo", "gramo", "litro", "caja", "par", "rollo", "paquete" };
 
     private string TituloFormUsuario => editandoUsuarioId > 0 ? "Editar Usuario" : "Nuevo Usuario";
     private string TextoBotonUsuario => editandoUsuarioId > 0 ? "Guardar Cambios" : "Guardar";
     private string HintPassword => editandoUsuarioId > 0 ? "(dejar vacío para no cambiar)" : "";
 
-    private List<PermisoRol> permisos = new()
+    private List<PermisoRolConfig> permisos = new()
     {
         new() { Rol = "Administradores", Descripcion = "Control operacional completo", Dashboard = true, Inventario = true, Finanzas = true, Configuracion = true },
         new() { Rol = "Vendedores", Descripcion = "Tareas operativas diarias", Dashboard = true, Inventario = true, Finanzas = false, Configuracion = false },
@@ -476,9 +1006,13 @@
         usuarios = await UsuarioService.ObtenerTodosAsync();
         productos = await ProductoService.ObtenerActivosAsync();
         categorias = await CategoriaService.ObtenerTodasAsync();
+        rolesOpciones = await AutorizacionService.ObtenerRolesAsync();
 
         categoriasProductoOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Seleccionar categoría...") };
         categoriasProductoOpciones.AddRange(categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)));
+
+        catTallas  = await CatalogoVarianteService.ObtenerTallasAsync();
+        catColores = await CatalogoVarianteService.ObtenerColoresAsync();
     }
 
     private async Task AgregarCategoriaAsync()
@@ -503,14 +1037,14 @@
         mostrarFormUsuario = false;
         mensajeError = string.Empty;
         editandoUsuarioId = 0;
-        nuevoUsuario = new() { Estado = "activo", Rol = "vendedor", Telefono = "" };
+        nuevoUsuario = new() { Estado = "activo", RolId = 2, Telefono = "" };
         contrasenaUsuario = "";
     }
 
     private void AbrirNuevoUsuarioFab()
     {
         editandoUsuarioId = 0;
-        nuevoUsuario = new() { Estado = "activo", Rol = "vendedor", Telefono = "" };
+        nuevoUsuario = new() { Estado = "activo", RolId = 2, Telefono = "" };
         contrasenaUsuario = "";
         mostrarFormUsuario = true;
     }
@@ -518,7 +1052,7 @@
     private void EditarUsuario(Usuario u)
     {
         editandoUsuarioId = u.Id;
-        nuevoUsuario = new Usuario { Id = u.Id, PrimerNombre = u.PrimerNombre, PrimerApellido = u.PrimerApellido, Correo = u.Correo, Telefono = u.Telefono ?? "", Rol = u.Rol, Estado = u.Estado };
+        nuevoUsuario = new Usuario { Id = u.Id, PrimerNombre = u.PrimerNombre, PrimerApellido = u.PrimerApellido, Correo = u.Correo, Telefono = u.Telefono ?? "", RolId = u.RolId, Estado = u.Estado };
         contrasenaUsuario = "";
         mostrarFormUsuario = true;
         mensajeError = "";
@@ -549,7 +1083,7 @@
             await UsuarioService.CrearAsync(nuevoUsuario, contrasenaUsuario);
             logEntradas.Insert(0, new() { Titulo = "Usuario creado", Descripcion = "Nuevo usuario registrado" });
         }
-        nuevoUsuario = new() { Estado = "activo", Rol = "vendedor", Telefono = "" };
+        nuevoUsuario = new() { Estado = "activo", RolId = 2, Telefono = "" };
         contrasenaUsuario = "";
         editandoUsuarioId = 0;
         mostrarFormUsuario = false;
@@ -576,6 +1110,10 @@
         mensajeErrorProducto = string.Empty;
         mensajeExitoProducto = string.Empty;
         nuevoProducto = new() { Estado = "activo", UnidadMedida = "unidad" };
+        prodTallasSeleccionadas.Clear();
+        prodColoresSeleccionados.Clear();
+        prodTallaDropdownId = 0;
+        prodColorDropdownId = 0;
     }
 
     private async Task GuardarProductoAsync()
@@ -586,12 +1124,123 @@
         if (nuevoProducto.CategoriaId == 0) { mensajeErrorProducto = "Selecciona una categoría."; return; }
         if (nuevoProducto.PrecioBase <= 0) { mensajeErrorProducto = "El precio base debe ser mayor a 0."; return; }
 
-        await ProductoService.CrearAsync(nuevoProducto);
+        var tallas  = prodTallasSeleccionadas.Select(t => t.Nombre).ToList();
+        var colores = prodColoresSeleccionados.Select(c => c.Nombre).ToList();
+        await ProductoService.CrearConVariantesAsync(nuevoProducto, tallas, colores);
         var nombreGuardado = nuevoProducto.Nombre;
+        var variantesMsg   = tallas.Any() && colores.Any()
+            ? $" con {tallas.Count}×{colores.Count} variantes"
+            : "";
         nuevoProducto = new() { Estado = "activo", UnidadMedida = "unidad" };
+        prodTallasSeleccionadas.Clear();
+        prodColoresSeleccionados.Clear();
+        prodTallaDropdownId = 0;
+        prodColorDropdownId = 0;
         productos = await ProductoService.ObtenerActivosAsync();
-        mensajeExitoProducto = $"Producto \"{nombreGuardado}\" creado exitosamente.";
-        logEntradas.Insert(0, new() { Titulo = "Producto creado", Descripcion = $"Se agregó \"{nombreGuardado}\" al catálogo" });
+        mensajeExitoProducto = $"Producto \"{nombreGuardado}\" creado{variantesMsg}.";
+        logEntradas.Insert(0, new() { Titulo = "Producto creado", Descripcion = $"Se agregó \"{nombreGuardado}\" al catálogo{variantesMsg}" });
+    }
+
+    // ─── Catálogo variantes ───
+    private async Task AgregarTallaCatalogoAsync()
+    {
+        if (string.IsNullOrWhiteSpace(nuevaTallaCatalogo)) return;
+        await CatalogoVarianteService.CrearTallaAsync(nuevaTallaCatalogo.Trim());
+        nuevaTallaCatalogo = "";
+        catTallas = await CatalogoVarianteService.ObtenerTallasAsync();
+        logEntradas.Insert(0, new() { Titulo = "Talla agregada", Descripcion = "Nueva talla en catálogo global" });
+    }
+
+    private async Task EliminarTallaCatalogoAsync(int id)
+    {
+        await CatalogoVarianteService.EliminarTallaAsync(id);
+        catTallas = await CatalogoVarianteService.ObtenerTallasAsync();
+    }
+
+    private async Task AgregarColorCatalogoAsync()
+    {
+        if (string.IsNullOrWhiteSpace(nuevoColorCatalogo)) return;
+        await CatalogoVarianteService.CrearColorAsync(nuevoColorCatalogo.Trim());
+        nuevoColorCatalogo = "";
+        catColores = await CatalogoVarianteService.ObtenerColoresAsync();
+        logEntradas.Insert(0, new() { Titulo = "Color agregado", Descripcion = "Nuevo color en catálogo global" });
+    }
+
+    private async Task EliminarColorCatalogoAsync(int id)
+    {
+        await CatalogoVarianteService.EliminarColorAsync(id);
+        catColores = await CatalogoVarianteService.ObtenerColoresAsync();
+    }
+
+    private async Task OnTallaCatalogoKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await AgregarTallaCatalogoAsync();
+    }
+
+    private async Task OnColorCatalogoKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await AgregarColorCatalogoAsync();
+    }
+
+    // ─── Selección catálogo — crear producto ───
+    private void AgregarTallaAProducto()
+    {
+        var t = catTallas.FirstOrDefault(x => x.Id == prodTallaDropdownId);
+        if (t != null && !prodTallasSeleccionadas.Any(s => s.Id == t.Id))
+            prodTallasSeleccionadas.Add(t);
+        prodTallaDropdownId = 0;
+    }
+
+    private void AgregarColorAProducto()
+    {
+        var c = catColores.FirstOrDefault(x => x.Id == prodColorDropdownId);
+        if (c != null && !prodColoresSeleccionados.Any(s => s.Id == c.Id))
+            prodColoresSeleccionados.Add(c);
+        prodColorDropdownId = 0;
+    }
+
+    // ─── Selección catálogo — editar producto ───
+    private void AgregarTallaAEdit()
+    {
+        var t = catTallas.FirstOrDefault(x => x.Id == editTallaDropdownId);
+        if (t != null && !editTallasSeleccionadas.Any(s => s.Id == t.Id))
+            editTallasSeleccionadas.Add(t);
+        editTallaDropdownId = 0;
+    }
+
+    private void AgregarColorAEdit()
+    {
+        var c = catColores.FirstOrDefault(x => x.Id == editColorDropdownId);
+        if (c != null && !editColoresSeleccionados.Any(s => s.Id == c.Id))
+            editColoresSeleccionados.Add(c);
+        editColorDropdownId = 0;
+    }
+
+    private async Task AgregarVariantesEditAsync()
+    {
+        if (productoEditando == null || !editTallasSeleccionadas.Any() || !editColoresSeleccionados.Any()) return;
+        guardandoVariantes = true;
+        try
+        {
+            var tallas  = editTallasSeleccionadas.Select(t => t.Nombre).ToList();
+            var colores = editColoresSeleccionados.Select(c => c.Nombre).ToList();
+            await ProductoService.AgregarVariantesAsync(productoEditando.Id, tallas, colores);
+            var n = tallas.Count * colores.Count;
+            editTallasSeleccionadas.Clear();
+            editColoresSeleccionados.Clear();
+            editTallaDropdownId = 0;
+            editColorDropdownId = 0;
+            productoEditando = await ProductoService.ObtenerPorIdAsync(productoEditando.Id);
+            logEntradas.Insert(0, new() { Titulo = "Variantes agregadas", Descripcion = $"+{n} variantes en \"{productoEditando?.Nombre}\"" });
+        }
+        finally { guardandoVariantes = false; }
+    }
+
+    private async Task EliminarVarianteEditAsync(int varianteId)
+    {
+        await ProductoService.EliminarVarianteAsync(varianteId);
+        if (productoEditando != null)
+            productoEditando = await ProductoService.ObtenerPorIdAsync(productoEditando.Id);
     }
 
     private async Task OnEnterCategoria(KeyboardEventArgs e)
@@ -599,7 +1248,62 @@
         if (e.Key == "Enter") await AgregarCategoriaAsync();
     }
 
-    private class PermisoRol
+    // ─── Editar producto ───
+    private async Task AbrirEditarProductoAsync(int productoId)
+    {
+        productoEditando = await ProductoService.ObtenerPorIdAsync(productoId);
+        mensajeErrorEditarProducto = "";
+        mostrarEditarProducto = true;
+    }
+
+    private void CancelarEditarProducto()
+    {
+        mostrarEditarProducto = false;
+        productoEditando = null;
+        mensajeErrorEditarProducto = "";
+        editTallasSeleccionadas.Clear();
+        editColoresSeleccionados.Clear();
+        editTallaDropdownId = 0;
+        editColorDropdownId = 0;
+        guardandoVariantes = false;
+    }
+
+    private async Task GuardarEditarProductoAsync()
+    {
+        mensajeErrorEditarProducto = "";
+        if (productoEditando == null) return;
+        if (string.IsNullOrWhiteSpace(productoEditando.Nombre))
+        {
+            mensajeErrorEditarProducto = "El nombre del producto es obligatorio.";
+            return;
+        }
+        if (productoEditando.CategoriaId == 0)
+        {
+            mensajeErrorEditarProducto = "Selecciona una categoría.";
+            return;
+        }
+        if (productoEditando.PrecioBase <= 0)
+        {
+            mensajeErrorEditarProducto = "El precio base debe ser mayor a 0.";
+            return;
+        }
+
+        guardandoEditarProducto = true;
+        try
+        {
+            await ProductoService.ActualizarAsync(productoEditando);
+            productos = await ProductoService.ObtenerActivosAsync();
+            logEntradas.Insert(0, new() { Titulo = "Producto actualizado", Descripcion = $"Se editó \"{productoEditando.Nombre}\"" });
+            mostrarEditarProducto = false;
+            productoEditando = null;
+        }
+        finally
+        {
+            guardandoEditarProducto = false;
+        }
+    }
+
+    private class PermisoRolConfig
     {
         public string Rol { get; set; } = "";
         public string Descripcion { get; set; } = "";

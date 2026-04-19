@@ -1,4 +1,5 @@
 using AccesoDatos.Contexto;
+using Arkon_ONE.Services;
 using LogicaNegocio.Interfaces;
 using LogicaNegocio.Servicios;
 using Microsoft.EntityFrameworkCore;
@@ -41,6 +42,10 @@ namespace Arkon_ONE
             builder.Services.AddTransient<ICajaService, CajaService>();
             builder.Services.AddTransient<IDashboardService, DashboardService>();
             builder.Services.AddTransient<ICategoriaService, CategoriaService>();
+            builder.Services.AddTransient<IEmpresaService, EmpresaService>();
+            builder.Services.AddTransient<IFirebaseService, FirebaseService>();
+            builder.Services.AddTransient<IAutorizacionService, AutorizacionService>();
+            builder.Services.AddTransient<ICatalogoVarianteService, CatalogoVarianteService>();
             builder.Services.AddSingleton<GlobalState>();
 
             var app = builder.Build();
@@ -49,6 +54,7 @@ namespace Arkon_ONE
             using (var scope = app.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<SistemaGestionContext>();
+
 
                 // Si la DB existe pero fue creada con EnsureCreated() (sin historial de migraciones),
                 // registrar la migración inicial como ya aplicada para evitar "table already exists".
@@ -63,7 +69,6 @@ namespace Arkon_ONE
                         "INSERT OR IGNORE INTO \"__EFMigrationsHistory\" VALUES " +
                         "('20260417170430_Initial', '8.0.25')");
                 }
-
                 db.Database.Migrate();
             }
 

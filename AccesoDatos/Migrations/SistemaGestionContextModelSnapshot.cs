@@ -17,6 +17,226 @@ namespace AccesoDatos.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "8.0.25");
 
+            modelBuilder.Entity("Entidades.CatalogoColor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("CodigoCorto")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("codigo_corto");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("orden");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("catalogo_colores");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Activo = true,
+                            CodigoCorto = "BL",
+                            Nombre = "Blanco",
+                            Orden = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Activo = true,
+                            CodigoCorto = "NE",
+                            Nombre = "Negro",
+                            Orden = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Activo = true,
+                            CodigoCorto = "AZ",
+                            Nombre = "Azul",
+                            Orden = 3
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Activo = true,
+                            CodigoCorto = "RO",
+                            Nombre = "Rojo",
+                            Orden = 4
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Activo = true,
+                            CodigoCorto = "VE",
+                            Nombre = "Verde",
+                            Orden = 5
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Activo = true,
+                            CodigoCorto = "GR",
+                            Nombre = "Gris",
+                            Orden = 6
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Activo = true,
+                            CodigoCorto = "AM",
+                            Nombre = "Amarillo",
+                            Orden = 7
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Activo = true,
+                            CodigoCorto = "NA",
+                            Nombre = "Naranja",
+                            Orden = 8
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Activo = true,
+                            CodigoCorto = "MO",
+                            Nombre = "Morado",
+                            Orden = 9
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Activo = true,
+                            CodigoCorto = "RS",
+                            Nombre = "Rosado",
+                            Orden = 10
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Activo = true,
+                            CodigoCorto = "1AZ",
+                            Nombre = "Azul Marino",
+                            Orden = 11
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Activo = true,
+                            CodigoCorto = "CA",
+                            Nombre = "Café",
+                            Orden = 12
+                        });
+                });
+
+            modelBuilder.Entity("Entidades.CatalogoTalla", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("CodigoCorto")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("codigo_corto");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("orden");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("catalogo_tallas");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Activo = true,
+                            CodigoCorto = "XS",
+                            Nombre = "XS",
+                            Orden = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Activo = true,
+                            CodigoCorto = "S",
+                            Nombre = "S",
+                            Orden = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Activo = true,
+                            CodigoCorto = "M",
+                            Nombre = "M",
+                            Orden = 3
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Activo = true,
+                            CodigoCorto = "L",
+                            Nombre = "L",
+                            Orden = 4
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Activo = true,
+                            CodigoCorto = "XL",
+                            Nombre = "XL",
+                            Orden = 5
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Activo = true,
+                            CodigoCorto = "2X",
+                            Nombre = "XXL",
+                            Orden = 6
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Activo = true,
+                            CodigoCorto = "3X",
+                            Nombre = "XXXL",
+                            Orden = 7
+                        });
+                });
+
             modelBuilder.Entity("Entidades.CategoriaProducto", b =>
                 {
                     b.Property<int>("Id")
@@ -183,6 +403,40 @@ namespace AccesoDatos.Migrations
                     b.HasIndex("DireccionId");
 
                     b.ToTable("clientes_direcciones");
+                });
+
+            modelBuilder.Entity("Entidades.ColorProducto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodigoAbreviado")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("codigo_abreviado");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("OrdenPresentacion")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("orden_presentacion");
+
+                    b.Property<int>("ProductoId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("producto_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductoId");
+
+                    b.ToTable("colores_productos");
                 });
 
             modelBuilder.Entity("Entidades.ConfiguracionEmpresa", b =>
@@ -708,6 +962,299 @@ namespace AccesoDatos.Migrations
                     b.ToTable("paises");
                 });
 
+            modelBuilder.Entity("Entidades.PermisoRol", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("PuedeCrear")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("puede_crear");
+
+                    b.Property<bool>("PuedeEditar")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("puede_editar");
+
+                    b.Property<bool>("PuedeEliminar")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("puede_eliminar");
+
+                    b.Property<bool>("PuedeVer")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("puede_ver");
+
+                    b.Property<int>("RolId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("rol_id");
+
+                    b.Property<string>("Seccion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("seccion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RolId", "Seccion")
+                        .IsUnique();
+
+                    b.ToTable("permisos_rol");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = true,
+                            PuedeVer = true,
+                            RolId = 1,
+                            Seccion = "home"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = true,
+                            PuedeVer = true,
+                            RolId = 1,
+                            Seccion = "pedidos"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = true,
+                            PuedeVer = true,
+                            RolId = 1,
+                            Seccion = "ventas"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = true,
+                            PuedeVer = true,
+                            RolId = 1,
+                            Seccion = "cotizaciones"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = true,
+                            PuedeVer = true,
+                            RolId = 1,
+                            Seccion = "inventario"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = true,
+                            PuedeVer = true,
+                            RolId = 1,
+                            Seccion = "clientes"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = true,
+                            PuedeVer = true,
+                            RolId = 1,
+                            Seccion = "metricas"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = true,
+                            PuedeVer = true,
+                            RolId = 1,
+                            Seccion = "caja"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = true,
+                            PuedeVer = true,
+                            RolId = 1,
+                            Seccion = "configuracion"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 2,
+                            Seccion = "home"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 2,
+                            Seccion = "pedidos"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 2,
+                            Seccion = "ventas"
+                        },
+                        new
+                        {
+                            Id = 13,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 2,
+                            Seccion = "cotizaciones"
+                        },
+                        new
+                        {
+                            Id = 14,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 2,
+                            Seccion = "clientes"
+                        },
+                        new
+                        {
+                            Id = 15,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 2,
+                            Seccion = "caja"
+                        },
+                        new
+                        {
+                            Id = 16,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 3,
+                            Seccion = "home"
+                        },
+                        new
+                        {
+                            Id = 17,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 3,
+                            Seccion = "inventario"
+                        },
+                        new
+                        {
+                            Id = 18,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 4,
+                            Seccion = "home"
+                        },
+                        new
+                        {
+                            Id = 19,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 4,
+                            Seccion = "pedidos"
+                        },
+                        new
+                        {
+                            Id = 20,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 4,
+                            Seccion = "ventas"
+                        },
+                        new
+                        {
+                            Id = 21,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 4,
+                            Seccion = "cotizaciones"
+                        },
+                        new
+                        {
+                            Id = 22,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 4,
+                            Seccion = "inventario"
+                        },
+                        new
+                        {
+                            Id = 23,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 4,
+                            Seccion = "clientes"
+                        },
+                        new
+                        {
+                            Id = 24,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 4,
+                            Seccion = "metricas"
+                        },
+                        new
+                        {
+                            Id = 25,
+                            PuedeCrear = true,
+                            PuedeEditar = true,
+                            PuedeEliminar = false,
+                            PuedeVer = true,
+                            RolId = 4,
+                            Seccion = "caja"
+                        });
+                });
+
             modelBuilder.Entity("Entidades.Producto", b =>
                 {
                     b.Property<int>("Id")
@@ -956,6 +1503,97 @@ namespace AccesoDatos.Migrations
                     b.ToTable("recepciones_compra");
                 });
 
+            modelBuilder.Entity("Entidades.Rol", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("nombre");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("roles");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Activo = true,
+                            Descripcion = "Acceso completo a todas las secciones",
+                            Nombre = "Administrador"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Activo = true,
+                            Descripcion = "Pedidos, Clientes y Caja",
+                            Nombre = "Vendedor"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Activo = true,
+                            Descripcion = "Gestión de inventario",
+                            Nombre = "Almacenero"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Activo = true,
+                            Descripcion = "Acceso general sin Configuración",
+                            Nombre = "Gerente"
+                        });
+                });
+
+            modelBuilder.Entity("Entidades.TallaProducto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CodigoAbreviado")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("codigo_abreviado");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("OrdenPresentacion")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("orden_presentacion");
+
+                    b.Property<int>("ProductoId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("producto_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductoId");
+
+                    b.ToTable("tallas_productos");
+                });
+
             modelBuilder.Entity("Entidades.Ubicacion", b =>
                 {
                     b.Property<int>("Id")
@@ -1037,11 +1675,9 @@ namespace AccesoDatos.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("primer_nombre");
 
-                    b.Property<string>("Rol")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT")
-                        .HasColumnName("rol");
+                    b.Property<int>("RolId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("rol_id");
 
                     b.Property<string>("SegundoApellido")
                         .HasMaxLength(20)
@@ -1069,6 +1705,8 @@ namespace AccesoDatos.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RolId");
+
                     b.HasIndex("UbicacionAsignadaId");
 
                     b.ToTable("usuarios");
@@ -1085,6 +1723,16 @@ namespace AccesoDatos.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("ajuste_precio");
 
+                    b.Property<string>("CodigoVariante")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("codigo_variante");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("color");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1100,6 +1748,11 @@ namespace AccesoDatos.Migrations
                     b.Property<int>("ProductoId")
                         .HasColumnType("INTEGER")
                         .HasColumnName("producto_id");
+
+                    b.Property<string>("Talla")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("talla");
 
                     b.Property<string>("UrlImagen")
                         .HasMaxLength(500)
@@ -1167,6 +1820,17 @@ namespace AccesoDatos.Migrations
                     b.Navigation("Cliente");
 
                     b.Navigation("Direccion");
+                });
+
+            modelBuilder.Entity("Entidades.ColorProducto", b =>
+                {
+                    b.HasOne("Entidades.Producto", "Producto")
+                        .WithMany("Colores")
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Producto");
                 });
 
             modelBuilder.Entity("Entidades.Departamento", b =>
@@ -1304,6 +1968,17 @@ namespace AccesoDatos.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("Entidades.PermisoRol", b =>
+                {
+                    b.HasOne("Entidades.Rol", "Rol")
+                        .WithMany("Permisos")
+                        .HasForeignKey("RolId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Rol");
+                });
+
             modelBuilder.Entity("Entidades.Producto", b =>
                 {
                     b.HasOne("Entidades.CategoriaProducto", "Categoria")
@@ -1353,6 +2028,17 @@ namespace AccesoDatos.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("Entidades.TallaProducto", b =>
+                {
+                    b.HasOne("Entidades.Producto", "Producto")
+                        .WithMany("Tallas")
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Producto");
+                });
+
             modelBuilder.Entity("Entidades.Ubicacion", b =>
                 {
                     b.HasOne("Entidades.Direccion", "Direccion")
@@ -1366,10 +2052,18 @@ namespace AccesoDatos.Migrations
 
             modelBuilder.Entity("Entidades.Usuario", b =>
                 {
+                    b.HasOne("Entidades.Rol", "Rol")
+                        .WithMany("Usuarios")
+                        .HasForeignKey("RolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Entidades.Ubicacion", "UbicacionAsignada")
                         .WithMany("Usuarios")
                         .HasForeignKey("UbicacionAsignadaId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Rol");
 
                     b.Navigation("UbicacionAsignada");
                 });
@@ -1433,6 +2127,10 @@ namespace AccesoDatos.Migrations
 
             modelBuilder.Entity("Entidades.Producto", b =>
                 {
+                    b.Navigation("Colores");
+
+                    b.Navigation("Tallas");
+
                     b.Navigation("Variantes");
                 });
 
@@ -1441,6 +2139,13 @@ namespace AccesoDatos.Migrations
                     b.Navigation("OrdenesCompra");
 
                     b.Navigation("ProveedoresDirecciones");
+                });
+
+            modelBuilder.Entity("Entidades.Rol", b =>
+                {
+                    b.Navigation("Permisos");
+
+                    b.Navigation("Usuarios");
                 });
 
             modelBuilder.Entity("Entidades.Ubicacion", b =>

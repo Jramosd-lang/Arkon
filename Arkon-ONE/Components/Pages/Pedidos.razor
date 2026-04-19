@@ -3,7 +3,10 @@
 @inject IClienteService ClienteService
 @inject ICategoriaService CategoriaService
 @inject IOrdenTrabajoService OrdenTrabajoService
+@inject IEmpresaService EmpresaService
+@inject IInventarioService InventarioService
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
+@inject IJSRuntime JS
 
 <style>
     /* Layout POS */
@@ -81,8 +84,42 @@
     .msg-error { font-size:var(--font-size-sm); color:var(--color-danger); margin:0 0 var(--space-2); }
     .msg-ok { font-size:var(--font-size-sm); color:var(--color-success); font-weight:600; margin:0 0 var(--space-2); }
 
+    /* Agotado state */
+    .prod-card.agotado { opacity:.65; pointer-events:auto; }
+    .agotado-badge { display:inline-flex; align-items:center; gap:3px; padding:2px 7px; background:rgba(232,108,110,.12); color:var(--color-danger); border:1px solid rgba(232,108,110,.3); border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:800; }
+    .low-stock-badge { display:inline-flex; align-items:center; gap:3px; padding:2px 7px; background:rgba(245,158,11,.1); color:var(--color-warning); border:1px solid rgba(245,158,11,.25); border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:800; }
+    .prod-add-btn.sin-stock { background:var(--color-border); color:var(--color-text-secondary); cursor:not-allowed; }
+
     /* Nuevo cliente rápido */
     .quick-cliente { background:#edf8fb; border:1px solid #b2ebff; border-radius:var(--radius-sm); padding:var(--space-3); margin-bottom:var(--space-2); }
+
+    /* ─── Factura Modal ─── */
+    .fac-overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index:300; padding:var(--space-4); }
+    .fac-modal   { background:#fff; border-radius:var(--radius-md); width:100%; max-width:640px; max-height:92vh; overflow-y:auto; padding:var(--space-8); box-shadow:var(--shadow-lg); }
+    .fac-hdr     { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:var(--space-6); border-bottom:2px solid var(--color-primary); padding-bottom:var(--space-4); }
+    .fac-empresa { font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:0; }
+    .fac-tipo    { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--color-text-secondary); margin:0; }
+    .fac-numval  { font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:2px 0 0; font-family:monospace; }
+    .fac-sub     { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0; }
+    .fac-section { margin-bottom:var(--space-4); }
+    .fac-lbl     { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0; }
+    .fac-val     { font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:2px 0 0; }
+    .fac-tbl     { width:100%; border-collapse:collapse; margin:var(--space-4) 0; font-size:var(--font-size-sm); }
+    .fac-tbl th  { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); padding:var(--space-2); border-bottom:1px solid var(--color-border); }
+    .fac-tbl td  { padding:var(--space-2) var(--space-2); border-bottom:1px solid var(--color-border); color:var(--color-text); }
+    .fac-totales  { margin-left:auto; max-width:260px; }
+    .fac-trow    { display:flex; justify-content:space-between; font-size:var(--font-size-sm); padding:var(--space-1) 0; color:var(--color-text-secondary); }
+    .fac-trow.main { font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); border-top:2px solid var(--color-primary); padding-top:var(--space-2); margin-top:var(--space-1); }
+    .fac-trow.anticipo { color:var(--color-success); }
+    .fac-pie     { font-size:var(--font-size-xs); color:var(--color-text-secondary); text-align:center; margin-top:var(--space-6); padding-top:var(--space-4); border-top:1px solid var(--color-border); font-style:italic; }
+    .fac-actions { display:flex; gap:var(--space-3); justify-content:flex-end; margin-top:var(--space-6); padding-top:var(--space-4); border-top:1px solid var(--color-border); }
+    @@media print {
+        body * { visibility:hidden; }
+        #fac-print-area, #fac-print-area * { visibility:visible; }
+        #fac-print-area { position:absolute; left:0; top:0; width:100%; background:#fff; }
+        .fac-overlay { background:none; position:absolute; }
+        .fac-actions { display:none !important; }
+    }
 </style>
 
 <div class="pos-root">
@@ -123,7 +160,10 @@
             <div class="prod-grid">
                 @foreach (var p in productosFiltrados)
                 {
-                    <div class="prod-card">
+                    var agotado  = EstaAgotado(p);
+                    var lowStock = !agotado && p.RequiereInventario && StockTotal(p) is > 0 and <= 5;
+                    var stockNum = StockTotal(p);
+                    <div class="prod-card @(agotado ? "agotado" : "")">
                         <div class="prod-img">
                             @if (!string.IsNullOrEmpty(p.UrlImagen))
                             {
@@ -140,15 +180,38 @@
                         </div>
                         <div>
                             <p class="prod-name">@p.Nombre</p>
-                            <p class="prod-meta">@(p.Categoria?.Nombre ?? "—") • @(p.CodigoSku ?? "")</p>
+                            <p class="prod-meta" style="display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap;">
+                                <span>@(p.Categoria?.Nombre ?? "—")@(!string.IsNullOrEmpty(p.CodigoSku) ? " • " + p.CodigoSku : "")</span>
+                                @if (agotado)
+                                {
+                                    <span class="agotado-badge">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                        Agotado
+                                    </span>
+                                }
+                                else if (lowStock)
+                                {
+                                    <span class="low-stock-badge">⚠ @stockNum ud.</span>
+                                }
+                            </p>
                             <p class="prod-price">$ @p.PrecioBase.ToString("N2")</p>
                         </div>
-                        <button class="prod-add-btn" @onclick="() => AgregarAlCarrito(p)">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-                            </svg>
-                            Agregar
-                        </button>
+                        @if (agotado)
+                        {
+                            <button class="prod-add-btn sin-stock" disabled>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                Sin stock
+                            </button>
+                        }
+                        else
+                        {
+                            <button class="prod-add-btn" @onclick="() => AgregarAlCarrito(p)">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                                </svg>
+                                Agregar
+                            </button>
+                        }
                     </div>
                 }
             </div>
@@ -363,9 +426,152 @@
     </div>
 </div>
 
+@* ─── Modal Factura / Recibo ─── *@
+@if (mostrarFactura && facturaOrden is not null)
+{
+    <div class="fac-overlay" @onclick="CerrarFactura">
+        <div class="fac-modal" @onclick:stopPropagation="true" id="fac-print-area">
+
+            @* Cabecera empresa *@
+            <div class="fac-hdr">
+                <div>
+                    <h1 class="fac-empresa">@(facturaEmpresa?.Nombre ?? "Arkon ONE")</h1>
+                    @if (!string.IsNullOrEmpty(facturaEmpresa?.Nit))
+                    { <p class="fac-sub">NIT: @facturaEmpresa.Nit</p> }
+                    @if (!string.IsNullOrEmpty(facturaEmpresa?.Direccion))
+                    { <p class="fac-sub">@facturaEmpresa.Direccion@(!string.IsNullOrEmpty(facturaEmpresa.Ciudad) ? " — " + facturaEmpresa.Ciudad : "")</p> }
+                    @if (!string.IsNullOrEmpty(facturaEmpresa?.Telefono))
+                    { <p class="fac-sub">Tel: @facturaEmpresa.Telefono</p> }
+                </div>
+                <div style="text-align:right;">
+                    <p class="fac-tipo">@(facturaOrden.TipoOrden == "encargo" ? "ENCARGO" : "FACTURA DE VENTA")</p>
+                    <p class="fac-numval">@facturaOrden.Numero</p>
+                    <p class="fac-sub">@facturaOrden.FechaCreacion.ToString("dd MMM yyyy HH:mm")</p>
+                </div>
+            </div>
+
+            @* Cliente *@
+            @if (facturaCliente is not null)
+            {
+                <div class="fac-section">
+                    <p class="fac-lbl">Cliente</p>
+                    <p class="fac-val">@facturaCliente.PrimerNombre @facturaCliente.PrimerApellido</p>
+                    @if (!string.IsNullOrEmpty(facturaCliente.NombreComercial))
+                    { <p class="fac-sub">@facturaCliente.NombreComercial</p> }
+                    @if (!string.IsNullOrEmpty(facturaCliente.Telefono))
+                    { <p class="fac-sub">Tel: @facturaCliente.Telefono</p> }
+                </div>
+            }
+            else
+            {
+                <div class="fac-section">
+                    <p class="fac-lbl">Cliente</p>
+                    <p class="fac-val" style="color:var(--color-text-secondary);">Consumidor final</p>
+                </div>
+            }
+
+            @* Tabla items *@
+            <table class="fac-tbl">
+                <thead>
+                    <tr>
+                        <th style="text-align:left;">Descripción</th>
+                        <th style="text-align:center; width:60px;">Cant.</th>
+                        <th style="text-align:right; width:110px;">P. Unit.</th>
+                        <th style="text-align:right; width:110px;">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in facturaItems)
+                    {
+                        <tr>
+                            <td>@item.Descripcion</td>
+                            <td style="text-align:center;">@item.Cantidad</td>
+                            <td style="text-align:right; font-family:monospace;">$ @item.PrecioUnitario.ToString("N2")</td>
+                            <td style="text-align:right; font-family:monospace; font-weight:700;">$ @item.Subtotal.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            @* Totales *@
+            <div class="fac-totales">
+                <div class="fac-trow">
+                    <span>Subtotal</span>
+                    <span>$ @(facturaOrden.SubtotalMonto?.ToString("N2") ?? "0.00")</span>
+                </div>
+                <div class="fac-trow">
+                    <span>IVA (@((facturaOrden.IvaPorcentaje ?? 12m).ToString("0"))%)</span>
+                    <span>$ @(facturaOrden.IvaMonto?.ToString("N2") ?? "0.00")</span>
+                </div>
+                @if (facturaOrden.TipoOrden == "encargo" && (facturaOrden.AnticipoPagado ?? 0) > 0)
+                {
+                    <div class="fac-trow anticipo">
+                        <span>Anticipo recibido</span>
+                        <span>- $ @facturaOrden.AnticipoPagado?.ToString("N2")</span>
+                    </div>
+                }
+                <div class="fac-trow main">
+                    <span>@(facturaOrden.TipoOrden == "encargo" ? "Saldo pendiente" : "TOTAL")</span>
+                    <span>$ @(facturaOrden.TipoOrden == "encargo"
+                        ? ((facturaOrden.TotalMonto ?? 0) - (facturaOrden.AnticipoPagado ?? 0)).ToString("N2")
+                        : facturaOrden.TotalMonto?.ToString("N2") ?? "0.00")</span>
+                </div>
+            </div>
+
+            @* Método pago *@
+            @if (facturaOrden.TipoOrden == "venta" && !string.IsNullOrEmpty(facturaOrden.MetodoPago))
+            {
+                <p class="fac-sub" style="margin-top:var(--space-3);">
+                    Forma de pago: <strong style="text-transform:capitalize; color:var(--color-text);">@facturaOrden.MetodoPago</strong>
+                </p>
+            }
+            @if (facturaOrden.TipoOrden == "encargo" && facturaOrden.FechaCompromisoEntrega.HasValue)
+            {
+                <p class="fac-sub" style="margin-top:var(--space-2);">
+                    Entrega comprometida: <strong style="color:var(--color-text);">@facturaOrden.FechaCompromisoEntrega.Value.ToString("dd MMM yyyy")</strong>
+                </p>
+            }
+
+            @* Pie de factura *@
+            @if (!string.IsNullOrEmpty(facturaEmpresa?.PieFactura))
+            {
+                <p class="fac-pie">@facturaEmpresa.PieFactura</p>
+            }
+            else
+            {
+                <p class="fac-pie">Gracias por su compra · @(facturaEmpresa?.Nombre ?? "Arkon ONE")</p>
+            }
+
+            @* Acciones *@
+            <div class="fac-actions">
+                <RadzenButton Text="Imprimir / Guardar PDF" ButtonStyle="ButtonStyle.Primary"
+                              Click="@ImprimirFactura"
+                              Icon="print" />
+                <RadzenButton Text="Cerrar" ButtonStyle="ButtonStyle.Light" Click="@CerrarFactura" />
+            </div>
+
+        </div>
+    </div>
+}
+
 @code {
     private record CategoriaOpcion(int Id, string Nombre);
     private record ClienteOpcion(int Id, string Nombre);
+
+    // ─── Factura state ───
+    private bool mostrarFactura = false;
+    private OrdenTrabajo? facturaOrden;
+    private List<ItemFacturaVm> facturaItems = new();
+    private Cliente? facturaCliente;
+    private ConfiguracionEmpresa? facturaEmpresa;
+
+    private Dictionary<int, int> stockPorProducto = new();
+
+    private int StockTotal(Producto p)   => stockPorProducto.GetValueOrDefault(p.Id, 0);
+    // Agotado solo si requiere inventario, tiene al menos 1 existencia registrada, y está en 0
+    private bool EstaAgotado(Producto p) => p.RequiereInventario
+                                         && stockPorProducto.ContainsKey(p.Id)
+                                         && stockPorProducto[p.Id] <= 0;
 
     private List<Producto> productosOriginal = new();
     private List<Producto> productosFiltrados = new();
@@ -407,6 +613,12 @@
         productosFiltrados = productosOriginal;
         clientes = await ClienteService.ObtenerActivosAsync();
         categorias = await CategoriaService.ObtenerTodasAsync();
+
+        // Build stock dict
+        var existencias = await InventarioService.ObtenerExistenciasAsync();
+        stockPorProducto = existencias
+            .GroupBy(e => e.Variante.ProductoId)
+            .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
 
         categoriasOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Todas las categorías") };
         categoriasOpciones.AddRange(categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)));
@@ -456,6 +668,7 @@
 
     private void AgregarAlCarrito(Producto p)
     {
+        if (EstaAgotado(p)) return;   // double-guard (button already disabled)
         var existente = carrito.FirstOrDefault(i => i.Producto.Id == p.Id);
         if (existente is not null)
             existente.Cantidad++;
@@ -494,6 +707,14 @@
         procesando = true;
         try
         {
+            // Snapshot para factura (antes de limpiar carrito)
+            var snapCarrito   = carrito.ToList();
+            var snapClienteId = clienteSeleccionadoId;
+            var snapTipo      = tipoOrden;
+            var snapAnticipo  = anticipo;
+            var snapFecha     = fechaCompromiso;
+            var snapMetodo    = metodoPago;
+
             var orden = new OrdenTrabajo
             {
                 ClienteId = clienteSeleccionadoId == 0 ? null : clienteSeleccionadoId,
@@ -503,6 +724,8 @@
                 Prioridad = "normal",
                 MetodoPago = tipoOrden == "venta" ? metodoPago : null,
                 SubtotalMonto = Subtotal,
+                IvaPorcentaje = 12m,
+                IvaMonto = Iva,
                 DescuentoMonto = 0,
                 AnticipoPagado = tipoOrden == "encargo" ? anticipo : Total,
                 TotalMonto = Total,
@@ -526,6 +749,20 @@
             var creada = await OrdenTrabajoService.CrearAsync(orden);
             mensajeExito = $"{(tipoOrden == "encargo" ? "Encargo" : "Venta")} {creada.Numero} registrado correctamente.";
             numeroOrdenPreview = creada.Numero;
+
+            // ─── Preparar Factura ───
+            facturaOrden  = creada;
+            facturaCliente = snapClienteId > 0 ? clientes.FirstOrDefault(c => c.Id == snapClienteId) : null;
+            facturaItems  = snapCarrito.Select(i => new ItemFacturaVm
+            {
+                Descripcion    = i.Producto.Nombre,
+                Cantidad       = i.Cantidad,
+                PrecioUnitario = i.Producto.PrecioBase,
+                Subtotal       = i.Producto.PrecioBase * i.Cantidad
+            }).ToList();
+            try { facturaEmpresa = await EmpresaService.ObtenerAsync(); } catch { facturaEmpresa = null; }
+            mostrarFactura = true;
+
             carrito.Clear();
             clienteSeleccionadoId = 0;
             anticipo = 0;
@@ -587,5 +824,26 @@
         public string? Color { get; set; }
         public string? UrlImagenBordado { get; set; }
         public string? Observaciones { get; set; }
+    }
+
+    private class ItemFacturaVm
+    {
+        public string Descripcion { get; set; } = "";
+        public int Cantidad { get; set; }
+        public decimal PrecioUnitario { get; set; }
+        public decimal Subtotal { get; set; }
+    }
+
+    private void CerrarFactura()
+    {
+        mostrarFactura = false;
+        facturaOrden   = null;
+        facturaItems   = new();
+        facturaCliente = null;
+    }
+
+    private async Task ImprimirFactura()
+    {
+        await JS.InvokeVoidAsync("window.print");
     }
 }

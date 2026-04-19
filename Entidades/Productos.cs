@@ -66,5 +66,11 @@ namespace Entidades
 
         public ICollection<VarianteProducto> Variantes { get; set; }
             = new List<VarianteProducto>();
+
+        public ICollection<TallaProducto> Tallas { get; set; }
+            = new List<TallaProducto>();
+
+        public ICollection<ColorProducto> Colores { get; set; }
+            = new List<ColorProducto>();
     }
 }

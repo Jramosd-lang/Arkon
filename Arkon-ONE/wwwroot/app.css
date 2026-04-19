@@ -1,41 +1,62 @@
+/* app.css — NavMenu + global component styles using CSS tokens */
+
 nav a {
     display: flex;
     justify-content: center;
     align-items: center;
-    color: #97A5BA;
+    color: var(--color-text-secondary);
     width: 40px;
     height: 40px;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
 }
 
-.icon-menu{
+.icon-menu {
     background-color: transparent;
-    transition: all ease 0.3s;
+    transition: background .2s, color .2s;
     overflow: hidden;
+    position: relative;
 }
 
-    .icon-menu:hover {
-        background-color: #00000020;
-        color: #004D5E;
-        overflow: inherit;
-    }
+.icon-menu:hover {
+    background-color: var(--color-primary-muted);
+    color: var(--color-primary);
+    overflow: inherit;
+}
+
+.icon-menu.active {
+    background-color: var(--color-primary-muted);
+    color: var(--color-primary);
+}
 
 .description-icon-menu {
     position: absolute;
     left: 48px;
-    color: #94A3B8;
+    color: var(--color-text-secondary);
     opacity: 0;
-    transition: all ease 0.3s;
-    text-align: center;
-    width: auto;
+    pointer-events: none;
+    transition: opacity .2s, left .2s;
+    white-space: nowrap;
     height: auto;
-    border-radius: 8px;
-    padding-inline: 14px;
-    background-color: white;
-    border: 2px solid #00000010;
+    border-radius: var(--radius-sm);
+    padding: 5px 12px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow-md);
+    font-family: var(--font-family);
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    text-transform: capitalize;
+    letter-spacing: .04em;
+    z-index: 200;
 }
 
-    .icon-menu:hover .description-icon-menu{
-        left: 58px;
-        opacity: 100%;
-    }
+.icon-menu:hover .description-icon-menu {
+    left: 58px;
+    opacity: 1;
+}
+
+/* Active NavLink highlight (Blazor adds .active class) */
+a.active.icon-menu {
+    background-color: var(--color-primary-muted);
+    color: var(--color-primary);
+}

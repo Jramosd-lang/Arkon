@@ -19,6 +19,8 @@ namespace LogicaNegocio.Servicios
         public async Task<List<Usuario>> ObtenerTodosAsync()
         {
             return await _context.Usuarios
+                .AsNoTracking()
+                .Include(u => u.Rol)
                 .OrderBy(u => u.PrimerApellido)
                 .ThenBy(u => u.PrimerNombre)
                 .ToListAsync();
@@ -27,6 +29,8 @@ namespace LogicaNegocio.Servicios
         public async Task<Usuario?> ObtenerPorIdAsync(int id)
         {
             return await _context.Usuarios
+                .AsNoTracking()
+                .Include(u => u.Rol)
                 .Include(u => u.UbicacionAsignada)
                 .FirstOrDefaultAsync(u => u.Id == id);
         }
@@ -35,6 +39,8 @@ namespace LogicaNegocio.Servicios
         {
             var hash = HashContrasena(contrasena);
             var usuario = await _context.Usuarios
+                .Include(u => u.Rol)
+                .ThenInclude(r => r.Permisos)
                 .FirstOrDefaultAsync(u => u.Correo == correo && u.ContrasenaHash == hash && u.Estado == "activo");
 
             if (usuario is not null)
@@ -57,6 +63,10 @@ namespace LogicaNegocio.Servicios
 
         public async Task<Usuario> ActualizarAsync(Usuario usuario)
         {
+            var tracked = _context.ChangeTracker.Entries<Usuario>()
+                .FirstOrDefault(e => e.Entity.Id == usuario.Id);
+            if (tracked != null) tracked.State = EntityState.Detached;
+
             _context.Usuarios.Update(usuario);
             await _context.SaveChangesAsync();
             return usuario;

@@ -17,6 +17,7 @@ namespace LogicaNegocio.Servicios
         public async Task<List<ExistenciaInventario>> ObtenerExistenciasAsync()
         {
             return await _context.ExistenciasInventario
+                .AsNoTracking()
                 .Include(e => e.Variante)
                     .ThenInclude(v => v.Producto)
                         .ThenInclude(p => p.Categoria)
@@ -28,6 +29,7 @@ namespace LogicaNegocio.Servicios
         public async Task<ExistenciaInventario?> ObtenerPorVarianteAsync(int varianteId)
         {
             return await _context.ExistenciasInventario
+                .AsNoTracking()
                 .Include(e => e.Variante)
                 .Include(e => e.Ubicacion)
                 .FirstOrDefaultAsync(e => e.VarianteId == varianteId);
@@ -36,6 +38,7 @@ namespace LogicaNegocio.Servicios
         public async Task<List<ExistenciaInventario>> ObtenerBajoStockAsync()
         {
             return await _context.ExistenciasInventario
+                .AsNoTracking()
                 .Include(e => e.Variante)
                     .ThenInclude(v => v.Producto)
                 .Where(e => e.StockMinimo.HasValue
@@ -64,6 +67,7 @@ namespace LogicaNegocio.Servicios
         public async Task<List<MovimientoInventario>> ObtenerMovimientosAsync(int existenciaId)
         {
             return await _context.MovimientosInventario
+                .AsNoTracking()
                 .Include(m => m.Usuario)
                 .Where(m => m.ExistenciaId == existenciaId)
                 .OrderByDescending(m => m.FechaMovimiento)

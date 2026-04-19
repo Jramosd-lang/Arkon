@@ -1,0 +1,295 @@
+@page "/inventario/crear"
+@inject IProductoService ProductoService
+@inject ICategoriaService CategoriaService
+@inject NavigationManager NavigationManager
+@inject LogicaNegocio.Servicios.GlobalState GlobalState
+
+<style>
+    .cp-body    { padding: var(--space-6); padding-top: 5rem; min-height: 100vh; background: var(--color-bg); }
+    .cp-inner   { max-width: 680px; margin: 0 auto; }
+    .cp-card    { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-6); box-shadow: var(--shadow-sm); }
+    .cp-title   { font-size: var(--font-size-2xl); font-weight: 800; color: var(--color-primary); margin: 0 0 var(--space-1); }
+    .cp-sub     { font-size: var(--font-size-sm); color: var(--color-text-secondary); margin: 0 0 var(--space-6); }
+    .cp-section { margin-bottom: var(--space-5); }
+    .cp-label   { font-size: var(--font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-secondary); display: block; margin-bottom: var(--space-1); }
+    .cp-grid-2  { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+    .cp-divider { border: none; border-top: 1px solid var(--color-border); margin: var(--space-5) 0; }
+
+    /* Tags de tallas / colores */
+    .tag-input-wrap { display: flex; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2); }
+    .tag-list        { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); }
+    .tag-item        { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; background: var(--color-primary-muted); color: var(--color-primary); border-radius: var(--radius-sm); font-size: var(--font-size-xs); font-weight: 700; }
+    .tag-item button { background: none; border: none; cursor: pointer; color: var(--color-primary); font-size: 1rem; line-height: 1; padding: 0; }
+    .tag-item-color  { background: rgba(245,158,11,.1); color: var(--color-warning); }
+    .tag-item-color button { color: var(--color-warning); }
+
+    .cp-footer   { display: flex; gap: var(--space-2); justify-content: flex-end; margin-top: var(--space-5); }
+    .cp-msg-ok   { background: var(--color-primary-muted); color: var(--color-primary); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-size: var(--font-size-sm); font-weight: 600; margin-bottom: var(--space-3); }
+    .cp-msg-err  { background: rgba(232,108,110,.1); color: var(--color-danger); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); font-size: var(--font-size-sm); font-weight: 600; margin-bottom: var(--space-3); }
+</style>
+
+<div class="cp-body">
+    <div class="cp-inner">
+        <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.1em; margin-bottom:var(--space-1);">
+            ERP / Inventario / Nuevo producto
+        </p>
+
+        <div class="cp-card">
+            <h1 class="cp-title">Nuevo producto</h1>
+            <p class="cp-sub">Completa los datos básicos y agrega tallas y colores para generar variantes automáticamente.</p>
+
+            @* ─── Datos básicos ─── *@
+            <div class="cp-section cp-grid-2">
+                <div>
+                    <label class="cp-label">Nombre *</label>
+                    <RadzenTextBox @bind-Value="nombre" Placeholder="Ej: Camiseta bordada"
+                                   Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="cp-label">Categoría *</label>
+                    <RadzenDropDown TValue="int"
+                                    @bind-Value="categoriaId"
+                                    Data="@categorias"
+                                    TextProperty="Nombre"
+                                    ValueProperty="Id"
+                                    Placeholder="Seleccionar..."
+                                    Style="width:100%; height:var(--height-input);" />
+                </div>
+            </div>
+
+            <div class="cp-section">
+                <label class="cp-label">Descripción</label>
+                <RadzenTextArea @bind-Value="descripcion" Placeholder="Descripción breve del producto..." Rows="2"
+                                Style="width:100%; resize:vertical;" />
+            </div>
+
+            <div class="cp-section cp-grid-2">
+                <div>
+                    <label class="cp-label">Precio base $</label>
+                    <RadzenNumeric TValue="decimal" @bind-Value="precioBase" Min="0" Step="1000"
+                                   Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="cp-label">Costo estimado $</label>
+                    <RadzenNumeric TValue="decimal" @bind-Value="costoEstimado" Min="0" Step="1000"
+                                   Style="width:100%; height:var(--height-input);" />
+                </div>
+            </div>
+
+            <div class="cp-section cp-grid-2">
+                <div>
+                    <label class="cp-label">Unidad de medida</label>
+                    <RadzenDropDown TValue="string"
+                                    @bind-Value="unidad"
+                                    Data="@unidades"
+                                    Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div style="display:flex; align-items:flex-end; padding-bottom:2px;">
+                    <label style="display:flex; align-items:center; gap:var(--space-2); cursor:pointer; font-size:var(--font-size-sm); font-weight:600; color:var(--color-text);">
+                        <RadzenCheckBox @bind-Value="requiereInventario" />
+                        Requiere inventario
+                    </label>
+                </div>
+            </div>
+
+            <hr class="cp-divider" />
+
+            @* ─── Tallas ─── *@
+            <div class="cp-section">
+                <label class="cp-label">Tallas disponibles</label>
+                <div class="tag-input-wrap">
+                    <RadzenTextBox @bind-Value="nuevaTalla"
+                                   Placeholder="Ej: S, M, L, XL, 36, 38…"
+                                   Style="flex:1; height:var(--height-input);"
+                                   @onkeydown="OnTallaKeyDown" />
+                    <RadzenButton Text="Agregar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                  Click="AgregarTalla" />
+                </div>
+                @if (tallas.Count > 0)
+                {
+                    <div class="tag-list">
+                        @foreach (var t in tallas)
+                        {
+                            <span class="tag-item">
+                                @t
+                                <button @onclick="() => QuitarTalla(t)" title="Quitar">×</button>
+                            </span>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin-top:var(--space-1);">Sin tallas — se creará variante estándar.</p>
+                }
+            </div>
+
+            @* ─── Colores ─── *@
+            <div class="cp-section">
+                <label class="cp-label">Colores disponibles</label>
+                <div class="tag-input-wrap">
+                    <RadzenTextBox @bind-Value="nuevoColor"
+                                   Placeholder="Ej: Blanco, Azul Metálico, Negro…"
+                                   Style="flex:1; height:var(--height-input);"
+                                   @onkeydown="OnColorKeyDown" />
+                    <RadzenButton Text="Agregar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                  Click="AgregarColor" />
+                </div>
+                @if (colores.Count > 0)
+                {
+                    <div class="tag-list">
+                        @foreach (var c in colores)
+                        {
+                            <span class="tag-item tag-item-color">
+                                @c
+                                <button @onclick="() => QuitarColor(c)" title="Quitar">×</button>
+                            </span>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin-top:var(--space-1);">Sin colores — se creará variante estándar.</p>
+                }
+            </div>
+
+            @* Resumen variantes *@
+            @if (tallas.Count > 0 && colores.Count > 0)
+            {
+                <div style="padding:var(--space-3); background:var(--color-bg); border-radius:var(--radius-sm); margin-bottom:var(--space-4); border:1px dashed var(--color-border);">
+                    <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0 0 var(--space-1);">
+                        Se crearán @(tallas.Count * colores.Count) variantes
+                    </p>
+                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">
+                        @tallas.Count talla(s) × @colores.Count color(es) · SKU: <strong>CAT-XXX-{talla}-{color}</strong>
+                    </p>
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(mensaje))
+            {
+                <div class="@(exito ? "cp-msg-ok" : "cp-msg-err")">@mensaje</div>
+            }
+
+            <div class="cp-footer">
+                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light"
+                              Click="@(() => NavigationManager.NavigateTo("/inventario"))" />
+                <RadzenButton Text="@(guardando ? "Guardando…" : "Crear producto")"
+                              ButtonStyle="ButtonStyle.Primary"
+                              Click="GuardarAsync"
+                              Disabled="@guardando" />
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string nombre = "";
+    private string descripcion = "";
+    private int categoriaId = 0;
+    private decimal precioBase = 0;
+    private decimal costoEstimado = 0;
+    private string unidad = "unidad";
+    private bool requiereInventario = true;
+
+    private List<string> tallas = new();
+    private List<string> colores = new();
+    private string nuevaTalla = "";
+    private string nuevoColor = "";
+
+    private bool guardando = false;
+    private bool exito = false;
+    private string mensaje = "";
+
+    private List<CategoriaProducto> categorias = new();
+    private static readonly string[] unidades = { "unidad", "metro", "kilo", "gramo", "litro", "caja", "par", "rollo", "paquete" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        categorias = await CategoriaService.ObtenerTodasAsync();
+        if (categorias.Count > 0) categoriaId = categorias[0].Id;
+    }
+
+    private void AgregarTalla()
+    {
+        var t = nuevaTalla.Trim().ToUpper();
+        if (!string.IsNullOrEmpty(t) && !tallas.Contains(t))
+            tallas.Add(t);
+        nuevaTalla = "";
+    }
+
+    private void QuitarTalla(string t) => tallas.Remove(t);
+
+    private void OnTallaKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" || e.Key == ",") AgregarTalla();
+    }
+
+    private void AgregarColor()
+    {
+        var c = nuevoColor.Trim();
+        if (!string.IsNullOrEmpty(c) && !colores.Contains(c, StringComparer.OrdinalIgnoreCase))
+            colores.Add(c);
+        nuevoColor = "";
+    }
+
+    private void QuitarColor(string c) => colores.Remove(c);
+
+    private void OnColorKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" || e.Key == ",") AgregarColor();
+    }
+
+    private async Task GuardarAsync()
+    {
+        mensaje = "";
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            exito = false;
+            mensaje = "El nombre del producto es obligatorio.";
+            return;
+        }
+        if (categoriaId == 0)
+        {
+            exito = false;
+            mensaje = "Selecciona una categoría.";
+            return;
+        }
+
+        guardando = true;
+        try
+        {
+            var producto = new Producto
+            {
+                Nombre = nombre.Trim(),
+                Descripcion = descripcion,
+                CategoriaId = categoriaId,
+                PrecioBase = precioBase,
+                CostoEstimado = costoEstimado,
+                UnidadMedida = unidad,
+                RequiereInventario = requiereInventario,
+                Estado = "activo"
+            };
+
+            await ProductoService.CrearConVariantesAsync(producto, tallas, colores);
+
+            exito = true;
+            mensaje = $"Producto '{producto.Nombre}' creado con SKU {producto.CodigoSku}. " +
+                      (tallas.Count > 0 && colores.Count > 0
+                          ? $"{tallas.Count * colores.Count} variantes generadas."
+                          : "");
+
+            // Reset form
+            nombre = ""; descripcion = ""; precioBase = 0; costoEstimado = 0;
+            requiereInventario = true; tallas.Clear(); colores.Clear();
+        }
+        catch (Exception ex)
+        {
+            exito = false;
+            mensaje = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+}

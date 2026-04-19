@@ -259,7 +259,7 @@
             }
 
             var usuarios = await UsuarioService.ObtenerTodosAsync();
-            string rolAsignado = usuarios.Any() ? "usuario" : "admin";
+            int rolIdAsignado = usuarios.Any() ? 2 : 1; // primer usuario = Admin (1), resto = Vendedor (2)
 
             var nuevoUsuario = new Usuario
             {
@@ -269,7 +269,7 @@
                 SegundoApellido = regModel.SegundoApellido,
                 Correo = regModel.Correo,
                 Telefono = regModel.Telefono,
-                Rol = rolAsignado,
+                RolId = rolIdAsignado,
                 Estado = "activo"
             };
 

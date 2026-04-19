@@ -1,78 +1,381 @@
-/* Design Tokens — Arkon-ONE */
+/* ═══════════════════════════════════════════════
+   Design Tokens — Arkon-ONE
+   Font: Manrope  |  Primary: #00A86B  |  Coral: #E86C6E
+   ═══════════════════════════════════════════════ */
 
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+/* ══════════════════════════════
+   LIGHT THEME (default)
+   Clean forest-green palette
+   ══════════════════════════════ */
 :root {
-  /* Colores corporativos actuales (mantener) */
-  --color-primary: #004d5e;
-  --color-primary-hover: #13677b;
-  --color-secondary: #97a5ba;
-  --color-tertiary: #94a3b8;
+  /* Brand */
+  --color-primary:        #00A86B;
+  --color-primary-hover:  #009960;
+  --color-primary-muted:  rgba(0,168,107,.11);
+  --color-primary-subtle: rgba(0,168,107,.06);
+  --color-secondary:      #1B4D3E;
+  --color-tertiary:       #E86C6E;
 
-  /* Palette ampliada (simple, sin gradientes) */
-  --color-success: #16a34a;
-  --color-warning: #d97706;
-  --color-danger: #dc2626;
-  --color-info: #0284c7;
+  /* Semantic */
+  --color-success:  #00A86B;
+  --color-warning:  #d97706;
+  --color-danger:   #E86C6E;
+  --color-info:     #0284c7;
 
-  /* Grises simplificados */
-  --color-bg: #fafafa;
-  --color-surface: #ffffff;
-  --color-border: #e5e7eb;
-  --color-text: #111827;
-  --color-text-secondary: #6b7280;
-  --color-text-tertiary: #9ca3af;
+  /* Light surfaces */
+  --color-bg:             #edf5f0;   /* soft green-tinted page bg */
+  --color-surface:        #ffffff;
+  --color-surface-2:      #e4efe8;   /* card inner sections */
+  --color-border:         #c6dbd1;
+  --color-border-subtle:  #daeae2;
 
-  /* Espaciado (8px base) */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
+  /* Text */
+  --color-text:           #0b1e13;
+  --color-text-secondary: #3a5c4a;
+  --color-text-tertiary:  #79a08c;
 
-  /* Border radius (simple) */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* Shadows — green-tinted */
+  --shadow-sm: 0 1px 3px rgba(0,60,35,.07);
+  --shadow-md: 0 4px 12px rgba(0,60,35,.09);
+  --shadow-lg: 0 12px 32px rgba(0,60,35,.11);
 
-  /* Sombras (sin gradientes, sutiles) */
-  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
-  --shadow-md: 0 4px 6px rgba(0,0,0,0.1);
-  --shadow-lg: 0 10px 15px rgba(0,0,0,0.1);
+  /* Spacing 8px grid */
+  --space-1: 4px;   --space-2: 8px;   --space-3: 12px;
+  --space-4: 16px;  --space-6: 24px;  --space-8: 32px;
 
-  /* Tipografía (fijar escalas) */
-  --font-size-xs: 12px;
-  --font-size-sm: 13px;
-  --font-size-md: 14px;
-  --font-size-lg: 16px;
-  --font-size-xl: 20px;
-  --font-size-2xl: 24px;
+  /* Radius */
+  --radius-sm: 6px;  --radius-md: 10px;  --radius-lg: 16px;
 
-  /* Alto de componentes (ERP densidad) */
-  --height-button: 36px;
-  --height-input: 36px;
-  --height-row-table: 32px;
+  /* Typography */
+  --font-family: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --font-size-xs: 11px;  --font-size-sm: 13px;  --font-size-md: 14px;
+  --font-size-lg: 16px;  --font-size-xl: 20px;  --font-size-2xl: 26px;
+
+  /* Component heights */
+  --height-button: 36px;  --height-input: 36px;  --height-row-table: 32px;
 }
 
-/* Aplicar al body */
+/* ══════════════════════════════
+   DARK THEME
+   ══════════════════════════════ */
+[data-theme="dark"] {
+  --color-primary:        #00C880;
+  --color-primary-hover:  #00E090;
+  --color-primary-muted:  rgba(0,200,128,.13);
+  --color-primary-subtle: rgba(0,200,128,.06);
+  --color-secondary:      #1B4D3E;
+  --color-tertiary:       #F08082;
+
+  --color-success:  #00C880;
+  --color-warning:  #fbbf24;
+  --color-danger:   #F08082;
+  --color-info:     #7dd3fc;
+
+  --color-bg:             #0f1110;
+  --color-surface:        #181e1b;
+  --color-surface-2:      #1e2720;
+  --color-border:         #2c3830;
+  --color-border-subtle:  #222d27;
+
+  --color-text:           #e2ede7;
+  --color-text-secondary: #7ba88e;
+  --color-text-tertiary:  #496457;
+
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.40);
+  --shadow-md: 0 4px 12px rgba(0,0,0,.50);
+  --shadow-lg: 0 12px 32px rgba(0,0,0,.60);
+}
+
+/* ══════════════════════════════
+   BASE RESET
+   ══════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; }
+
 body {
+  font-family: var(--font-family);
   font-size: var(--font-size-md);
   color: var(--color-text);
   background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background .18s, color .18s;
+  margin: 0;
 }
 
-/* Clases de utilidad rápida */
+/* ══════════════════════════════
+   BOOTSTRAP TOKEN OVERRIDES
+   Bootstrap 5 uses --bs-* vars
+   for table/form colors — patch both themes
+   ══════════════════════════════ */
+:root {
+  --bs-body-bg:           var(--color-bg);
+  --bs-body-color:        var(--color-text);
+  --bs-border-color:      var(--color-border);
+  --bs-table-bg:          transparent;
+  --bs-table-color:       var(--color-text);
+  --bs-table-border-color: var(--color-border);
+  --bs-table-striped-bg:  var(--color-surface-2);
+  --bs-table-hover-bg:    var(--color-surface-2);
+}
+
+[data-theme="dark"] {
+  --bs-body-bg:            var(--color-bg);
+  --bs-body-color:         var(--color-text);
+  --bs-border-color:       var(--color-border);
+  --bs-table-bg:           transparent;
+  --bs-table-color:        var(--color-text);
+  --bs-table-border-color: var(--color-border);
+  --bs-table-striped-bg:   var(--color-surface-2);
+  --bs-table-hover-bg:     var(--color-surface-2);
+  --bs-form-control-bg:    var(--color-surface);
+  --bs-form-control-color: var(--color-text);
+}
+
+/* ══════════════════════════════
+   DARK: ALL INPUTS — nuclear override
+   Targets native + Bootstrap + Radzen
+   ══════════════════════════════ */
+
+/* Native elements */
+[data-theme="dark"] input,
+[data-theme="dark"] input[type="text"],
+[data-theme="dark"] input[type="password"],
+[data-theme="dark"] input[type="number"],
+[data-theme="dark"] input[type="email"],
+[data-theme="dark"] input[type="search"],
+[data-theme="dark"] textarea,
+[data-theme="dark"] select {
+  background-color: var(--color-surface) !important;
+  background:       var(--color-surface) !important;
+  color:            var(--color-text)    !important;
+  border-color:     var(--color-border)  !important;
+  color-scheme:     dark;
+}
+
+/* Bootstrap form-control */
+[data-theme="dark"] .form-control,
+[data-theme="dark"] .form-select {
+  background-color: var(--color-surface) !important;
+  color:            var(--color-text)    !important;
+  border-color:     var(--color-border)  !important;
+}
+
+/* Radzen — all input variants */
+[data-theme="dark"] .rz-inputtext,
+[data-theme="dark"] input.rz-inputtext,
+[data-theme="dark"] .rz-textbox,
+[data-theme="dark"] input.rz-textbox,
+[data-theme="dark"] .rz-textarea,
+[data-theme="dark"] textarea.rz-inputtext,
+[data-theme="dark"] .rz-numeric .rz-inputtext,
+[data-theme="dark"] .rz-numeric input,
+[data-theme="dark"] .rz-password .rz-inputtext,
+[data-theme="dark"] .rz-password input,
+[data-theme="dark"] .rz-text-field .rz-inputtext,
+[data-theme="dark"] .rz-text-field input {
+  background-color: var(--color-surface) !important;
+  background:       var(--color-surface) !important;
+  color:            var(--color-text)    !important;
+  border-color:     var(--color-border)  !important;
+}
+
+/* Radzen input wrappers */
+[data-theme="dark"] .rz-text-field,
+[data-theme="dark"] .rz-form-field,
+[data-theme="dark"] .rz-numeric,
+[data-theme="dark"] .rz-password,
+[data-theme="dark"] .rz-textarea-wrapper {
+  background: var(--color-surface) !important;
+}
+
+/* Radzen dropdown */
+[data-theme="dark"] .rz-dropdown,
+[data-theme="dark"] .rz-dropdown .rz-dropdown-trigger,
+[data-theme="dark"] .rz-dropdown .rz-dropdown-label,
+[data-theme="dark"] .rz-dropdown-container {
+  background-color: var(--color-surface) !important;
+  background:       var(--color-surface) !important;
+  color:            var(--color-text)    !important;
+  border-color:     var(--color-border)  !important;
+}
+
+[data-theme="dark"] .rz-dropdown-panel,
+[data-theme="dark"] .rz-dropdown-list-wrapper,
+[data-theme="dark"] .rz-popup,
+[data-theme="dark"] .rz-overlaypanel {
+  background-color: var(--color-surface) !important;
+  background:       var(--color-surface) !important;
+  border-color:     var(--color-border)  !important;
+  box-shadow:       var(--shadow-lg)     !important;
+}
+
+[data-theme="dark"] .rz-dropdown-item,
+[data-theme="dark"] .rz-listbox-item,
+[data-theme="dark"] li.rz-dropdown-item {
+  color: var(--color-text) !important;
+  background: transparent !important;
+}
+
+[data-theme="dark"] .rz-dropdown-item:hover,
+[data-theme="dark"] .rz-listbox-item:hover,
+[data-theme="dark"] .rz-dropdown-item.rz-state-highlight,
+[data-theme="dark"] .rz-listbox-item.rz-state-highlight {
+  background: var(--color-primary-muted) !important;
+  color: var(--color-primary) !important;
+}
+
+/* Placeholder text */
+[data-theme="dark"] ::placeholder { color: var(--color-text-tertiary) !important; opacity: 1 !important; }
+[data-theme="dark"] ::-ms-input-placeholder { color: var(--color-text-tertiary) !important; }
+
+/* ══════════════════════════════
+   DARK: ALL TABLES — nuclear override
+   ══════════════════════════════ */
+
+/* Native HTML tables (custom pages: caja-tbl, etc.) */
+[data-theme="dark"] table td,
+[data-theme="dark"] table th,
+[data-theme="dark"] table > * > tr > td,
+[data-theme="dark"] table > * > tr > th,
+[data-theme="dark"] tbody tr td,
+[data-theme="dark"] thead tr th {
+  background-color: var(--color-surface) !important;
+  color:            var(--color-text)    !important;
+  border-color:     var(--color-border)  !important;
+}
+
+[data-theme="dark"] thead tr th {
+  background-color: var(--color-surface-2) !important;
+  color:            var(--color-text-secondary) !important;
+}
+
+[data-theme="dark"] tbody tr:nth-child(even) td {
+  background-color: var(--color-bg) !important;
+}
+
+[data-theme="dark"] tbody tr:hover td,
+[data-theme="dark"] tbody tr:hover th {
+  background-color: var(--color-surface-2) !important;
+}
+
+/* Radzen DataGrid */
+[data-theme="dark"] .rz-data-grid,
+[data-theme="dark"] .rz-datatable {
+  background: var(--color-surface) !important;
+  border-color: var(--color-border) !important;
+}
+
+[data-theme="dark"] .rz-grid-table th,
+[data-theme="dark"] .rz-grid-table thead th,
+[data-theme="dark"] .rz-column-title {
+  background-color: var(--color-surface-2) !important;
+  color:            var(--color-text-secondary) !important;
+  border-color:     var(--color-border) !important;
+}
+
+[data-theme="dark"] .rz-grid-table td,
+[data-theme="dark"] .rz-grid-table tbody td {
+  background-color: var(--color-surface) !important;
+  color:            var(--color-text) !important;
+  border-color:     var(--color-border-subtle) !important;
+}
+
+[data-theme="dark"] .rz-grid-table .rz-datatable-even td,
+[data-theme="dark"] .rz-grid-table tr:nth-child(even) td {
+  background-color: var(--color-bg) !important;
+}
+
+[data-theme="dark"] .rz-grid-table tr:hover td {
+  background-color: var(--color-surface-2) !important;
+}
+
+[data-theme="dark"] .rz-paginator,
+[data-theme="dark"] .rz-paginator .rz-paginator-element {
+  background-color: var(--color-surface) !important;
+  color:            var(--color-text-secondary) !important;
+  border-color:     var(--color-border) !important;
+}
+
+[data-theme="dark"] .rz-paginator .rz-paginator-page.rz-state-active {
+  background: var(--color-primary-muted) !important;
+  color: var(--color-primary) !important;
+}
+
+/* ══════════════════════════════
+   DARK: MISC UI
+   ══════════════════════════════ */
+[data-theme="dark"] .rz-card,
+[data-theme="dark"] .rz-panel,
+[data-theme="dark"] .rz-fieldset,
+[data-theme="dark"] .rz-dialog,
+[data-theme="dark"] .rz-dialog-content {
+  background-color: var(--color-surface) !important;
+  border-color:     var(--color-border) !important;
+  color:            var(--color-text) !important;
+}
+
+[data-theme="dark"] .rz-dialog-titlebar {
+  background-color: var(--color-surface-2) !important;
+  border-color:     var(--color-border) !important;
+  color:            var(--color-text) !important;
+}
+
+/* Radzen label */
+[data-theme="dark"] label,
+[data-theme="dark"] .rz-form-field label {
+  color: var(--color-text-secondary) !important;
+}
+
+/* ══════════════════════════════
+   FONT — all Radzen components
+   ══════════════════════════════ */
+.rz-btn, .rz-button, .rz-base-button {
+  font-family: var(--font-family) !important;
+  font-size:   var(--font-size-sm) !important;
+  font-weight: 700 !important;
+  letter-spacing: .01em !important;
+}
+
+input, textarea, select,
+.rz-inputtext, .rz-textbox, .rz-numeric input,
+.rz-dropdown-label, .rz-dropdown-item,
+.rz-grid-table td, .rz-grid-table th {
+  font-family: var(--font-family) !important;
+}
+
+/* ══════════════════════════════
+   LIGHT: Radzen input polish
+   (ensure borders show on white bg)
+   ══════════════════════════════ */
+:root .rz-inputtext,
+:root input.rz-inputtext,
+:root .rz-textbox {
+  border-color: var(--color-border) !important;
+  background:   var(--color-surface) !important;
+  color:        var(--color-text)    !important;
+}
+
+:root .rz-dropdown .rz-dropdown-trigger {
+  border-color: var(--color-border) !important;
+}
+
+/* ══════════════════════════════
+   UTILITY CLASSES
+   ══════════════════════════════ */
 .text-secondary { color: var(--color-text-secondary); }
-.text-success { color: var(--color-success); }
-.text-danger { color: var(--color-danger); }
-.text-tertiary { color: var(--color-text-tertiary); }
-.bg-surface { background: var(--color-surface); }
-.border-subtle { border: 1px solid var(--color-border); }
-.shadow-sm { box-shadow: var(--shadow-sm); }
-.shadow-md { box-shadow: var(--shadow-md); }
+.text-success   { color: var(--color-success); }
+.text-danger    { color: var(--color-danger); }
+.text-tertiary  { color: var(--color-text-tertiary); }
+.bg-surface     { background: var(--color-surface); }
+.border-subtle  { border: 1px solid var(--color-border); }
+.shadow-sm      { box-shadow: var(--shadow-sm); }
+.shadow-md      { box-shadow: var(--shadow-md); }
 .gap-2 { gap: var(--space-2); }
 .gap-3 { gap: var(--space-3); }
 .gap-4 { gap: var(--space-4); }
-.p-3 { padding: var(--space-3); }
-.p-4 { padding: var(--space-4); }
-.px-3 { padding-left: var(--space-3); padding-right: var(--space-3); }
-.py-3 { padding-top: var(--space-3); padding-bottom: var(--space-3); }
+.p-3   { padding: var(--space-3); }
+.p-4   { padding: var(--space-4); }
+.px-3  { padding-left: var(--space-3); padding-right: var(--space-3); }
+.py-3  { padding-top: var(--space-3); padding-bottom: var(--space-3); }

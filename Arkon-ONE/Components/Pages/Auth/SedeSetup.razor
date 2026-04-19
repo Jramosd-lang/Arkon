@@ -1,0 +1,187 @@
+@page "/sede-setup"
+@using AccesoDatos.Contexto
+@using Entidades
+@using Microsoft.EntityFrameworkCore
+@inject SistemaGestionContext Db
+@inject NavigationManager Nav
+
+<style>
+    .setup-root   { min-height:100vh; display:flex; align-items:flex-start; justify-content:center; background:var(--color-bg); padding:var(--space-6); overflow-y:auto; }
+    .setup-card   { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-lg); padding:var(--space-8); width:100%; max-width:640px; box-shadow:var(--shadow-lg); }
+    .setup-head   { text-align:center; margin-bottom:var(--space-6); }
+    .setup-icon   { width:4rem; height:4rem; border-radius:50%; background:var(--color-primary); color:#fff; display:flex; align-items:center; justify-content:center; margin:0 auto var(--space-4); }
+    .setup-title  { font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:0 0 var(--space-1); }
+    .setup-sub    { font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:0; }
+    .grid2        { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3); }
+    .field        { display:flex; flex-direction:column; gap:var(--space-1); margin-bottom:var(--space-3); }
+    .field label  { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--color-text-secondary); }
+    .field input, .field select, .field textarea {
+        padding:var(--space-2) var(--space-3); background:var(--color-bg); border:1px solid var(--color-border);
+        border-radius:var(--radius-md); font-size:var(--font-size-sm); color:var(--color-text); outline:none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color:var(--color-primary); }
+    .field textarea { resize:vertical; min-height:60px; }
+    .check-row    { display:flex; align-items:center; gap:var(--space-2); margin:var(--space-2) 0 var(--space-4); }
+    .section-t    { font-size:var(--font-size-sm); font-weight:700; color:var(--color-primary); margin:var(--space-5) 0 var(--space-2); border-bottom:1px solid var(--color-border); padding-bottom:var(--space-1); }
+    .btn-primary  { width:100%; padding:var(--space-3); background:var(--color-primary); color:#fff; border:none;
+                    border-radius:var(--radius-md); font-size:var(--font-size-base); font-weight:700; cursor:pointer; }
+    .btn-primary:disabled { opacity:.5; cursor:not-allowed; }
+    .err          { color:var(--color-danger); font-size:var(--font-size-sm); margin-bottom:var(--space-3); text-align:center; min-height:1.25em; }
+</style>
+
+<div class="setup-root">
+    <div class="setup-card">
+        <div class="setup-head">
+            <div class="setup-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            </div>
+            <h1 class="setup-title">Configurar Sede Principal</h1>
+            <p class="setup-sub">Antes de continuar registra la sede donde operará el inventario.</p>
+        </div>
+
+        <div class="err">@error</div>
+
+        <div class="section-t">Sede</div>
+        <div class="grid2">
+            <div class="field">
+                <label>Nombre *</label>
+                <input @bind="nombreSede" placeholder="Sede Principal" maxlength="40" />
+            </div>
+            <div class="field">
+                <label>Tipo *</label>
+                <select @bind="tipo">
+                    <option value="principal">Principal</option>
+                    <option value="sucursal">Sucursal</option>
+                    <option value="bodega">Bodega</option>
+                    <option value="taller">Taller</option>
+                </select>
+            </div>
+        </div>
+        <div class="check-row">
+            <input type="checkbox" id="esprincipal" @bind="esPrincipal" />
+            <label for="esprincipal" style="font-size:var(--font-size-sm); color:var(--color-text);">Marcar como sede principal</label>
+        </div>
+
+        <div class="section-t">Dirección</div>
+        <div class="field">
+            <label>Línea 1 *</label>
+            <input @bind="linea1" placeholder="Cra 10 # 20-30" maxlength="40" />
+        </div>
+        <div class="grid2">
+            <div class="field">
+                <label>Línea 2</label>
+                <input @bind="linea2" placeholder="Apto / Local" maxlength="40" />
+            </div>
+            <div class="field">
+                <label>Barrio</label>
+                <input @bind="barrio" placeholder="Centro" maxlength="40" />
+            </div>
+        </div>
+        <div class="field">
+            <label>Indicaciones</label>
+            <textarea @bind="indicaciones" maxlength="200" placeholder="Referencias para llegar"></textarea>
+        </div>
+
+        <div class="section-t">Ubicación geográfica</div>
+        <div class="grid2">
+            <div class="field">
+                <label>País *</label>
+                <input @bind="pais" maxlength="30" />
+            </div>
+            <div class="field">
+                <label>Departamento *</label>
+                <input @bind="departamento" placeholder="Antioquia" maxlength="30" />
+            </div>
+        </div>
+        <div class="grid2">
+            <div class="field">
+                <label>Ciudad *</label>
+                <input @bind="ciudad" placeholder="Medellín" maxlength="30" />
+            </div>
+            <div class="field">
+                <label>Zona horaria (IANA) *</label>
+                <input @bind="zonaIana" maxlength="30" />
+            </div>
+        </div>
+
+        <button class="btn-primary" @onclick="GuardarAsync" disabled="@guardando" style="margin-top:var(--space-4);">
+            @(guardando ? "Guardando..." : "Guardar sede y continuar")
+        </button>
+    </div>
+</div>
+
+@code {
+    string nombreSede = "Sede Principal";
+    string tipo = "principal";
+    bool esPrincipal = true;
+    string linea1 = "";
+    string? linea2;
+    string? barrio;
+    string? indicaciones;
+    string pais = "Colombia";
+    string departamento = "";
+    string ciudad = "";
+    string zonaIana = "America/Bogota";
+    bool guardando;
+    string error = "";
+
+    async Task GuardarAsync()
+    {
+        error = "";
+        if (string.IsNullOrWhiteSpace(nombreSede) || string.IsNullOrWhiteSpace(linea1)
+            || string.IsNullOrWhiteSpace(pais) || string.IsNullOrWhiteSpace(departamento)
+            || string.IsNullOrWhiteSpace(ciudad) || string.IsNullOrWhiteSpace(zonaIana))
+        {
+            error = "Completa los campos obligatorios (*).";
+            return;
+        }
+
+        guardando = true;
+        try
+        {
+            var zona = await Db.ZonasHorarias.FirstOrDefaultAsync(z => z.NombreIana == zonaIana)
+                       ?? new ZonaHoraria { NombreIana = zonaIana };
+            if (zona.Id == 0) { Db.ZonasHorarias.Add(zona); await Db.SaveChangesAsync(); }
+
+            var pa = await Db.Paises.FirstOrDefaultAsync(p => p.Nombre == pais)
+                     ?? new Pais { Nombre = pais };
+            if (pa.Id == 0) { Db.Paises.Add(pa); await Db.SaveChangesAsync(); }
+
+            var dep = await Db.Departamentos.FirstOrDefaultAsync(d => d.Nombre == departamento && d.PaisId == pa.Id)
+                      ?? new Departamento { Nombre = departamento, PaisId = pa.Id };
+            if (dep.Id == 0) { Db.Departamentos.Add(dep); await Db.SaveChangesAsync(); }
+
+            var ciu = await Db.Ciudades.FirstOrDefaultAsync(c => c.Nombre == ciudad && c.DepartamentoId == dep.Id)
+                      ?? new Ciudad { Nombre = ciudad, DepartamentoId = dep.Id, ZonaHorariaId = zona.Id };
+            if (ciu.Id == 0) { Db.Ciudades.Add(ciu); await Db.SaveChangesAsync(); }
+
+            var dir = new Direccion
+            {
+                Linea1 = linea1, Linea2 = linea2, Barrio = barrio,
+                Indicaciones = indicaciones, CiudadId = ciu.Id
+            };
+            Db.Direcciones.Add(dir);
+            await Db.SaveChangesAsync();
+
+            Db.Ubicaciones.Add(new Ubicacion
+            {
+                Nombre = nombreSede,
+                TipoUbicacion = tipo,
+                Estado = "activo",
+                EsPrincipal = esPrincipal,
+                DireccionId = dir.Id
+            });
+            await Db.SaveChangesAsync();
+
+            Nav.NavigateTo("/", forceLoad: false);
+        }
+        catch (Exception ex)
+        {
+            error = $"Error al guardar: {ex.Message}";
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+}

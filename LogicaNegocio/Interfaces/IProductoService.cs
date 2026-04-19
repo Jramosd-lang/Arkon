@@ -9,7 +9,10 @@ namespace LogicaNegocio.Interfaces
         Task<List<Producto>> BuscarAsync(string termino);
         Task<List<Producto>> ObtenerActivosAsync();
         Task<Producto> CrearAsync(Producto producto);
+        Task<Producto> CrearConVariantesAsync(Producto producto, List<string> tallas, List<string> colores);
         Task<Producto> ActualizarAsync(Producto producto);
         Task EliminarAsync(int id);
+        Task AgregarVariantesAsync(int productoId, List<string> tallasNombres, List<string> coloresNombres);
+        Task EliminarVarianteAsync(int varianteId);
     }
 }

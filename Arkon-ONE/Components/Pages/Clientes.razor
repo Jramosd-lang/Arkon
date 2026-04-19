@@ -119,7 +119,20 @@
                     </div>
                     <div>
                         <label class="cli-field-label">Teléfono *</label>
-                        <RadzenTextBox @bind-Value="nuevoCliente.Telefono" Placeholder="+57 300 0000000" Style="width:100%;" />
+                        <RadzenTextBox @bind-Value="nuevoCliente.Telefono"
+                                       Placeholder="+57 300 0000000"
+                                       Change="@(_ => ValidarTelefonoActual())"
+                                       Style="width:100%;" />
+                        @if (!string.IsNullOrEmpty(mensajeTelefono))
+                        {
+                            <p style="font-size:var(--font-size-xs); margin:3px 0 0; color:@(telefonoValido ? "var(--color-success)" : "var(--color-warning)");">
+                                @mensajeTelefono
+                            </p>
+                        }
+                        <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:2px 0 0;">
+                            Formato colombiano: 10 dígitos que inician con 3 (ej: 3001234567).
+                            <!-- TODO: validación por WhatsApp en versión futura -->
+                        </p>
                     </div>
                     <div>
                         <label class="cli-field-label">Nombre Comercial</label>
@@ -329,17 +342,44 @@
 
     private Cliente nuevoCliente = new() { Estado = "activo", TipoCliente = "individual" };
     private int editandoId = 0;
+    private string mensajeTelefono = "";
+    private bool telefonoValido = false;
     private Cliente? clienteDetalle;
     private List<OrdenTrabajo> ordenesCliente = new();
+
+    // ─── Validación teléfono colombiano ───
+    private static bool ValidarTelefono(string tel)
+    {
+        var t = tel.Trim().Replace(" ", "").Replace("-", "").Replace("(", "").Replace(")", "");
+        if (t.StartsWith("+57"))  t = t[3..];
+        else if (t.StartsWith("57") && t.Length == 12) t = t[2..];
+        return t.Length == 10 && t.StartsWith("3") && t.All(char.IsDigit);
+    }
+
+    private void ValidarTelefonoActual()
+    {
+        if (string.IsNullOrWhiteSpace(nuevoCliente.Telefono))
+        {
+            mensajeTelefono = "";
+            telefonoValido  = false;
+            return;
+        }
+        telefonoValido  = ValidarTelefono(nuevoCliente.Telefono);
+        mensajeTelefono = telefonoValido
+            ? "Número válido."
+            : "Formato no reconocido. Verifica que sea un número colombiano de 10 dígitos (ej: 3001234567).";
+    }
+    // ─────────────────────────────────────
 
     private string TituloForm => editandoId > 0 ? "Editar Cliente" : "Nuevo Cliente";
     private string TextoBotonGuardar => editandoId > 0 ? "Guardar Cambios" : "Guardar Cliente";
 
-    private static readonly List<(string Label, string Value)> estadosOpciones = new()
+    private record EstadoOpcion(string Label, string Value);
+    private static readonly List<EstadoOpcion> estadosOpciones = new()
     {
-        ("Estado: Todos", ""),
-        ("Activo", "activo"),
-        ("Inactivo", "inactivo")
+        new("Estado: Todos", ""),
+        new("Activo", "activo"),
+        new("Inactivo", "inactivo")
     };
 
     protected override async Task OnInitializedAsync()
@@ -378,9 +418,9 @@
         var activos = clientes.Count(c => c.Estado == "activo");
         var empresas = clientes.Count(c => c.TipoCliente == "empresa");
         var individuales = clientes.Count(c => c.TipoCliente == "individual");
-        stats.Add(("Total Clientes", clientes.Count.ToString(), activos + " activos", null));
-        stats.Add(("Tipo Empresa", empresas.ToString(), null, null));
-        stats.Add(("Tipo Individual", individuales.ToString(), null, null));
+        stats.Add(("Total Clientes", clientes.Count.ToString(), activos + " activos", ""));
+        stats.Add(("Tipo Empresa", empresas.ToString(), "", ""));
+        stats.Add(("Tipo Individual", individuales.ToString(), "", ""));
         return stats;
     }
 
@@ -388,6 +428,8 @@
     {
         mostrarFormCliente = false;
         mensajeError = string.Empty;
+        mensajeTelefono = "";
+        telefonoValido  = false;
         editandoId = 0;
         nuevoCliente = new() { Estado = "activo", TipoCliente = "individual" };
     }

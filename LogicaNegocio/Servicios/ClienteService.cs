@@ -17,6 +17,7 @@ namespace LogicaNegocio.Servicios
         public async Task<List<Cliente>> ObtenerTodosAsync()
         {
             return await _context.Clientes
+                .AsNoTracking()
                 .OrderBy(c => c.PrimerApellido)
                 .ThenBy(c => c.PrimerNombre)
                 .ToListAsync();
@@ -25,6 +26,7 @@ namespace LogicaNegocio.Servicios
         public async Task<Cliente?> ObtenerPorIdAsync(int id)
         {
             return await _context.Clientes
+                .AsNoTracking()
                 .Include(c => c.OrdenesTrabajo)
                 .FirstOrDefaultAsync(c => c.Id == id);
         }
@@ -33,6 +35,7 @@ namespace LogicaNegocio.Servicios
         {
             termino = termino.ToLower();
             return await _context.Clientes
+                .AsNoTracking()
                 .Where(c => c.PrimerNombre.ToLower().Contains(termino)
                          || c.PrimerApellido.ToLower().Contains(termino)
                          || c.Correo.ToLower().Contains(termino)
@@ -45,6 +48,7 @@ namespace LogicaNegocio.Servicios
         public async Task<List<Cliente>> ObtenerActivosAsync()
         {
             return await _context.Clientes
+                .AsNoTracking()
                 .Where(c => c.Estado == "activo")
                 .OrderBy(c => c.PrimerApellido)
                 .ThenBy(c => c.PrimerNombre)
@@ -61,6 +65,10 @@ namespace LogicaNegocio.Servicios
 
         public async Task<Cliente> ActualizarAsync(Cliente cliente)
         {
+            var tracked = _context.ChangeTracker.Entries<Cliente>()
+                .FirstOrDefault(e => e.Entity.Id == cliente.Id);
+            if (tracked != null) tracked.State = EntityState.Detached;
+
             _context.Clientes.Update(cliente);
             await _context.SaveChangesAsync();
             return cliente;

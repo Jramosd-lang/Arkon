@@ -1,32 +1,56 @@
 @page "/inventario"
 @inject IProductoService ProductoService
 @inject ICategoriaService CategoriaService
+@inject IInventarioService InventarioService
+@inject LogicaNegocio.Servicios.GlobalState GlobalState
 
 <style>
-    .inv-body { padding: var(--space-6); padding-top: 5rem; min-height: 100vh; background: var(--color-bg); }
-    .inv-inner { max-width: 80rem; margin: 0 auto; }
-    .inv-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-4); margin-bottom: var(--space-6); }
-    .inv-breadcrumb { font-size: var(--font-size-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-secondary); }
-    .inv-title { font-size: var(--font-size-2xl); font-weight: 800; color: var(--color-primary); margin: var(--space-1) 0 0; }
-    .inv-subtitle { font-size: var(--font-size-sm); color: var(--color-text-secondary); margin: var(--space-1) 0 0; }
+    .inv-body   { padding:var(--space-6); padding-top:5rem; min-height:100vh; background:var(--color-bg); }
+    .inv-inner  { max-width:80rem; margin:0 auto; }
+    .inv-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:var(--space-4); margin-bottom:var(--space-6); }
+    .inv-breadcrumb { font-size:var(--font-size-xs); font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--color-text-secondary); }
+    .inv-title  { font-size:var(--font-size-2xl); font-weight:800; color:var(--color-primary); margin:var(--space-1) 0 0; }
+    .inv-subtitle { font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:var(--space-1) 0 0; }
 
-    /* Toolbar filtros */
-    .inv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-4); background: var(--color-surface); border: 1px solid var(--color-border); border-bottom: none; border-radius: var(--radius-md) var(--radius-md) 0 0; }
-    .inv-toolbar-label { font-size: var(--font-size-xs); font-weight: 700; text-transform: uppercase; color: var(--color-text-secondary); white-space: nowrap; }
-    .inv-search { flex: 1; min-width: 200px; }
+    /* Toolbar */
+    .inv-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); padding:var(--space-4); background:var(--color-surface); border:1px solid var(--color-border); border-bottom:none; border-radius:var(--radius-md) var(--radius-md) 0 0; }
+    .inv-toolbar-label { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); white-space:nowrap; }
+    .inv-search { flex:1; min-width:200px; }
 
-    /* Tabla wrapper */
-    .inv-grid-wrap { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 0 0 var(--radius-md) var(--radius-md); overflow: hidden; }
-    .inv-footer { padding: var(--space-3) var(--space-4); background: var(--color-bg); border-top: 1px solid var(--color-border); font-size: var(--font-size-xs); font-weight: 700; text-transform: uppercase; color: var(--color-text-secondary); }
+    /* Table */
+    .inv-grid-wrap { background:var(--color-surface); border:1px solid var(--color-border); border-radius:0 0 var(--radius-md) var(--radius-md); overflow:hidden; }
+    .inv-footer { padding:var(--space-3) var(--space-4); background:var(--color-bg); border-top:1px solid var(--color-border); font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); }
 
-    /* Badges categoría */
-    .cat-badge { display: inline-block; padding: 2px 8px; background: var(--color-bg); border: 1px solid var(--color-border); font-size: var(--font-size-xs); font-weight: 700; color: var(--color-text-secondary); border-radius: var(--radius-sm); }
+    /* Badges */
+    .cat-badge   { display:inline-block; padding:2px 8px; background:var(--color-bg); border:1px solid var(--color-border); font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); border-radius:var(--radius-sm); }
+    .stock-ok    { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; background:var(--color-primary-muted); color:var(--color-primary); border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:800; }
+    .stock-low   { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; background:rgba(245,158,11,.12); color:var(--color-warning); border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:800; }
+    .stock-cero  { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; background:rgba(232,108,110,.1); color:var(--color-danger); border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:800; }
+    .stock-na    { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; background:var(--color-bg); color:var(--color-text-tertiary); border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:700; }
 
-    /* Radzen overrides para densidad ERP */
-    .inv-grid-wrap .rz-datatable { font-size: var(--font-size-sm); }
-    .inv-grid-wrap .rz-datatable-thead tr { background: var(--color-bg); }
-    .inv-grid-wrap .rz-datatable-thead th { font-size: var(--font-size-xs); font-weight: 800; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.05em; padding: var(--space-2) var(--space-3); }
-    .inv-grid-wrap .rz-data-row td { padding: var(--space-2) var(--space-3); }
+    /* Radzen density */
+    .inv-grid-wrap .rz-datatable { font-size:var(--font-size-sm); }
+    .inv-grid-wrap .rz-datatable-thead th { font-size:var(--font-size-xs); font-weight:800; color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:.05em; padding:var(--space-2) var(--space-3); }
+    .inv-grid-wrap .rz-data-row td { padding:var(--space-2) var(--space-3); }
+
+    /* Action buttons */
+    .inv-act-btn { display:inline-flex; align-items:center; gap:4px; padding:4px 9px; background:var(--color-bg); color:var(--color-text-secondary); border:1px solid var(--color-border); border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:700; cursor:pointer; transition:all .15s; }
+    .inv-act-btn:hover { background:var(--color-surface-2); color:var(--color-text); border-color:var(--color-text-secondary); }
+    .inv-act-stock { color:var(--color-primary); border-color:var(--color-primary); background:var(--color-primary-muted); }
+    .inv-act-stock:hover { background:var(--color-primary) !important; color:#fff !important; border-color:var(--color-primary) !important; }
+
+    /* Modals */
+    .inv-overlay   { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:200; padding:var(--space-4); }
+    .inv-adj-modal { background:var(--color-surface); border-radius:var(--radius-md); width:100%; max-width:420px; padding:var(--space-6); box-shadow:var(--shadow-lg); }
+    .inv-edit-modal { background:var(--color-surface); border-radius:var(--radius-md); width:100%; max-width:580px; max-height:90vh; overflow-y:auto; padding:var(--space-6); box-shadow:var(--shadow-lg); }
+    .edit-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3); margin-bottom:var(--space-3); }
+    .edit-field  { margin-bottom:var(--space-3); }
+    .edit-label  { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--color-text-secondary); display:block; margin-bottom:var(--space-1); }
+
+    /* Tipo toggle */
+    .tipo-btn      { flex:1; padding:var(--space-2) 0; border:1px solid var(--color-border); border-radius:var(--radius-sm); font-size:var(--font-size-sm); font-weight:700; cursor:pointer; transition:all .15s; background:var(--color-surface); color:var(--color-text-secondary); }
+    .tipo-btn.in   { background:var(--color-primary-muted); border-color:var(--color-primary); color:var(--color-primary); }
+    .tipo-btn.out  { background:rgba(232,108,110,.1); border-color:var(--color-danger); color:var(--color-danger); }
 </style>
 
 <div class="inv-body">
@@ -49,7 +73,7 @@
             <StatBar Stats="@GetInventarioStats()" />
 
             <div style="margin-top:var(--space-6);">
-                <!-- Toolbar filtros -->
+                <!-- Toolbar -->
                 <div class="inv-toolbar">
                     <span class="inv-toolbar-label">Filtrar:</span>
                     <div class="inv-search">
@@ -101,15 +125,56 @@
                                 </Template>
                             </RadzenDataGridColumn>
 
-                            <RadzenDataGridColumn TItem="Producto" Property="UnidadMedida" Title="Unidad" Width="90px">
-                                <Template Context="p">
-                                    <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">@p.UnidadMedida</span>
-                                </Template>
-                            </RadzenDataGridColumn>
-
                             <RadzenDataGridColumn TItem="Producto" Property="PrecioBase" Title="Precio" Width="110px" TextAlign="TextAlign.Right">
                                 <Template Context="p">
                                     <span style="font-weight:700; color:var(--color-primary);">$ @p.PrecioBase.ToString("N2")</span>
+                                </Template>
+                            </RadzenDataGridColumn>
+
+                            <RadzenDataGridColumn TItem="Producto" Title="Stock" Width="110px" TextAlign="TextAlign.Center">
+                                <Template Context="p">
+                                    @{
+                                        if (!p.RequiereInventario)
+                                        {
+                                            <span class="stock-na">N/A</span>
+                                        }
+                                        else
+                                        {
+                                            var stock = StockTotal(p);
+                                            if (stock > 5)
+                                            {
+                                                <span class="stock-ok">@stock</span>
+                                            }
+                                            else if (stock > 0)
+                                            {
+                                                <span class="stock-low">⚠ @stock</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="stock-cero">0</span>
+                                            }
+                                        }
+                                    }
+                                </Template>
+                            </RadzenDataGridColumn>
+
+                            <RadzenDataGridColumn TItem="Producto" Title="Acciones" Width="150px" TextAlign="TextAlign.Right" Sortable="false">
+                                <Template Context="p">
+                                    <div style="display:flex; gap:var(--space-1); justify-content:flex-end;">
+                                        @* Edit *@
+                                        <button class="inv-act-btn" @onclick="() => AbrirEditarAsync(p.Id)" title="Editar producto">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                            Editar
+                                        </button>
+                                        @* Stock *@
+                                        @if (p.RequiereInventario)
+                                        {
+                                            <button class="inv-act-btn inv-act-stock" @onclick="() => AbrirAjuste(p)" title="Ajustar stock">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                                Stock
+                                            </button>
+                                        }
+                                    </div>
                                 </Template>
                             </RadzenDataGridColumn>
                         </Columns>
@@ -124,6 +189,233 @@
     </div>
 </div>
 
+@* ─── Modal editar producto ─── *@
+@if (mostrarEditar && productoEditar != null)
+{
+    <div class="inv-overlay" @onclick="CerrarEditar">
+        <div class="inv-edit-modal" @onclick:stopPropagation="true">
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-5);">
+                <div>
+                    <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0;">Editar producto</p>
+                    <h3 style="font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:var(--space-1) 0 0;">@productoEditar.Nombre</h3>
+                </div>
+                <button @onclick="CerrarEditar" style="background:none; border:none; cursor:pointer; color:var(--color-text-tertiary); font-size:1.25rem; padding:4px; line-height:1;">✕</button>
+            </div>
+
+            @* Nombre + SKU *@
+            <div class="edit-grid-2">
+                <div>
+                    <label class="edit-label">Nombre *</label>
+                    <RadzenTextBox @bind-Value="productoEditar.Nombre"
+                                   Placeholder="Nombre del producto"
+                                   Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="edit-label">Código SKU</label>
+                    <RadzenTextBox @bind-Value="productoEditar.CodigoSku"
+                                   Placeholder="Ej: BRD-001"
+                                   Style="width:100%; height:var(--height-input);" />
+                </div>
+            </div>
+
+            @* Descripción *@
+            <div class="edit-field">
+                <label class="edit-label">Descripción</label>
+                <RadzenTextArea @bind-Value="productoEditar.Descripcion"
+                                Placeholder="Descripción breve del producto..."
+                                Rows="2"
+                                Style="width:100%; resize:vertical;" />
+            </div>
+
+            @* Categoría + Unidad *@
+            <div class="edit-grid-2">
+                <div>
+                    <label class="edit-label">Categoría *</label>
+                    <RadzenDropDown TValue="int"
+                                    @bind-Value="productoEditar.CategoriaId"
+                                    Data="@categoriasSoloOpciones"
+                                    TextProperty="Nombre"
+                                    ValueProperty="Id"
+                                    Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="edit-label">Unidad de medida</label>
+                    <RadzenDropDown TValue="string"
+                                    @bind-Value="productoEditar.UnidadMedida"
+                                    Data="@unidadesOpciones"
+                                    Style="width:100%; height:var(--height-input);" />
+                </div>
+            </div>
+
+            @* Precios *@
+            <div class="edit-grid-2">
+                <div>
+                    <label class="edit-label">Precio base $</label>
+                    <RadzenNumeric TValue="decimal" @bind-Value="productoEditar.PrecioBase"
+                                   Min="0" Step="1000"
+                                   Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="edit-label">Costo estimado $</label>
+                    <RadzenNumeric TValue="decimal" @bind-Value="productoEditar.CostoEstimado"
+                                   Min="0" Step="1000"
+                                   Style="width:100%; height:var(--height-input);" />
+                </div>
+            </div>
+
+            @* URL imagen *@
+            <div class="edit-field">
+                <label class="edit-label">URL imagen</label>
+                <RadzenTextBox @bind-Value="productoEditar.UrlImagen"
+                               Placeholder="https://..."
+                               Style="width:100%; height:var(--height-input);" />
+            </div>
+
+            @* Flags *@
+            <div style="display:flex; gap:var(--space-6); margin-bottom:var(--space-4); padding:var(--space-3); background:var(--color-bg); border-radius:var(--radius-sm);">
+                <label style="display:flex; align-items:center; gap:var(--space-2); cursor:pointer; font-size:var(--font-size-sm); font-weight:600; color:var(--color-text);">
+                    <RadzenCheckBox @bind-Value="productoEditar.RequiereInventario" />
+                    Requiere inventario
+                </label>
+                <div>
+                    <label class="edit-label" style="display:inline; margin-right:var(--space-2);">Estado</label>
+                    <RadzenDropDown TValue="string"
+                                    @bind-Value="productoEditar.Estado"
+                                    Data="@estadosOpciones"
+                                    Style="height:var(--height-input); min-width:130px;" />
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(mensajeEditar))
+            {
+                <p style="font-size:var(--font-size-sm); font-weight:600; padding:var(--space-2) var(--space-3); border-radius:var(--radius-sm); margin-bottom:var(--space-3);
+                          color:@(exitoEditar ? "var(--color-success)" : "var(--color-danger)");
+                          background:@(exitoEditar ? "var(--color-primary-muted)" : "rgba(232,108,110,.1)");">
+                    @mensajeEditar
+                </p>
+            }
+
+            <div style="display:flex; gap:var(--space-2); justify-content:flex-end;">
+                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarEditar" />
+                <RadzenButton Text="@(guardandoEditar ? "Guardando..." : "Guardar cambios")"
+                              ButtonStyle="ButtonStyle.Primary"
+                              Click="GuardarEditarAsync"
+                              Disabled="@guardandoEditar" />
+            </div>
+        </div>
+    </div>
+}
+
+@* ─── Modal ajuste de stock ─── *@
+@if (mostrarAjuste && productoAjuste != null)
+{
+    <div class="inv-overlay" @onclick="CerrarAjuste">
+        <div class="inv-adj-modal" @onclick:stopPropagation="true">
+
+            <!-- Header -->
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:var(--space-4);">
+                <div>
+                    <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0;">Ajuste de inventario</p>
+                    <h3 style="font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); margin:var(--space-1) 0 0;">@productoAjuste.Nombre</h3>
+                </div>
+                <button @onclick="CerrarAjuste" style="background:none; border:none; cursor:pointer; color:var(--color-text-tertiary); padding:4px; font-size:1.2rem; line-height:1;">✕</button>
+            </div>
+
+            <!-- Stock actual -->
+            <div style="display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3); background:var(--color-bg); border-radius:var(--radius-sm); margin-bottom:var(--space-4);">
+                <div style="width:2.5rem; height:2.5rem; border-radius:50%; background:var(--color-primary-muted); color:var(--color-primary); display:flex; align-items:center; justify-content:center; font-size:var(--font-size-xl); font-weight:800; flex-shrink:0;">
+                    @StockTotal(productoAjuste)
+                </div>
+                <div>
+                    <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0;">Stock actual</p>
+                    <p style="font-size:var(--font-size-sm); color:var(--color-text); margin:0;">@productoAjuste.UnidadMedida disponibles</p>
+                </div>
+            </div>
+
+            <!-- Variante selector -->
+            @if (variantesAjuste.Count == 0)
+            {
+                <div style="padding:var(--space-3); background:rgba(232,108,110,.1); border-radius:var(--radius-sm); margin-bottom:var(--space-4); font-size:var(--font-size-sm); color:var(--color-danger); font-weight:600;">
+                    Sin variantes con ubicación. Crea la variante primero en el producto.
+                </div>
+            }
+            else if (variantesAjuste.Count > 1)
+            {
+                <div style="margin-bottom:var(--space-4);">
+                    <label style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); display:block; margin-bottom:var(--space-1);">Variante / Talla</label>
+                    <RadzenDropDown TValue="int"
+                                    @bind-Value="existenciaSeleccionadaId"
+                                    Data="@variantesAjuste"
+                                    ValueProperty="Id"
+                                    TextProperty="@nameof(ExistenciaInventario.Id)"
+                                    Style="width:100%; height:var(--height-input);">
+                        <Template Context="ex">
+                            @{
+                                var v = ex.Variante;
+                                var label = string.Join(" · ", new[]{ v?.Talla, v?.Color, v?.Nombre }
+                                    .Where(s => !string.IsNullOrWhiteSpace(s)));
+                                var stock = ex.CantidadDisponible;
+                            }
+                            <span>@(string.IsNullOrEmpty(label) ? $"Variante #{ex.Id}" : label)</span>
+                            <span style="margin-left:8px; font-size:var(--font-size-xs); color:var(--color-text-secondary);">(stock: @stock)</span>
+                        </Template>
+                    </RadzenDropDown>
+                </div>
+            }
+            else
+            {
+                <div style="padding:var(--space-2) var(--space-3); background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); margin-bottom:var(--space-4); font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary);">
+                    Variante: <span style="color:var(--color-text);">@(string.Join(" · ", new[]{ variantesAjuste[0].Variante?.Talla, variantesAjuste[0].Variante?.Color, variantesAjuste[0].Variante?.Nombre }.Where(s => !string.IsNullOrWhiteSpace(s))) is { Length: > 0 } lbl ? lbl : "Única")</span>
+                </div>
+            }
+
+            <!-- Tipo entrada / salida -->
+            <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0 0 var(--space-2);">Tipo de movimiento</p>
+            <div style="display:flex; gap:var(--space-2); margin-bottom:var(--space-4);">
+                <button class="tipo-btn @(tipoAjuste == "entrada" ? "in" : "")" @onclick='() => tipoAjuste = "entrada"'>
+                    ↑ Entrada
+                </button>
+                <button class="tipo-btn @(tipoAjuste == "salida" ? "out" : "")" @onclick='() => tipoAjuste = "salida"'>
+                    ↓ Salida
+                </button>
+            </div>
+
+            <!-- Cantidad -->
+            <div style="margin-bottom:var(--space-3);">
+                <label style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); display:block; margin-bottom:var(--space-1);">Cantidad</label>
+                <RadzenNumeric TValue="int" @bind-Value="cantidadAjuste" Min="1" Max="9999"
+                               Style="width:100%; height:var(--height-input);" />
+            </div>
+
+            <!-- Observaciones -->
+            <div style="margin-bottom:var(--space-4);">
+                <label style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); display:block; margin-bottom:var(--space-1);">Observaciones (opcional)</label>
+                <RadzenTextBox @bind-Value="observacionesAjuste"
+                               Placeholder="Ej: Compra proveedor, Merma, Devolución..."
+                               Style="width:100%; height:var(--height-input);" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(mensajeAjuste))
+            {
+                <p style="font-size:var(--font-size-sm); font-weight:600; padding:var(--space-2) var(--space-3); border-radius:var(--radius-sm); margin-bottom:var(--space-3);
+                          color:@(exitoAjuste ? "var(--color-success)" : "var(--color-danger)");
+                          background:@(exitoAjuste ? "var(--color-primary-muted)" : "rgba(232,108,110,.1)");">
+                    @mensajeAjuste
+                </p>
+            }
+
+            <div style="display:flex; gap:var(--space-2); justify-content:flex-end;">
+                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarAjuste" />
+                <RadzenButton Text="@(guardandoAjuste ? "Guardando..." : "Confirmar")"
+                              ButtonStyle="@(tipoAjuste == "entrada" ? ButtonStyle.Primary : ButtonStyle.Danger)"
+                              Click="GuardarAjusteAsync"
+                              Disabled="@guardandoAjuste" />
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private record CategoriaOpcion(int Id, string Nombre);
 
@@ -131,10 +423,90 @@
     private List<Producto> productosFiltrados = new();
     private List<CategoriaProducto> categorias = new();
     private List<CategoriaOpcion> categoriasOpciones = new();
+    private Dictionary<int, int> stockPorProducto = new();
+    private Dictionary<int, List<ExistenciaInventario>> existenciasPorProducto = new();
     private bool cargando = true;
     private string terminoBusqueda = "";
     private int categoriaFiltroId = 0;
     private decimal valorTotal = 0;
+
+    // ─── Editar modal ───
+    private bool mostrarEditar    = false;
+    private bool guardandoEditar  = false;
+    private bool exitoEditar      = false;
+    private Producto? productoEditar = null;
+    private string mensajeEditar  = "";
+
+    private static readonly string[] unidadesOpciones = { "unidad", "metro", "kilo", "gramo", "litro", "caja", "par", "rollo", "paquete" };
+    private static readonly string[] estadosOpciones  = { "activo", "inactivo" };
+    // Without the "Todas" placeholder (Id=0) — for edit form
+    private List<CategoriaOpcion> categoriasSoloOpciones = new();
+
+    private async Task AbrirEditarAsync(int productoId)
+    {
+        productoEditar = await ProductoService.ObtenerPorIdAsync(productoId);
+        mensajeEditar  = "";
+        exitoEditar    = false;
+        mostrarEditar  = true;
+    }
+
+    private void CerrarEditar()
+    {
+        mostrarEditar  = false;
+        productoEditar = null;
+        mensajeEditar  = "";
+    }
+
+    private async Task GuardarEditarAsync()
+    {
+        mensajeEditar = "";
+        if (string.IsNullOrWhiteSpace(productoEditar!.Nombre))
+        {
+            exitoEditar   = false;
+            mensajeEditar = "El nombre es obligatorio.";
+            return;
+        }
+        if (productoEditar.CategoriaId == 0)
+        {
+            exitoEditar   = false;
+            mensajeEditar = "Selecciona una categoría.";
+            return;
+        }
+
+        guardandoEditar = true;
+        try
+        {
+            await ProductoService.ActualizarAsync(productoEditar);
+            // Refresh list in memory
+            productos = await ProductoService.ObtenerActivosAsync();
+            productosFiltrados = productos;
+            Filtrar();
+            valorTotal    = productos.Sum(p => p.PrecioBase);
+            exitoEditar   = true;
+            mensajeEditar = "Producto actualizado correctamente.";
+        }
+        catch (Exception ex)
+        {
+            exitoEditar   = false;
+            mensajeEditar = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            guardandoEditar = false;
+        }
+    }
+
+    // ─── Ajuste modal ───
+    private bool mostrarAjuste    = false;
+    private bool guardandoAjuste  = false;
+    private bool exitoAjuste      = false;
+    private Producto? productoAjuste = null;
+    private int     cantidadAjuste   = 1;
+    private string  tipoAjuste       = "entrada";
+    private string  observacionesAjuste = "";
+    private string  mensajeAjuste    = "";
+    private List<ExistenciaInventario> variantesAjuste = new();
+    private int     existenciaSeleccionadaId = 0;
 
     protected override async Task OnInitializedAsync()
     {
@@ -143,12 +515,27 @@
         categorias = await CategoriaService.ObtenerTodasAsync();
         valorTotal = productos.Sum(p => p.PrecioBase);
 
-        // Opciones para el dropdown de categorías (incluye "Todas")
         categoriasOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Todas las categorías") };
         categoriasOpciones.AddRange(categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)));
+        categoriasSoloOpciones = categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)).ToList();
+
+        await RefrescarStockAsync();
 
         cargando = false;
     }
+
+    private async Task RefrescarStockAsync()
+    {
+        var existencias = await InventarioService.ObtenerExistenciasAsync();
+        stockPorProducto = existencias
+            .GroupBy(e => e.Variante.ProductoId)
+            .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
+        existenciasPorProducto = existencias
+            .GroupBy(e => e.Variante.ProductoId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+    }
+
+    private int StockTotal(Producto p) => stockPorProducto.GetValueOrDefault(p.Id, 0);
 
     private void OnBusquedaInput(ChangeEventArgs e)
     {
@@ -164,18 +551,88 @@
         if (!string.IsNullOrWhiteSpace(terminoBusqueda))
         {
             var t = terminoBusqueda.Trim().ToLower();
-            q = q.Where(p => p.Nombre.ToLower().Contains(t) || (p.CodigoSku != null && p.CodigoSku.ToLower().Contains(t)));
+            q = q.Where(p => p.Nombre.ToLower().Contains(t)
+                          || (p.CodigoSku != null && p.CodigoSku.ToLower().Contains(t)));
         }
         productosFiltrados = q.ToList();
     }
 
+    private void AbrirAjuste(Producto p)
+    {
+        productoAjuste      = p;
+        cantidadAjuste      = 1;
+        tipoAjuste          = "entrada";
+        observacionesAjuste = "";
+        mensajeAjuste       = "";
+        exitoAjuste         = false;
+        variantesAjuste     = existenciasPorProducto.GetValueOrDefault(p.Id, new());
+        existenciaSeleccionadaId = variantesAjuste.Count > 0 ? variantesAjuste[0].Id : 0;
+        mostrarAjuste       = true;
+    }
+
+    private void CerrarAjuste()
+    {
+        mostrarAjuste  = false;
+        productoAjuste = null;
+        mensajeAjuste  = "";
+    }
+
+    private async Task GuardarAjusteAsync()
+    {
+        mensajeAjuste = "";
+        if (cantidadAjuste <= 0)
+        {
+            exitoAjuste   = false;
+            mensajeAjuste = "La cantidad debe ser mayor a 0.";
+            return;
+        }
+
+        if (variantesAjuste.Count == 0)
+        {
+            exitoAjuste   = false;
+            mensajeAjuste = "Sin registro de inventario. Crea primero una variante con ubicación.";
+            return;
+        }
+        if (existenciaSeleccionadaId == 0)
+        {
+            exitoAjuste   = false;
+            mensajeAjuste = "Selecciona una variante.";
+            return;
+        }
+
+        guardandoAjuste = true;
+        try
+        {
+            var existenciaId = existenciaSeleccionadaId;
+            var userId       = GlobalState.UsuarioActual?.Id ?? 0;
+            await InventarioService.AjustarStockAsync(existenciaId, cantidadAjuste, tipoAjuste, userId, observacionesAjuste);
+            await RefrescarStockAsync();
+            exitoAjuste   = true;
+            mensajeAjuste = $"{(tipoAjuste == "entrada" ? "Entrada" : "Salida")} de {cantidadAjuste} unidad(es) registrada correctamente.";
+            cantidadAjuste      = 1;
+            observacionesAjuste = "";
+        }
+        catch (Exception ex)
+        {
+            exitoAjuste   = false;
+            mensajeAjuste = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            guardandoAjuste = false;
+        }
+    }
+
     private List<(string, string, string, string)> GetInventarioStats()
     {
+        var sinStock = productos.Count(p => p.RequiereInventario && StockTotal(p) <= 0);
         return new List<(string, string, string, string)>
         {
-            ("Total productos", productos.Count.ToString(), "", ""),
-            ("Categorías", categorias.Count.ToString(), "", ""),
-            ("Valor inventario", $"$ {valorTotal:N2}", "Precio base × activos", ""),
+            ("Total productos",   productos.Count.ToString(), "", ""),
+            ("Categorías",        categorias.Count.ToString(), "", ""),
+            ("Valor inventario",  $"$ {valorTotal:N2}", "Precio base × activos", ""),
+            ("Sin stock",         sinStock.ToString(), sinStock > 0 ? "requieren reposición" : "todo disponible",
+             sinStock > 0 ? "var(--color-danger)" : ""),
         };
     }
 }

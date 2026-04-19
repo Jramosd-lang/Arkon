@@ -17,6 +17,7 @@ namespace LogicaNegocio.Servicios
         public async Task<List<OrdenTrabajo>> ObtenerTodosAsync()
         {
             return await _context.OrdenesTrabajo
+                .AsNoTracking()
                 .Include(o => o.Cliente)
                 .Include(o => o.Usuario)
                 .Include(o => o.ItemsOrdenTrabajo)
@@ -27,6 +28,7 @@ namespace LogicaNegocio.Servicios
         public async Task<OrdenTrabajo?> ObtenerPorIdAsync(int id)
         {
             return await _context.OrdenesTrabajo
+                .AsNoTracking()
                 .Include(o => o.Cliente)
                 .Include(o => o.Usuario)
                 .Include(o => o.ItemsOrdenTrabajo)
@@ -36,6 +38,7 @@ namespace LogicaNegocio.Servicios
         public async Task<List<OrdenTrabajo>> ObtenerPorClienteAsync(int clienteId)
         {
             return await _context.OrdenesTrabajo
+                .AsNoTracking()
                 .Include(o => o.ItemsOrdenTrabajo)
                 .Where(o => o.ClienteId == clienteId)
                 .OrderByDescending(o => o.FechaCreacion)
@@ -45,6 +48,7 @@ namespace LogicaNegocio.Servicios
         public async Task<List<OrdenTrabajo>> ObtenerPorEstadoAsync(string estado)
         {
             return await _context.OrdenesTrabajo
+                .AsNoTracking()
                 .Include(o => o.Cliente)
                 .Include(o => o.Usuario)
                 .Where(o => o.Estado == estado)
@@ -56,6 +60,7 @@ namespace LogicaNegocio.Servicios
         {
             var hoy = DateTime.UtcNow.Date;
             return await _context.OrdenesTrabajo
+                .AsNoTracking()
                 .Include(o => o.Cliente)
                 .Include(o => o.ItemsOrdenTrabajo)
                 .Where(o => o.FechaCreacion.Date == hoy)
@@ -120,6 +125,10 @@ namespace LogicaNegocio.Servicios
 
         public async Task<OrdenTrabajo> ActualizarAsync(OrdenTrabajo orden)
         {
+            var tracked = _context.ChangeTracker.Entries<OrdenTrabajo>()
+                .FirstOrDefault(e => e.Entity.Id == orden.Id);
+            if (tracked != null) tracked.State = EntityState.Detached;
+
             _context.OrdenesTrabajo.Update(orden);
             await _context.SaveChangesAsync();
             return orden;

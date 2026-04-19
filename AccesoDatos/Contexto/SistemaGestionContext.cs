@@ -10,8 +10,14 @@ namespace AccesoDatos.Contexto
         {
         }
 
+        public DbSet<CatalogoTalla> CatalogoTallas { get; set; }
+        public DbSet<CatalogoColor> CatalogoColores { get; set; }
         public DbSet<CategoriaProducto> CategoriasProductos { get; set; }
         public DbSet<Ciudad> Ciudades { get; set; }
+        public DbSet<ColorProducto> ColoresProductos { get; set; }
+        public DbSet<TallaProducto> TallasProductos { get; set; }
+        public DbSet<Rol> Roles { get; set; }
+        public DbSet<PermisoRol> PermisosRol { get; set; }
         public DbSet<Cliente> Clientes { get; set; }
         public DbSet<ClienteDireccion> ClientesDirecciones { get; set; }
         public DbSet<Departamento> Departamentos { get; set; }
@@ -191,12 +197,99 @@ namespace AccesoDatos.Contexto
                 .IsRequired(false)
                 .OnDelete(DeleteBehavior.SetNull);
 
+            // Usuario → Rol
+            modelBuilder.Entity<Usuario>()
+                .HasOne(u => u.Rol)
+                .WithMany(r => r.Usuarios)
+                .HasForeignKey(u => u.RolId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             // Direccion → Ciudad
             modelBuilder.Entity<Direccion>()
                 .HasOne(d => d.Ciudad)
                 .WithMany()
                 .HasForeignKey(d => d.CiudadId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // TallaProducto → Producto
+            modelBuilder.Entity<TallaProducto>()
+                .HasOne(t => t.Producto)
+                .WithMany(p => p.Tallas)
+                .HasForeignKey(t => t.ProductoId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // ColorProducto → Producto
+            modelBuilder.Entity<ColorProducto>()
+                .HasOne(c => c.Producto)
+                .WithMany(p => p.Colores)
+                .HasForeignKey(c => c.ProductoId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // PermisoRol → Rol
+            modelBuilder.Entity<PermisoRol>()
+                .HasOne(p => p.Rol)
+                .WithMany(r => r.Permisos)
+                .HasForeignKey(p => p.RolId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Índice único (RolId, Seccion)
+            modelBuilder.Entity<PermisoRol>()
+                .HasIndex(p => new { p.RolId, p.Seccion })
+                .IsUnique();
+
+            // ─── Seed: Catálogo tallas ───
+            modelBuilder.Entity<CatalogoTalla>().HasData(
+                new CatalogoTalla { Id = 1, Nombre = "XS",   CodigoCorto = "XS", Orden = 1, Activo = true },
+                new CatalogoTalla { Id = 2, Nombre = "S",    CodigoCorto = "S",  Orden = 2, Activo = true },
+                new CatalogoTalla { Id = 3, Nombre = "M",    CodigoCorto = "M",  Orden = 3, Activo = true },
+                new CatalogoTalla { Id = 4, Nombre = "L",    CodigoCorto = "L",  Orden = 4, Activo = true },
+                new CatalogoTalla { Id = 5, Nombre = "XL",   CodigoCorto = "XL", Orden = 5, Activo = true },
+                new CatalogoTalla { Id = 6, Nombre = "XXL",  CodigoCorto = "2X", Orden = 6, Activo = true },
+                new CatalogoTalla { Id = 7, Nombre = "XXXL", CodigoCorto = "3X", Orden = 7, Activo = true }
+            );
+
+            // ─── Seed: Catálogo colores ───
+            modelBuilder.Entity<CatalogoColor>().HasData(
+                new CatalogoColor { Id = 1, Nombre = "Blanco",       CodigoCorto = "BL", Orden = 1, Activo = true },
+                new CatalogoColor { Id = 2, Nombre = "Negro",        CodigoCorto = "NE", Orden = 2, Activo = true },
+                new CatalogoColor { Id = 3, Nombre = "Azul",         CodigoCorto = "AZ", Orden = 3, Activo = true },
+                new CatalogoColor { Id = 4, Nombre = "Rojo",         CodigoCorto = "RO", Orden = 4, Activo = true },
+                new CatalogoColor { Id = 5, Nombre = "Verde",        CodigoCorto = "VE", Orden = 5, Activo = true },
+                new CatalogoColor { Id = 6, Nombre = "Gris",         CodigoCorto = "GR", Orden = 6, Activo = true },
+                new CatalogoColor { Id = 7, Nombre = "Amarillo",     CodigoCorto = "AM", Orden = 7,  Activo = true },
+                new CatalogoColor { Id = 8, Nombre = "Naranja",      CodigoCorto = "NA", Orden = 8,  Activo = true },
+                new CatalogoColor { Id = 9, Nombre = "Morado",       CodigoCorto = "MO", Orden = 9,  Activo = true },
+                new CatalogoColor { Id = 10, Nombre = "Rosado",      CodigoCorto = "RS", Orden = 10, Activo = true },
+                new CatalogoColor { Id = 11, Nombre = "Azul Marino", CodigoCorto = "1AZ", Orden = 11, Activo = true },
+                new CatalogoColor { Id = 12, Nombre = "Café",        CodigoCorto = "CA", Orden = 12, Activo = true }
+            );
+
+            // ─── Seed: Roles ───
+            modelBuilder.Entity<Rol>().HasData(
+                new Rol { Id = 1, Nombre = "Administrador", Descripcion = "Acceso completo a todas las secciones", Activo = true },
+                new Rol { Id = 2, Nombre = "Vendedor",      Descripcion = "Pedidos, Clientes y Caja",              Activo = true },
+                new Rol { Id = 3, Nombre = "Almacenero",    Descripcion = "Gestión de inventario",                 Activo = true },
+                new Rol { Id = 4, Nombre = "Gerente",       Descripcion = "Acceso general sin Configuración",      Activo = true }
+            );
+
+            // ─── Seed: Permisos ───
+            var todasSecciones   = new[] { "home", "pedidos", "ventas", "cotizaciones", "inventario", "clientes", "metricas", "caja", "configuracion" };
+            var seccionesVendedor = new[] { "home", "pedidos", "ventas", "cotizaciones", "clientes", "caja" };
+            var seccionesAlmacenero = new[] { "home", "inventario" };
+            var seccionesGerente = new[] { "home", "pedidos", "ventas", "cotizaciones", "inventario", "clientes", "metricas", "caja" };
+
+            int permId = 1;
+            foreach (var s in todasSecciones)
+                modelBuilder.Entity<PermisoRol>().HasData(new PermisoRol { Id = permId++, RolId = 1, Seccion = s, PuedeVer = true, PuedeCrear = true, PuedeEditar = true, PuedeEliminar = true });
+
+            foreach (var s in seccionesVendedor)
+                modelBuilder.Entity<PermisoRol>().HasData(new PermisoRol { Id = permId++, RolId = 2, Seccion = s, PuedeVer = true, PuedeCrear = true, PuedeEditar = true, PuedeEliminar = false });
+
+            foreach (var s in seccionesAlmacenero)
+                modelBuilder.Entity<PermisoRol>().HasData(new PermisoRol { Id = permId++, RolId = 3, Seccion = s, PuedeVer = true, PuedeCrear = true, PuedeEditar = true, PuedeEliminar = false });
+
+            foreach (var s in seccionesGerente)
+                modelBuilder.Entity<PermisoRol>().HasData(new PermisoRol { Id = permId++, RolId = 4, Seccion = s, PuedeVer = true, PuedeCrear = true, PuedeEditar = true, PuedeEliminar = false });
         }
     }
 }
