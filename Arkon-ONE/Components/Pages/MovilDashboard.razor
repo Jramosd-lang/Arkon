@@ -1,0 +1,607 @@
+@page "/movil"
+@using LogicaNegocio.Interfaces
+@using LogicaNegocio.DTOs
+@using System.Globalization
+@inject IDashboardService DashboardService
+@inject GlobalState GlobalState
+@inject NavigationManager Nav
+
+<div class="md-page @(esMovil ? "" : "md-desktop")">
+
+    <!-- ═══ HEADER ═══ -->
+    <div class="md-header">
+        <div class="md-header-wave"></div>
+        <div class="md-header-content">
+            <div>
+                <p class="md-saludo">@Saludo 👋</p>
+                <h1 class="md-nombre">@(GlobalState.UsuarioActual?.PrimerNombre ?? "Usuario")</h1>
+                <p class="md-fecha">@DateTime.Now.ToString("dddd d 'de' MMMM", new CultureInfo("es-CO"))</p>
+            </div>
+            <div class="md-avatar">@Iniciales</div>
+        </div>
+    </div>
+
+    <!-- ═══ CUERPO ═══ -->
+    @if (cargando)
+    {
+        <div class="md-loader-wrap">
+            @for (int i = 0; i < 3; i++)
+            {
+                <div class="md-skeleton"></div>
+            }
+        </div>
+    }
+    else
+    {
+        <!-- ── KPI CARDS ── -->
+        <section class="md-section">
+            <div class="md-kpi-track">
+                <div class="md-kpi-card md-kpi-green">
+                    <p class="md-kpi-label">Ingresos hoy</p>
+                    <p class="md-kpi-value">@FormatCOP(resumen.IngresosHoy)</p>
+                    <svg class="md-kpi-icon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.5">
+                        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                    </svg>
+                </div>
+
+                <div class="md-kpi-card md-kpi-blue">
+                    <p class="md-kpi-label">Ingresos mes</p>
+                    <p class="md-kpi-value">@FormatCOP(resumen.IngresosMes)</p>
+                    <svg class="md-kpi-icon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.5">
+                        <path d="M3 3v16a2 2 0 0 0 2 2h16"/><rect x="7" y="8" width="4" height="9" rx="1"/><rect x="15" y="5" width="4" height="12" rx="1"/>
+                    </svg>
+                </div>
+
+                <div class="md-kpi-card md-kpi-violet">
+                    <p class="md-kpi-label">Órdenes hoy</p>
+                    <p class="md-kpi-value md-kpi-big">@resumen.OrdenesHoy</p>
+                    <svg class="md-kpi-icon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.5">
+                        <path d="M9 14l-4-4 4-4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/>
+                    </svg>
+                </div>
+
+                <div class="md-kpi-card md-kpi-amber">
+                    <p class="md-kpi-label">Clientes activos</p>
+                    <p class="md-kpi-value md-kpi-big">@resumen.ClientesActivos</p>
+                    <svg class="md-kpi-icon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.5">
+                        <path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/>
+                        <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>
+                    </svg>
+                </div>
+
+                @if (resumen.ProductosBajoStock > 0)
+                {
+                    <div class="md-kpi-card md-kpi-red md-kpi-alert">
+                        <p class="md-kpi-label">Bajo stock ⚠️</p>
+                        <p class="md-kpi-value md-kpi-big">@resumen.ProductosBajoStock</p>
+                        <svg class="md-kpi-icon" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.5">
+                            <path d="M12 9v4"/><path d="M12 17h.01"/>
+                            <path d="M10.93 2.93a2 2 0 0 1 2.14 0l7 4.67A2 2 0 0 1 21 9.33v5.34a2 2 0 0 1-.93 1.73l-7 4.67a2 2 0 0 1-2.14 0l-7-4.67A2 2 0 0 1 3 14.67V9.33a2 2 0 0 1 .93-1.73z"/>
+                        </svg>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <!-- ── GRÁFICA 7 DÍAS ── -->
+        <section class="md-section">
+            <div class="md-card">
+                <div class="md-card-head">
+                    <h3 class="md-card-title">Ingresos — últimos 7 días</h3>
+                    <span class="md-badge">@(trend7 > 0 ? "↑" : trend7 < 0 ? "↓" : "—") @Math.Abs(trend7).ToString("F0")%</span>
+                </div>
+                @if (ingresos7.Count >= 2)
+                {
+                    <svg class="md-sparkline" viewBox="0 0 280 80" preserveAspectRatio="none">
+                        <defs>
+                            <linearGradient id="grd7" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="var(--color-primary)" stop-opacity=".35"/>
+                                <stop offset="100%" stop-color="var(--color-primary)" stop-opacity="0"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="@GenerarArea(ingresos7, 280, 70)" fill="url(#grd7)"/>
+                        <polyline points="@GenerarPolyline(ingresos7, 280, 70)"
+                                  fill="none" stroke="var(--color-primary)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+                        @foreach (var dot in ObtenerPuntos(ingresos7, 280, 70))
+                        {
+                            <circle cx="@dot.X.ToString("F1")" cy="@dot.Y.ToString("F1")" r="3.5"
+                                    fill="var(--color-primary)" stroke="var(--color-surface)" stroke-width="2"/>
+                        }
+                    </svg>
+                    <div class="md-spark-labels">
+                        @foreach (var d in ingresos7)
+                        {
+                            <span>@d.Etiqueta</span>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="md-empty">Sin datos recientes</p>
+                }
+            </div>
+        </section>
+
+        <!-- ── ESTADO DE ÓRDENES ── -->
+        <section class="md-section">
+            <div class="md-card">
+                <div class="md-card-head">
+                    <h3 class="md-card-title">Estado de órdenes</h3>
+                    <span class="md-sub">Total: @totalOrdenes</span>
+                </div>
+                @if (totalOrdenes > 0)
+                {
+                    <div class="md-status-ring-wrap">
+                        <svg viewBox="0 0 120 120" class="md-ring-svg">
+                            <circle cx="60" cy="60" r="46" fill="none" stroke="var(--color-border)" stroke-width="12"/>
+                            <!-- Completadas (verde) -->
+                            <circle cx="60" cy="60" r="46" fill="none" stroke="#22c55e" stroke-width="12"
+                                    stroke-dasharray="@(Arco(resumen.OrdenesCompletadas, totalOrdenes)) @Circunferencia"
+                                    stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+                            <!-- En proceso (azul) - offset tras completadas -->
+                            <circle cx="60" cy="60" r="46" fill="none" stroke="#3b82f6" stroke-width="12"
+                                    stroke-dasharray="@(Arco(resumen.OrdenesEnProceso, totalOrdenes)) @Circunferencia"
+                                    stroke-dashoffset="@(-Arco(resumen.OrdenesCompletadas, totalOrdenes))" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+                            <!-- Pendientes (naranja) -->
+                            <circle cx="60" cy="60" r="46" fill="none" stroke="#f59e0b" stroke-width="12"
+                                    stroke-dasharray="@(Arco(resumen.OrdenenesPendientes, totalOrdenes)) @Circunferencia"
+                                    stroke-dashoffset="@(-(Arco(resumen.OrdenesCompletadas, totalOrdenes) + Arco(resumen.OrdenesEnProceso, totalOrdenes)))" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+                            <text x="60" y="57" text-anchor="middle" font-size="18" font-weight="700" fill="var(--color-text)">@totalOrdenes</text>
+                            <text x="60" y="72" text-anchor="middle" font-size="9" fill="var(--color-text-secondary)">órdenes</text>
+                        </svg>
+                        <div class="md-ring-legend">
+                            <div class="md-legend-item"><span class="md-dot" style="background:#22c55e;"></span>Completadas <strong>@resumen.OrdenesCompletadas</strong></div>
+                            <div class="md-legend-item"><span class="md-dot" style="background:#3b82f6;"></span>En proceso <strong>@resumen.OrdenesEnProceso</strong></div>
+                            <div class="md-legend-item"><span class="md-dot" style="background:#f59e0b;"></span>Pendientes <strong>@resumen.OrdenenesPendientes</strong></div>
+                        </div>
+                    </div>
+                    <!-- Progress bars -->
+                    <div class="md-bars">
+                        <div class="md-bar-row">
+                            <span class="md-bar-label">Completadas</span>
+                            <div class="md-bar-track"><div class="md-bar-fill" style="width:@Pct(resumen.OrdenesCompletadas,totalOrdenes)%; background:#22c55e;"></div></div>
+                            <span class="md-bar-pct">@Pct(resumen.OrdenesCompletadas,totalOrdenes).ToString("F0")%</span>
+                        </div>
+                        <div class="md-bar-row">
+                            <span class="md-bar-label">En proceso</span>
+                            <div class="md-bar-track"><div class="md-bar-fill" style="width:@Pct(resumen.OrdenesEnProceso,totalOrdenes)%; background:#3b82f6;"></div></div>
+                            <span class="md-bar-pct">@Pct(resumen.OrdenesEnProceso,totalOrdenes).ToString("F0")%</span>
+                        </div>
+                        <div class="md-bar-row">
+                            <span class="md-bar-label">Pendientes</span>
+                            <div class="md-bar-track"><div class="md-bar-fill" style="width:@Pct(resumen.OrdenenesPendientes,totalOrdenes)%; background:#f59e0b;"></div></div>
+                            <span class="md-bar-pct">@Pct(resumen.OrdenenesPendientes,totalOrdenes).ToString("F0")%</span>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <p class="md-empty">No hay órdenes registradas</p>
+                }
+            </div>
+        </section>
+
+        <!-- ── TOP PRODUCTOS ── -->
+        @if (graficas.TopProductos.Any())
+        {
+            <section class="md-section">
+                <div class="md-card">
+                    <div class="md-card-head">
+                        <h3 class="md-card-title">Top productos</h3>
+                        <span class="md-sub">Últimos 30 días</span>
+                    </div>
+                    @{
+                        var maxIngreso = graficas.TopProductos.Max(p => p.IngresoTotal);
+                        if (maxIngreso == 0) maxIngreso = 1;
+                    }
+                    <div class="md-top-list">
+                        @foreach (var (prod, idx) in graficas.TopProductos.Take(5).Select((p, i) => (p, i)))
+                        {
+                            var pct = (double)prod.IngresoTotal / (double)maxIngreso * 100;
+                            <div class="md-top-row" style="animation-delay: @(idx * 60)ms">
+                                <div class="md-top-rank">@(idx + 1)</div>
+                                <div class="md-top-info">
+                                    <span class="md-top-name">@prod.Producto</span>
+                                    <span class="md-top-qty">@prod.CantidadVendida uds · @prod.NumeroOrdenes pedidos</span>
+                                    <div class="md-top-bar-track">
+                                        <div class="md-top-bar-fill" style="width:@pct.ToString("F0")%"></div>
+                                    </div>
+                                </div>
+                                <span class="md-top-amount">@FormatCOP(prod.IngresoTotal)</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </section>
+        }
+
+        <!-- ── INGRESOS 12 MESES ── -->
+        @if (graficas.IngresosUltimos12Meses.Count >= 2)
+        {
+            <section class="md-section">
+                <div class="md-card">
+                    <div class="md-card-head">
+                        <h3 class="md-card-title">Tendencia anual</h3>
+                        <span class="md-sub">12 meses</span>
+                    </div>
+                    <div class="md-bar-chart">
+                        @{
+                            var maxMes = graficas.IngresosUltimos12Meses.Max(m => m.Valor);
+                            if (maxMes == 0) maxMes = 1;
+                        }
+                        @foreach (var mes in graficas.IngresosUltimos12Meses)
+                        {
+                            var h = (double)mes.Valor / (double)maxMes * 80;
+                            <div class="md-bc-col">
+                                <div class="md-bc-bar" style="height:@h.ToString("F0")px"></div>
+                                <span class="md-bc-label">@mes.Etiqueta[..3]</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </section>
+        }
+
+        <!-- ── REFRESH ── -->
+        <div class="md-refresh-area">
+            <button class="md-refresh-btn @(refrescando ? "md-spinning" : "")" @onclick="Cargar" disabled="@refrescando">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                    <path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                    <path d="M8 16H3v5"/>
+                </svg>
+                Actualizar datos
+            </button>
+        </div>
+
+        <div style="height:80px;"></div><!-- espacio nav bottom -->
+    }
+</div>
+
+<style>
+    .md-page {
+        background: var(--color-bg);
+        min-height: 100dvh;
+        padding-bottom: 80px;
+        overflow-x: hidden;
+    }
+    .md-desktop { max-width: 900px; margin: 0 auto; padding-top: var(--space-4); }
+    .md-desktop .md-header { border-radius: var(--radius-lg); margin: 0 0 var(--space-4); }
+    .md-desktop .md-section { padding-left: 0; padding-right: 0; }
+    .md-desktop .md-kpi-track { margin: 0; overflow-x: auto; }
+    @@media (min-width: 900px) { .md-desktop .md-kpi-track { flex-wrap: wrap; overflow-x: visible; } }
+
+    /* ── HEADER ── */
+    .md-header {
+        position: relative;
+        background: linear-gradient(135deg, var(--color-primary) 0%, #6366f1 60%, #8b5cf6 100%);
+        padding: clamp(48px, 12vw, 56px) clamp(16px, 4vw, 20px) clamp(24px, 7vw, 36px);
+        overflow: hidden;
+        border-radius: 0 0 clamp(18px, 6vw, 28px) clamp(18px, 6vw, 28px);
+    }
+    .md-header-wave {
+        position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+        background: radial-gradient(ellipse at 80% 20%, rgba(255,255,255,.12) 0%, transparent 60%);
+        pointer-events: none;
+    }
+    .md-header-content {
+        position: relative;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        z-index: 1;
+    }
+    .md-saludo { color: rgba(255,255,255,.75); font-size: clamp(12px, 3.5vw, 13px); font-weight: 500; margin: 0 0 2px; text-transform: capitalize; }
+    .md-nombre { color: #fff; font-size: clamp(20px, 6.5vw, 26px); font-weight: 800; margin: 0 0 6px; letter-spacing: -.5px; }
+    .md-fecha { color: rgba(255,255,255,.65); font-size: clamp(11px, 3vw, 12px); margin: 0; text-transform: capitalize; }
+    .md-avatar {
+        width: clamp(44px, 13vw, 52px);
+        height: clamp(44px, 13vw, 52px);
+        border-radius: 50%;
+        background: rgba(255,255,255,.2);
+        backdrop-filter: blur(8px);
+        border: 2px solid rgba(255,255,255,.4);
+        display: flex; align-items: center; justify-content: center;
+        color: #fff; font-size: clamp(13px, 4vw, 16px); font-weight: 800;
+        flex-shrink: 0;
+    }
+
+    /* ── LOADER / SKELETON ── */
+    .md-loader-wrap { padding: 20px 16px; display: flex; flex-direction: column; gap: 12px; }
+    .md-skeleton {
+        height: 100px; border-radius: 16px;
+        background: linear-gradient(90deg, var(--color-border) 25%, var(--color-surface) 50%, var(--color-border) 75%);
+        background-size: 200% 100%;
+        animation: md-shimmer 1.4s infinite;
+    }
+    @@keyframes md-shimmer {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+    }
+
+    /* ── SECTIONS ── */
+    .md-section { padding: clamp(12px, 4vw, 16px) clamp(12px, 4vw, 16px) 0; }
+    .md-card {
+        background: var(--color-surface);
+        border-radius: clamp(14px, 5vw, 20px);
+        border: 1px solid var(--color-border);
+        padding: clamp(12px, 4vw, 16px);
+        box-shadow: 0 2px 12px rgba(0,0,0,.06);
+        animation: md-fadein .35s ease both;
+    }
+    @@keyframes md-fadein {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .md-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .md-card-title { font-size: clamp(13px, 4vw, 15px); font-weight: 700; color: var(--color-text); margin: 0; }
+    .md-badge {
+        font-size: 11px; font-weight: 700; padding: 3px 8px;
+        border-radius: 20px; background: var(--color-primary-muted, rgba(99,102,241,.12));
+        color: var(--color-primary);
+    }
+    .md-sub { font-size: 11px; color: var(--color-text-tertiary); font-weight: 500; }
+    .md-empty { text-align: center; color: var(--color-text-tertiary); font-size: 13px; padding: 16px 0; }
+
+    /* ── KPI CARDS (horizontal scroll) ── */
+    .md-kpi-track {
+        display: flex;
+        gap: clamp(8px, 3vw, 12px);
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        padding: clamp(14px, 4vw, 20px) clamp(12px, 4vw, 16px) 8px;
+        margin: 0 -16px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .md-kpi-track::-webkit-scrollbar { display: none; }
+    .md-kpi-card {
+        min-width: clamp(130px, 42vw, 158px);
+        flex-shrink: 0;
+        border-radius: clamp(14px, 5vw, 20px);
+        padding: clamp(14px, 4.5vw, 18px) clamp(12px, 4vw, 16px);
+        position: relative;
+        overflow: hidden;
+        scroll-snap-align: start;
+        animation: md-fadein .35s ease both;
+        box-shadow: 0 6px 20px rgba(0,0,0,.12);
+    }
+    .md-kpi-label { font-size: clamp(9px, 2.8vw, 11px); font-weight: 600; color: rgba(255,255,255,.8); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+    .md-kpi-value { font-size: clamp(14px, 4.5vw, 17px); font-weight: 800; color: #fff; margin: 0; line-height: 1.1; }
+    .md-kpi-big { font-size: clamp(26px, 8vw, 32px); }
+    .md-kpi-icon { position: absolute; bottom: -6px; right: -6px; width: clamp(44px, 14vw, 56px); height: clamp(44px, 14vw, 56px); opacity: .4; }
+    .md-kpi-alert { animation: md-pulse 2s ease infinite; }
+    @@keyframes md-pulse {
+        0%, 100% { box-shadow: 0 6px 20px rgba(239,68,68,.25); }
+        50% { box-shadow: 0 8px 32px rgba(239,68,68,.55); }
+    }
+    .md-kpi-green { background: linear-gradient(135deg, #10b981, #059669); }
+    .md-kpi-blue  { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+    .md-kpi-violet{ background: linear-gradient(135deg, var(--color-primary), #7c3aed); }
+    .md-kpi-amber { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .md-kpi-red   { background: linear-gradient(135deg, #ef4444, #dc2626); }
+
+    /* ── SPARKLINE ── */
+    .md-sparkline { width: 100%; height: 80px; display: block; margin-bottom: 6px; overflow: visible; }
+    .md-spark-labels {
+        display: flex; justify-content: space-between;
+        font-size: 10px; color: var(--color-text-tertiary); font-weight: 500;
+        padding: 0 2px;
+    }
+
+    /* ── ORDER RING ── */
+    .md-status-ring-wrap {
+        display: flex;
+        align-items: center;
+        gap: clamp(12px, 5vw, 20px);
+        margin-bottom: 16px;
+        flex-wrap: wrap;
+    }
+    .md-ring-svg {
+        width: clamp(90px, 28vw, 120px);
+        height: clamp(90px, 28vw, 120px);
+        flex-shrink: 0;
+        transition: stroke-dasharray .8s ease;
+    }
+    circle { transition: stroke-dasharray .8s ease, stroke-dashoffset .8s ease; }
+    .md-ring-legend { display: flex; flex-direction: column; gap: 8px; }
+    .md-legend-item {
+        display: flex; align-items: center; gap: 8px;
+        font-size: 12px; color: var(--color-text-secondary);
+    }
+    .md-legend-item strong { color: var(--color-text); margin-left: auto; font-weight: 700; min-width: 24px; text-align: right; }
+    .md-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ── PROGRESS BARS (estado) ── */
+    .md-bars { display: flex; flex-direction: column; gap: 10px; }
+    .md-bar-row { display: flex; align-items: center; gap: 8px; }
+    .md-bar-label { font-size: clamp(10px, 2.8vw, 11px); color: var(--color-text-secondary); min-width: clamp(60px, 18vw, 72px); font-weight: 500; }
+    .md-bar-track { flex: 1; height: 8px; background: var(--color-border); border-radius: 99px; overflow: hidden; }
+    .md-bar-fill { height: 100%; border-radius: 99px; transition: width .9s cubic-bezier(.34,1.56,.64,1); }
+    .md-bar-pct { font-size: 11px; font-weight: 700; color: var(--color-text-tertiary); min-width: 30px; text-align: right; }
+
+    /* ── TOP PRODUCTS ── */
+    .md-top-list { display: flex; flex-direction: column; gap: 14px; }
+    .md-top-row {
+        display: flex; align-items: flex-start; gap: 10px;
+        animation: md-fadein .4s ease both;
+    }
+    .md-top-rank {
+        width: 26px; height: 26px; border-radius: 50%;
+        background: var(--color-primary-muted, rgba(99,102,241,.12));
+        color: var(--color-primary); font-size: 11px; font-weight: 800;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0; margin-top: 2px;
+    }
+    .md-top-info { flex: 1; min-width: 0; }
+    .md-top-name { display: block; font-size: 13px; font-weight: 700; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .md-top-qty { display: block; font-size: 10px; color: var(--color-text-tertiary); margin: 2px 0 5px; }
+    .md-top-bar-track { height: 5px; background: var(--color-border); border-radius: 99px; overflow: hidden; }
+    .md-top-bar-fill {
+        height: 100%; border-radius: 99px;
+        background: linear-gradient(90deg, var(--color-primary), #6366f1);
+        transition: width .9s cubic-bezier(.34,1.56,.64,1);
+    }
+    .md-top-amount { font-size: 12px; font-weight: 700; color: var(--color-text); white-space: nowrap; }
+
+    /* ── BAR CHART 12 MESES ── */
+    .md-bar-chart {
+        display: flex; align-items: flex-end; gap: 6px;
+        height: 96px; padding: 8px 0 0;
+        overflow-x: auto; scrollbar-width: none;
+    }
+    .md-bar-chart::-webkit-scrollbar { display: none; }
+    .md-bc-col { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 24px; flex: 1; }
+    .md-bc-bar {
+        width: 100%; border-radius: 6px 6px 2px 2px;
+        background: linear-gradient(180deg, var(--color-primary), rgba(99,102,241,.4));
+        min-height: 4px;
+        transition: height .8s cubic-bezier(.34,1.56,.64,1);
+        animation: md-grow .8s ease both;
+    }
+    @@keyframes md-grow {
+        from { transform: scaleY(0); transform-origin: bottom; }
+        to { transform: scaleY(1); transform-origin: bottom; }
+    }
+    .md-bc-label { font-size: 8px; color: var(--color-text-tertiary); font-weight: 600; text-transform: uppercase; }
+
+    /* ── REFRESH ── */
+    .md-refresh-area { padding: 16px; display: flex; justify-content: center; }
+    .md-refresh-btn {
+        display: flex; align-items: center; gap: 8px;
+        background: var(--color-surface); border: 1px solid var(--color-border);
+        color: var(--color-text-secondary); padding: 12px 24px;
+        border-radius: 99px; font-size: 13px; font-weight: 600;
+        cursor: pointer; transition: background .18s, transform .15s;
+        box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    }
+    .md-refresh-btn svg { width: 16px; height: 16px; }
+    .md-refresh-btn:active { transform: scale(.95); }
+    .md-spinning svg { animation: md-spin .8s linear infinite; }
+    @@keyframes md-spin { to { transform: rotate(360deg); } }
+</style>
+
+@code {
+    private bool esMovil => DeviceInfo.Current.Idiom == DeviceIdiom.Phone;
+    private bool cargando = true;
+    private bool refrescando = false;
+    private ResumenDashboard resumen = new();
+    private GraficasDashboard graficas = new();
+    private List<PuntoSerie> ingresos7 = new();
+    private double trend7 = 0;
+
+    private int totalOrdenes => resumen.OrdenenesPendientes + resumen.OrdenesEnProceso + resumen.OrdenesCompletadas;
+
+    private const double Circunferencia = 2 * Math.PI * 46;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!esMovil)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        refrescando = true;
+        StateHasChanged();
+        try
+        {
+            var tareaResumen = DashboardService.ObtenerResumenAsync();
+            var tareaGraficas = DashboardService.ObtenerGraficasAsync();
+            var tareaIngresos7 = DashboardService.ObtenerIngresosUltimosDiasAsync(7);
+            await Task.WhenAll(tareaResumen, tareaGraficas, tareaIngresos7);
+            resumen = await tareaResumen;
+            graficas = await tareaGraficas;
+            ingresos7 = (await tareaIngresos7).ToList();
+            CalcularTrend();
+        }
+        finally
+        {
+            cargando = false;
+            refrescando = false;
+        }
+    }
+
+    private void CalcularTrend()
+    {
+        if (ingresos7.Count < 2) { trend7 = 0; return; }
+        var mitad = ingresos7.Count / 2;
+        var primera = ingresos7.Take(mitad).Average(d => (double)d.Valor);
+        var segunda = ingresos7.Skip(mitad).Average(d => (double)d.Valor);
+        if (primera == 0) { trend7 = 0; return; }
+        trend7 = (segunda - primera) / primera * 100;
+    }
+
+    private string GenerarPolyline(List<PuntoSerie> datos, double w, double h)
+    {
+        if (datos.Count < 2) return "";
+        var max = (double)datos.Max(d => d.Valor);
+        if (max == 0) max = 1;
+        var min = (double)datos.Min(d => d.Valor);
+        var range = max - min == 0 ? 1 : max - min;
+        var step = w / (datos.Count - 1);
+        return string.Join(" ", datos.Select((d, i) =>
+            $"{(i * step).ToString("F1", CultureInfo.InvariantCulture)},{(h - ((double)d.Valor - min) / range * (h - 10) - 4).ToString("F1", CultureInfo.InvariantCulture)}"));
+    }
+
+    private string GenerarArea(List<PuntoSerie> datos, double w, double h)
+    {
+        if (datos.Count < 2) return "";
+        var pts = GenerarPolyline(datos, w, h);
+        var lastX = ((datos.Count - 1) * w / (datos.Count - 1)).ToString("F1", CultureInfo.InvariantCulture);
+        return $"M {pts.Split(' ')[0]} L {string.Join(" L ", pts.Split(' ').Skip(1))} L {lastX},{h.ToString("F1", CultureInfo.InvariantCulture)} L 0,{h.ToString("F1", CultureInfo.InvariantCulture)} Z";
+    }
+
+    private record Punto(double X, double Y);
+    private List<Punto> ObtenerPuntos(List<PuntoSerie> datos, double w, double h)
+    {
+        if (datos.Count < 2) return new();
+        var max = (double)datos.Max(d => d.Valor);
+        if (max == 0) max = 1;
+        var min = (double)datos.Min(d => d.Valor);
+        var range = max - min == 0 ? 1 : max - min;
+        var step = w / (datos.Count - 1);
+        return datos.Select((d, i) => new Punto(
+            i * step,
+            h - ((double)d.Valor - min) / range * (h - 10) - 4
+        )).ToList();
+    }
+
+    private double Arco(int valor, int total) =>
+        total == 0 ? 0 : (double)valor / total * Circunferencia;
+
+    private double Pct(int valor, int total) =>
+        total == 0 ? 0 : Math.Round((double)valor / total * 100, 1);
+
+    private string FormatCOP(decimal valor)
+    {
+        if (valor >= 1_000_000) return $"${(valor / 1_000_000):F1}M";
+        if (valor >= 1_000) return $"${(valor / 1_000):F0}K";
+        return valor.ToString("C0", new CultureInfo("es-CO"));
+    }
+
+    private string Saludo
+    {
+        get
+        {
+            var h = DateTime.Now.Hour;
+            return h < 12 ? "Buenos días" : h < 18 ? "Buenas tardes" : "Buenas noches";
+        }
+    }
+
+    private string Iniciales
+    {
+        get
+        {
+            var u = GlobalState.UsuarioActual;
+            if (u is null) return "?";
+            var a = u.PrimerNombre?.Length > 0 ? u.PrimerNombre[0].ToString().ToUpper() : "";
+            var b = u.PrimerApellido?.Length > 0 ? u.PrimerApellido[0].ToString().ToUpper() : "";
+            return $"{a}{b}";
+        }
+    }
+}

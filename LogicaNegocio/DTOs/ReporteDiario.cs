@@ -62,6 +62,9 @@ namespace LogicaNegocio.DTOs
         [JsonPropertyName("nombre")]
         public string Nombre { get; set; } = "";
 
+        [JsonPropertyName("variante")]
+        public string Variante { get; set; } = "";
+
         [JsonPropertyName("cantidad_total")]
         public int CantidadTotal { get; set; }
 

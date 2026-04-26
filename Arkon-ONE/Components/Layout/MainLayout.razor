@@ -15,23 +15,39 @@
 }
 else if (GlobalState.UsuarioActual != null)
 {
-    <div class="page">
-        <div class="" style="position: fixed; left: 0; top: 0; z-index: 100;">
-            <NavMenu />
+    @if (esMovil)
+    {
+        <!-- Layout móvil: sin sidebar ni header de escritorio -->
+        <div class="layout-movil">
+            @Body
         </div>
-        <div class="" style="position: fixed; top: 0; left: 50px; right: 0; z-index: 100;">
-            <Header_/>
-        </div>
-        <main>
-            <div class="top-row ">
-                <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+        <BottomNavMovil />
+    }
+    else
+    {
+        <div class="page">
+            <div style="position: fixed; left: 0; top: 0; z-index: 100;">
+                <NavMenu />
             </div>
+            <div style="position: fixed; top: 0; left: var(--sidebar-w, 50px); right: 0; z-index: 100;">
+                <Header_/>
+            </div>
+            <main>
+                <article class="content" style="padding-left: var(--sidebar-w, 50px); padding-top: 10px;">
+                    @Body
+                </article>
+            </main>
+        </div>
+    }
 
-            <article class="content" style="padding-left: 50px; padding-top: 10px;">
-                @Body
-            </article>
-        </main>
-    </div>
+    <style>
+        .layout-movil {
+            min-height: 100dvh;
+            background: var(--color-bg);
+            padding-bottom: calc(var(--bnav-h, 64px) + env(safe-area-inset-bottom, 0px));
+            overflow-x: hidden;
+        }
+    </style>
 }
 else
 {
@@ -41,6 +57,8 @@ else
 }
 
 @code {
+    private bool esMovil => DeviceInfo.Current.Idiom == DeviceIdiom.Phone;
+
     private bool esRutaAuth =>
         NavigationManager.Uri.Contains("/login",       StringComparison.OrdinalIgnoreCase) ||
         NavigationManager.Uri.Contains("/registro",    StringComparison.OrdinalIgnoreCase) ||
@@ -85,7 +103,7 @@ else
         if (GlobalState.UsuarioActual != null && !esRutaAuth)
         {
             var userId = GlobalState.UsuarioActual.Id;
-            var pin = Preferences.Get($"pin_caja_{userId}", "");
+            var pin = await SecureStorage.Default.GetAsync($"pin_caja_{userId}") ?? "";
             if (string.IsNullOrEmpty(pin))
             {
                 NavigationManager.NavigateTo("/pin-setup");

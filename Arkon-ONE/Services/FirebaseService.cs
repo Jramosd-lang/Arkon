@@ -18,14 +18,14 @@ namespace Arkon_ONE.Services
     {
         public bool EstaConfigurado()
         {
-            var url = Preferences.Get("firebase_db_url", "").Trim();
+            var url = SecureStorage.Default.GetAsync("firebase_db_url").Result ?? Preferences.Get("firebase_db_url", "");
             return !string.IsNullOrEmpty(url) && url.StartsWith("https://");
         }
 
         public async Task<bool> EnviarReporteDiarioAsync(ReporteDiario reporte)
         {
-            var baseUrl = Preferences.Get("firebase_db_url", "").Trim().TrimEnd('/');
-            var secret  = Preferences.Get("firebase_db_secret", "").Trim();
+            var baseUrl = (await SecureStorage.Default.GetAsync("firebase_db_url") ?? Preferences.Get("firebase_db_url", "")).Trim().TrimEnd('/');
+            var secret  = (await SecureStorage.Default.GetAsync("firebase_db_secret") ?? Preferences.Get("firebase_db_secret", "")).Trim();
 
             if (string.IsNullOrEmpty(baseUrl)) return false;
 

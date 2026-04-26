@@ -437,9 +437,9 @@
         cargando = false;
     }
 
-    private List<(string, string, string, string)> GetMetricasStats()
+    private List<(string, string, string?, string?)> GetMetricasStats()
     {
-        var stats = new List<(string, string, string, string)>();
+        var stats = new List<(string, string, string?, string?)>();
         stats.Add(("Ingresos Hoy", "$" + (resumen?.IngresosHoy.ToString("N0") ?? "0"), null, null));
         stats.Add(("Ingresos del Mes", "$" + (resumen?.IngresosMes.ToString("N0") ?? "0"), (resumen?.OrdenesMes ?? 0) + " órdenes", null));
         stats.Add(("Clientes Activos", (resumen?.ClientesActivos ?? 0).ToString(), null, null));

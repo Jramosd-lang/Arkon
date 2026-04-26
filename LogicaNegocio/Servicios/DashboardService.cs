@@ -1,4 +1,5 @@
 using AccesoDatos.Contexto;
+using LogicaNegocio.Constantes;
 using LogicaNegocio.DTOs;
 using LogicaNegocio.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -9,11 +10,8 @@ namespace LogicaNegocio.Servicios
     {
         private readonly SistemaGestionContext _context;
 
-        // Estados que cuentan como "venta realizada" a efectos de ingresos
-        private static readonly string[] EstadosVendidos = new[] { "entregado", "completado" };
-
-        // Tipos de orden que son ventas reales (excluye cotizaciones)
-        private static readonly string[] TiposVenta = new[] { "venta", "encargo" };
+        private static readonly string[] EstadosVendidos = new[] { EstadoOrden.Entregado, EstadoOrden.Completado };
+        private static readonly string[] TiposVenta      = new[] { TipoOrden.Venta, TipoOrden.Encargo };
 
         public DashboardService(SistemaGestionContext context)
         {
@@ -48,20 +46,20 @@ namespace LogicaNegocio.Servicios
             var ordenesMes = totalesMes.Count;
 
             var clientesActivos = await _context.Clientes
-                .CountAsync(c => c.Estado == "activo");
+                .CountAsync(c => c.Estado == Estado.Activo);
 
             var productosActivos = await _context.Productos
-                .CountAsync(p => p.Estado == "activo" && p.FechaEliminacion == null);
+                .CountAsync(p => p.Estado == Estado.Activo && p.FechaEliminacion == null);
 
             var productosBajoStock = await _context.ExistenciasInventario
                 .CountAsync(e => e.StockMinimo.HasValue
                               && e.CantidadDisponible <= e.StockMinimo.Value);
 
             var ordenesPendientes = await _context.OrdenesTrabajo
-                .CountAsync(o => o.Estado == "pendiente" && TiposVenta.Contains(o.TipoOrden));
+                .CountAsync(o => o.Estado == EstadoOrden.Pendiente && TiposVenta.Contains(o.TipoOrden));
 
             var ordenesEnProceso = await _context.OrdenesTrabajo
-                .CountAsync(o => o.Estado == "en_proceso" && TiposVenta.Contains(o.TipoOrden));
+                .CountAsync(o => o.Estado == EstadoOrden.EnProceso && TiposVenta.Contains(o.TipoOrden));
 
             var ordenesCompletadas = await _context.OrdenesTrabajo
                 .CountAsync(o => EstadosVendidos.Contains(o.Estado) && TiposVenta.Contains(o.TipoOrden));
@@ -90,7 +88,9 @@ namespace LogicaNegocio.Servicios
             var inicioMes = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
 
             var ordenesMes = await _context.OrdenesTrabajo
-                .Where(o => o.FechaCreacion >= inicioMes && TiposVenta.Contains(o.TipoOrden))
+                .Where(o => o.FechaCreacion >= inicioMes
+                         && TiposVenta.Contains(o.TipoOrden)
+                         && o.Estado != EstadoOrden.Cancelado)
                 .Select(o => new { o.TipoOrden, o.Prioridad })
                 .ToListAsync();
 

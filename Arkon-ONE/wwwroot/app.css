@@ -1,12 +1,36 @@
 /* app.css — NavMenu + global component styles using CSS tokens */
 
+/* ── SAFE AREA & VIEWPORT ── */
+:root {
+    --sidebar-w: 50px;
+    --header-h: 60px;
+    --bnav-h: 64px;
+    --touch-min: 44px;
+    --pad-page-x: clamp(12px, 4vw, var(--space-6, 24px));
+    --pad-page-top: 5rem;
+}
+
+/* Prevent horizontal scroll globally */
+html, body {
+    overflow-x: hidden;
+    max-width: 100vw;
+}
+
+/* Safe area for notch/home-indicator (iOS & Android) */
+@supports (padding: max(0px)) {
+    .bnav-safe {
+        padding-bottom: max(0px, env(safe-area-inset-bottom));
+    }
+}
+
+/* ── NAV LINKS (sidebar) ── */
 nav a {
     display: flex;
     justify-content: center;
     align-items: center;
     color: var(--color-text-secondary);
-    width: 40px;
-    height: 40px;
+    width: var(--touch-min);
+    height: var(--touch-min);
     border-radius: var(--radius-md);
 }
 
@@ -55,8 +79,62 @@ nav a {
     opacity: 1;
 }
 
-/* Active NavLink highlight (Blazor adds .active class) */
+/* Active NavLink highlight */
 a.active.icon-menu {
     background-color: var(--color-primary-muted);
     color: var(--color-primary);
+}
+
+/* ── RESPONSIVE UTILITIES ── */
+
+/* Overflow-x wrapper for tables on mobile */
+.table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+}
+
+/* Modal responsive */
+.modal-responsive {
+    max-width: min(90vw, 48rem);
+    width: 100%;
+}
+
+/* Form grids responsive — tablets */
+@media (max-width: 900px) {
+    .form-grid-2,
+    .form-grid-3 {
+        grid-template-columns: 1fr 1fr !important;
+    }
+}
+
+/* Form grids responsive — phones */
+@media (max-width: 600px) {
+    .form-grid-2,
+    .form-grid-3 {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* Increase touch targets on mobile */
+    nav a {
+        width: 44px;
+        height: 44px;
+    }
+
+    /* Improve readability on small screens */
+    .cfg-body {
+        padding-left: var(--pad-page-x) !important;
+        padding-right: var(--pad-page-x) !important;
+    }
+}
+
+/* ── DESKTOP LAYOUT HELPERS ── */
+.content-desktop {
+    padding-left: var(--sidebar-w);
+    padding-top: var(--header-h);
+}
+
+/* ── PRINT ── */
+@media print {
+    .bnav, nav { display: none !important; }
 }

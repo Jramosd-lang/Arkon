@@ -5,163 +5,191 @@
 @inject IUsuarioService UsuarioService
 @inject GlobalState GlobalState
 @inject NavigationManager NavigationManager
+@inject IJSRuntime JS
 
 <style>
-    /* Estilo coherente con la aplicación base */
     .auth-layout {
         min-height: 100vh;
         width: 100%;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #f2f4f6;
-        font-family: 'Inter', sans-serif;
+        background: var(--color-bg);
+        font-family: var(--font-family);
         padding: 1rem;
         position: relative;
         overflow: hidden;
+        transition: background .18s;
     }
 
-    /* Pequeño detalle animado sutil en el fondo para mantener wow-factor sin salir del estilo */
     .auth-layout::before {
         content: "";
         position: absolute;
         top: -20%; left: -10%;
         width: 60%; height: 60%;
-        background: radial-gradient(circle, rgba(0,77,94,0.05) 0%, rgba(242,244,246,0) 70%);
+        background: radial-gradient(circle, var(--color-primary-subtle) 0%, transparent 70%);
         border-radius: 50%;
         animation: floatBg 12s infinite alternate ease-in-out;
+        pointer-events: none;
     }
 
     @@keyframes floatBg {
-        0% { transform: translateY(0) scale(1); }
+        0%   { transform: translateY(0)    scale(1);   }
         100% { transform: translateY(30px) scale(1.1); }
     }
 
     .auth-card {
-        background: #ffffff;
-        border: 1px solid rgba(0,77,94,0.08);
-        border-radius: 1rem;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
         padding: 2.5rem;
         width: 100%;
         max-width: 420px;
-        box-shadow: 0 10px 30px -10px rgba(0,0,0,0.08);
+        box-shadow: var(--shadow-lg);
         z-index: 1;
-        /* Entry Animation */
         opacity: 0;
         transform: translateY(20px);
         animation: cardEnter 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        position: relative;
     }
 
     @@keyframes cardEnter {
         100% { opacity: 1; transform: translateY(0); }
     }
 
+    .auth-theme-btn {
+        position: absolute;
+        top: 1rem; right: 1rem;
+        background: var(--color-bg);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-sm);
+        width: 32px; height: 32px;
+        display: flex; align-items: center; justify-content: center;
+        cursor: pointer;
+        color: var(--color-text-secondary);
+        transition: background .15s, color .15s;
+    }
+    .auth-theme-btn:hover { background: var(--color-primary-muted); color: var(--color-primary); }
+
+    .auth-logo {
+        display: flex; align-items: center; justify-content: center;
+        margin-bottom: 1.25rem;
+    }
+    .auth-logo img { width: 48px; height: 48px; object-fit: contain; }
+
     .auth-title {
-        color: #004d5e;
-        font-size: 2rem;
+        color: var(--color-primary);
+        font-size: var(--font-size-2xl);
         font-weight: 800;
         text-align: center;
-        margin-bottom: 0.5rem;
-        font-family: 'Manrope', sans-serif;
+        margin-bottom: 0.25rem;
         letter-spacing: -0.025em;
     }
 
     .auth-subtitle {
-        color: #70787e;
-        font-size: 0.875rem;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
         text-align: center;
         margin-bottom: 2rem;
     }
 
-    .input-group {
+    .auth-input-group {
         margin-bottom: 1.25rem;
     }
 
-    .input-group label {
+    .auth-input-group label {
         display: block;
-        color: #3f484d;
-        font-size: 0.625rem;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         margin-bottom: 0.375rem;
     }
 
-    .input-group input {
+    .auth-input-group input {
         width: 100%;
         padding: 0.75rem 1rem;
-        background: #f7f9fb;
-        border: 1px solid #e0e3e5;
-        border-radius: 0.5rem;
-        color: #191c1e;
+        background: var(--color-bg);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-sm);
+        color: var(--color-text);
         font-size: 0.9375rem;
+        font-family: var(--font-family);
         transition: all 0.2s;
         outline: none;
     }
 
-    .input-group input:focus {
-        border-color: #004d5e;
-        box-shadow: 0 0 0 3px rgba(0, 77, 94, 0.1);
-        background: #ffffff;
+    .auth-input-group input:focus {
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 3px var(--color-primary-muted);
+        background: var(--color-surface);
     }
 
     .btn-auth {
         width: 100%;
         padding: 0.875rem;
-        background: linear-gradient(135deg, #004d5e, #13677b);
+        background: var(--color-primary);
         color: #ffffff;
         border: none;
-        border-radius: 0.5rem;
-        font-size: 0.9375rem;
+        border-radius: var(--radius-sm);
+        font-size: var(--font-size-md);
         font-weight: 700;
+        font-family: var(--font-family);
         cursor: pointer;
-        transition: transform 0.2s, box-shadow 0.2s;
-        box-shadow: 0 4px 12px rgba(0, 77, 94, 0.25);
+        transition: opacity .15s, transform .15s;
+        box-shadow: var(--shadow-md);
         margin-top: 1rem;
     }
-
-    .btn-auth:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(0, 77, 94, 0.35);
-    }
-
-    .btn-auth:active {
-        transform: translateY(0);
-    }
+    .btn-auth:hover:not(:disabled) { opacity: .88; transform: translateY(-1px); }
+    .btn-auth:active  { transform: translateY(0); }
+    .btn-auth:disabled { opacity: .6; cursor: wait; }
 
     .auth-link {
-        color: #004d5e;
+        color: var(--color-primary);
         text-decoration: none;
         font-weight: 700;
-        transition: color 0.2s;
+        transition: opacity .15s;
     }
-
-    .auth-link:hover {
-        color: #13677b;
-        text-decoration: underline;
-    }
+    .auth-link:hover { opacity: .75; text-decoration: underline; }
 
     .auth-error {
-        background: #ffebee;
-        border-left: 4px solid #ba1a1a;
-        color: #ba1a1a;
+        background: var(--color-primary-muted);
+        border-left: 4px solid var(--color-danger);
+        color: var(--color-danger);
         padding: 0.75rem 1rem;
-        border-radius: 0.375rem;
-        font-size: 0.875rem;
+        border-radius: var(--radius-sm);
+        font-size: var(--font-size-sm);
         font-weight: 600;
         margin-bottom: 1.25rem;
         animation: errorShake 0.4s ease-in-out;
     }
 
     @@keyframes errorShake {
-        0%, 100% { transform: translateX(0); }
-        25% { transform: translateX(-4px); }
-        75% { transform: translateX(4px); }
+        0%, 100% { transform: translateX(0);  }
+        25%       { transform: translateX(-4px); }
+        75%       { transform: translateX(4px);  }
     }
 </style>
 
 <div class="auth-layout">
     <div class="auth-card">
+
+        <button class="auth-theme-btn" @onclick="ToggleTema" title="Cambiar tema">
+            @if (temaOscuro)
+            {
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            }
+            else
+            {
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            }
+        </button>
+
+        <div class="auth-logo">
+            <img src="/images/logo.png" alt="Arkon" onerror="this.style.display='none'" />
+        </div>
+
         <h1 class="auth-title">Bienvenido</h1>
         <p class="auth-subtitle">Inicia sesión en Arkon-ONE</p>
 
@@ -173,12 +201,12 @@
         <EditForm Model="loginModel" OnValidSubmit="ProcesarLogin">
             <DataAnnotationsValidator />
 
-            <div class="input-group">
+            <div class="auth-input-group">
                 <label>Correo Electrónico</label>
                 <InputText @bind-Value="loginModel.Correo" type="email" placeholder="usuario@empresa.com" required />
             </div>
 
-            <div class="input-group">
+            <div class="auth-input-group">
                 <label>Contraseña</label>
                 <InputText @bind-Value="loginModel.Contrasena" type="password" placeholder="••••••••" required />
             </div>
@@ -188,7 +216,7 @@
             </button>
         </EditForm>
 
-        <p style="text-align:center; color:#94a3b8; font-size:0.875rem; margin-top:2rem;">
+        <p style="text-align:center; color:var(--color-text-tertiary); font-size:var(--font-size-sm); margin-top:2rem;">
             ¿No tienes cuenta? <a href="/registro" class="auth-link">Regístrate aquí</a>
         </p>
     </div>
@@ -198,14 +226,28 @@
     private LoginModel loginModel = new();
     private bool procesando = false;
     private string errorMessage = "";
+    private bool temaOscuro = false;
 
     protected override void OnInitialized()
     {
-        // If already logged in, redirect
         if (GlobalState.UsuarioActual != null)
-        {
             NavigationManager.NavigateTo("/");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var tema = await JS.InvokeAsync<string>("getArkonTheme");
+            temaOscuro = tema == "dark";
+            StateHasChanged();
         }
+    }
+
+    private async Task ToggleTema()
+    {
+        var siguiente = await JS.InvokeAsync<string>("toggleArkonTheme");
+        temaOscuro = siguiente == "dark";
     }
 
     private async Task ProcesarLogin()

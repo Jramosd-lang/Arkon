@@ -12,7 +12,23 @@
       "Bash(cmd /c \"dir /s /b %LOCALAPPDATA%\\\\arkon_one.db & dir /s /b %APPDATA%\\\\arkon_one.db & dir /s /b %LOCALAPPDATA%\\\\Packages\\\\*arkon* 2>nul\")",
       "Bash(cmd /c \"dir /s /b C:\\\\arkon_one.db C:\\\\Users\\\\jr10p\\\\arkon_one.db 2>nul & dir /s /b C:\\\\Users\\\\jr10p\\\\AppData\\\\Local\\\\Packages 2>nul | findstr /i arkon\")",
       "Bash(cmd /c \"where /r C:\\\\Users\\\\jr10p arkon_one.db 2>nul\")",
-      "Bash(git checkout *)"
+      "Bash(git checkout *)",
+      "Bash(dotnet list *)",
+      "Bash(dotnet nuget *)",
+      "Bash(dotnet publish *)",
+      "Bash(echo \"EXIT:$?\")",
+      "Bash(dotnet package *)",
+      "Bash(curl -s \"https://api.nuget.org/v3-flatcontainer/sqlitepclraw.bundle_e_sqlite3/index.json\")",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(sorted\\(d['versions']\\)[-5:]\\)\")",
+      "Bash(curl -s \"https://api.nuget.org/v3-flatcontainer/system.linq.dynamic.core/index.json\")",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); v=[x for x in d['versions'] if not 'pre' in x.lower\\(\\)]; print\\(sorted\\(v\\)[-5:]\\)\")",
+      "Bash(curl -s \"https://api.nuget.org/v3-flatcontainer/radzen.blazor/index.json\")",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); v=[x for x in d['versions'] if not 'pre' in x.lower\\(\\)]; print\\(sorted\\(v\\)[-3:]\\)\")",
+      "Bash(python skills/ui-ux-pro-max/scripts/search.py \"ERP management tool industrial minimal dark mobile\" --design-system -p \"Arkon-ONE\" -f markdown)",
+      "Bash(python3 skills/ui-ux-pro-max/scripts/search.py \"ERP management tool industrial minimal dark mobile\" --design-system -p \"Arkon-ONE\" -f markdown)",
+      "Read(//c/Users/jr10p/.claude/skills/ui-ux-pro-max/**)",
+      "Bash(python \"C:/Users/jr10p/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"ERP management tool industrial minimal dark mobile\" --design-system -p \"Arkon-ONE\" -f markdown)",
+      "Bash(python \"C:/Users/jr10p/src/ui-ux-pro-max/scripts/search.py\" \"ERP management tool industrial minimal dark mobile\" --design-system -p \"Arkon-ONE\" -f markdown)"
     ]
   }
 }

@@ -1,4 +1,6 @@
 @page "/pedidos"
+@using AccesoDatos.Contexto
+@using Microsoft.EntityFrameworkCore
 @inject IProductoService ProductoService
 @inject IClienteService ClienteService
 @inject ICategoriaService CategoriaService
@@ -7,6 +9,7 @@
 @inject IInventarioService InventarioService
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
 @inject IJSRuntime JS
+@inject SistemaGestionContext Db
 
 <style>
     /* Layout POS */
@@ -22,9 +25,18 @@
         .pos-toggle { display:flex; position:fixed; bottom:var(--space-6); right:var(--space-6); width:3.5rem; height:3.5rem; border-radius:50%; background:var(--color-primary); color:#fff; border:none; box-shadow:0 4px 12px rgba(0,77,94,.35); align-items:center; justify-content:center; cursor:pointer; z-index:10; }
         .pos-badge { position:absolute; top:-4px; right:-4px; background:var(--color-danger); color:#fff; font-size:var(--font-size-xs); font-weight:700; min-width:18px; height:18px; border-radius:9px; display:flex; align-items:center; justify-content:center; padding:0 4px; }
     }
-    @@media (max-width: 600px) {
-        .prod-grid { grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:var(--space-3); }
+    @@media (max-width: 768px) {
+        .pos-root { padding-top:3.5rem; }
+        .prod-grid { grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:var(--space-3); }
         .pos-main { padding:var(--space-3); }
+        .pos-title { font-size:var(--font-size-xl); }
+        .pos-toolbar { gap:var(--space-2); }
+        .pos-toggle { bottom:var(--space-4); right:var(--space-4); width:3rem; height:3rem; }
+    }
+    @@media (max-width: 480px) {
+        .prod-grid { grid-template-columns:repeat(2, 1fr); gap:var(--space-2); }
+        .pos-main { padding:var(--space-2); }
+        .prod-card { padding:var(--space-3); gap:var(--space-2); }
     }
 
     /* Header */
@@ -120,6 +132,37 @@
         .fac-overlay { background:none; position:absolute; }
         .fac-actions { display:none !important; }
     }
+
+    /* ─── Constructor prenda personalizada ─── */
+    .btn-constr { padding:0 var(--space-3); height:var(--height-input); background:var(--color-success); color:#fff; border:none; border-radius:var(--radius-sm); font-weight:700; font-size:var(--font-size-sm); cursor:pointer; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+    .btn-constr:hover { opacity:.88; }
+    .cnstr-overlay { position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; z-index:400; padding:var(--space-4); }
+    .cnstr-modal { background:var(--color-surface); border-radius:var(--radius-lg); width:100%; max-width:860px; max-height:92vh; overflow:hidden; display:flex; flex-direction:column; box-shadow:var(--shadow-lg); }
+    .cnstr-hdr { display:flex; justify-content:space-between; align-items:center; padding:var(--space-4) var(--space-6); border-bottom:1px solid var(--color-border); flex-shrink:0; }
+    .cnstr-hdr h2 { font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); margin:0; }
+    .cnstr-body { display:grid; grid-template-columns:1fr 1fr; flex:1; min-height:0; overflow:hidden; }
+    .cnstr-left { padding:var(--space-5); overflow-y:auto; border-right:1px solid var(--color-border); display:flex; flex-direction:column; gap:var(--space-4); }
+    .cnstr-right { padding:var(--space-5); overflow-y:auto; background:var(--color-bg); display:flex; flex-direction:column; align-items:center; gap:var(--space-3); }
+    .cnstr-sec-lbl { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--color-text-secondary); margin:0 0 var(--space-2); display:block; }
+    .cnstr-tipo-row { display:flex; gap:var(--space-2); flex-wrap:wrap; }
+    .cnstr-tipo-btn { padding:var(--space-2) var(--space-3); border:1.5px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-surface); color:var(--color-text); cursor:pointer; font-weight:600; font-size:var(--font-size-sm); transition:all .15s; }
+    .cnstr-tipo-btn.active { border-color:var(--color-primary); background:var(--color-primary-muted); color:var(--color-primary); }
+    .cnstr-swatches { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .cnstr-swatch { width:26px; height:26px; border-radius:50%; cursor:pointer; border:2.5px solid transparent; box-shadow:0 1px 3px rgba(0,0,0,.2); transition:transform .1s; flex-shrink:0; }
+    .cnstr-swatch.active { border-color:var(--color-primary); transform:scale(1.3); }
+    .cnstr-slot { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3); display:flex; flex-direction:column; gap:var(--space-2); }
+    .cnstr-slot-hdr { font-size:var(--font-size-xs); font-weight:700; color:var(--color-primary); text-transform:uppercase; margin:0; }
+    .cnstr-img-prev { max-width:100%; max-height:60px; border-radius:var(--radius-sm); object-fit:contain; margin-top:var(--space-1); }
+    .cnstr-footer { padding:var(--space-4) var(--space-5); border-top:1px solid var(--color-border); display:flex; justify-content:flex-end; gap:var(--space-3); align-items:center; flex-shrink:0; }
+    .cnstr-prenda-svg { max-width:210px; width:100%; }
+    .cnstr-preview-lbl { font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); }
+    .cnstr-zone-legend { display:flex; flex-direction:column; gap:4px; width:100%; max-width:210px; }
+    .cnstr-zone-row { display:flex; align-items:center; gap:8px; font-size:var(--font-size-xs); color:var(--color-text-secondary); }
+    @@media (max-width:680px) {
+        .cnstr-body { grid-template-columns:1fr; overflow:visible; }
+        .cnstr-modal { max-height:none; height:100%; border-radius:0; overflow-y:auto; }
+        .cnstr-right { border-top:1px solid var(--color-border); }
+    }
 </style>
 
 <div class="pos-root">
@@ -143,6 +186,10 @@
                             TextProperty="Nombre"
                             ValueProperty="Id"
                             Style="min-width:180px; height:var(--height-input);" />
+            <button class="btn-constr" @onclick="AbrirConstructor" title="Crear prenda bordada personalizada">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Prenda personalizada
+            </button>
         </div>
 
         @if (cargando)
@@ -436,16 +483,27 @@
     <div class="fac-overlay" @onclick="CerrarFactura">
         <div class="fac-modal" @onclick:stopPropagation="true" id="fac-print-area">
 
-            @* Cabecera empresa *@
+            @* Cabecera empresa + sede *@
             <div class="fac-hdr">
                 <div>
                     <h1 class="fac-empresa">@(facturaEmpresa?.Nombre ?? "Arkon ONE")</h1>
                     @if (!string.IsNullOrEmpty(facturaEmpresa?.Nit))
                     { <p class="fac-sub">NIT: @facturaEmpresa.Nit</p> }
-                    @if (!string.IsNullOrEmpty(facturaEmpresa?.Direccion))
-                    { <p class="fac-sub">@facturaEmpresa.Direccion@(!string.IsNullOrEmpty(facturaEmpresa.Ciudad) ? " — " + facturaEmpresa.Ciudad : "")</p> }
-                    @if (!string.IsNullOrEmpty(facturaEmpresa?.Telefono))
-                    { <p class="fac-sub">Tel: @facturaEmpresa.Telefono</p> }
+                    @if (facturaSede != null)
+                    {
+                        <p class="fac-sub" style="font-weight:700;">📍 Sede: @facturaSede.Nombre</p>
+                        @if (facturaSede.Direccion != null)
+                        {
+                            var dir = facturaSede.Direccion;
+                            <p class="fac-sub">@dir.Linea1@(!string.IsNullOrEmpty(dir.Barrio) ? ", " + dir.Barrio : "")@(dir.Ciudad != null ? " — " + dir.Ciudad.Nombre : "")</p>
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(facturaEmpresa?.Direccion))
+                    {
+                        <p class="fac-sub">@facturaEmpresa.Direccion@(!string.IsNullOrEmpty(facturaEmpresa.Ciudad) ? " — " + facturaEmpresa.Ciudad : "")</p>
+                        @if (!string.IsNullOrEmpty(facturaEmpresa?.Telefono))
+                        { <p class="fac-sub">Tel: @facturaEmpresa.Telefono</p> }
+                    }
                 </div>
                 <div style="text-align:right;">
                     <p class="fac-tipo">@(facturaOrden.TipoOrden == "encargo" ? "ENCARGO" : "FACTURA DE VENTA")</p>
@@ -609,9 +667,253 @@
     </div>
 }
 
+@* ─── Modal Constructor de Prenda Personalizada ─── *@
+@if (mostrarConstructor)
+{
+    <div class="cnstr-overlay" @onclick="CerrarConstructor">
+        <div class="cnstr-modal" @onclick:stopPropagation="true">
+
+            <div class="cnstr-hdr">
+                <h2>Constructor de prenda personalizada</h2>
+                <button @onclick="CerrarConstructor" style="background:none; border:none; cursor:pointer; color:var(--color-text-tertiary); font-size:1.25rem; padding:4px; line-height:1;">✕</button>
+            </div>
+
+            <div class="cnstr-body">
+                @* ── Izquierda: formulario ── *@
+                <div class="cnstr-left">
+
+                    <div>
+                        <span class="cnstr-sec-lbl">Tipo de prenda</span>
+                        <div class="cnstr-tipo-row">
+                            <button class="cnstr-tipo-btn @(constructorTipoPrenda == "camisa" ? "active" : "")" @onclick='() => CambiarTipoPrenda("camisa")'>Camisa</button>
+                            <button class="cnstr-tipo-btn @(constructorTipoPrenda == "pantalon" ? "active" : "")" @onclick='() => CambiarTipoPrenda("pantalon")'>Pantalón</button>
+                            <button class="cnstr-tipo-btn @(constructorTipoPrenda == "gorra" ? "active" : "")" @onclick='() => CambiarTipoPrenda("gorra")'>Gorra</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="cnstr-sec-lbl">Color de prenda</span>
+                        <div class="cnstr-swatches">
+                            @foreach (var (nombre, hex) in ColoresPrenda)
+                            {
+                                <button class="cnstr-swatch @(constructorColorHex == hex ? "active" : "")"
+                                        style="background:@hex;"
+                                        title="@nombre"
+                                        @onclick="() => SeleccionarColor(nombre, hex)"></button>
+                            }
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="cnstr-sec-lbl">Cantidad de bordados</span>
+                        <RadzenNumeric TValue="int" Value="@constructorCantBordados"
+                                       ValueChanged="@((int v) => OnCantBordadosChanged(v))"
+                                       Min="1" Max="6" Step="1"
+                                       Style="width:120px; height:var(--height-input);" />
+                    </div>
+
+                    @foreach (var slot in constructorBordados)
+                    {
+                        <div class="cnstr-slot">
+                            <p class="cnstr-slot-hdr">Bordado #@slot.Numero</p>
+                            <div>
+                                <label class="field-label">Posición</label>
+                                <RadzenDropDown TValue="string"
+                                               @bind-Value="slot.Posicion"
+                                               Data="@PosicionesActuales"
+                                               Placeholder="Seleccionar posición..."
+                                               Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label">Imagen del diseño</label>
+                                <InputFile OnChange="@((e) => OnBordadoImageChange(e, slot))" accept="image/*"
+                                           style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                                @if (!string.IsNullOrEmpty(slot.Base64))
+                                {
+                                    <img src="@slot.Base64" alt="diseño @slot.Numero" class="cnstr-img-prev" />
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    <div>
+                        <span class="cnstr-sec-lbl">Datos del cliente</span>
+                        <div style="display:flex; flex-direction:column; gap:var(--space-2);">
+                            <RadzenTextBox @bind-Value="constructorClienteNombre" Placeholder="Nombre *" Style="width:100%; height:var(--height-input);" />
+                            <RadzenTextBox @bind-Value="constructorClienteTelefono" Placeholder="Número de teléfono *" Style="width:100%; height:var(--height-input);" />
+                            <RadzenTextBox @bind-Value="constructorClienteCorreo" Placeholder="Correo electrónico" Style="width:100%; height:var(--height-input);" />
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(constructorError))
+                    {
+                        <p class="msg-error">@constructorError</p>
+                    }
+                </div>
+
+                @* ── Derecha: preview SVG ── *@
+                <div class="cnstr-right">
+                    @{
+                        var borderClr = "#888888";
+                        var posSelec = constructorBordados.Where(b => !string.IsNullOrWhiteSpace(b.Posicion)).ToList();
+                        string[] markerColors = { "#3B82F6", "#EF4444", "#22C55E", "#F59E0B", "#8B5CF6", "#EC4899" };
+                        var tipoPrendaLabel = constructorTipoPrenda switch { "pantalon" => "Pantalón", "gorra" => "Gorra", _ => "Camisa" };
+                    }
+                    <span class="cnstr-preview-lbl">Vista previa — @tipoPrendaLabel</span>
+
+                    @if (constructorTipoPrenda == "camisa")
+                    {
+                        var posCamisa = new Dictionary<string, (double cx, double cy)>
+                        {
+                            ["Pecho izquierdo"] = (115, 83),
+                            ["Pecho derecho"]   = (83, 83),
+                            ["Manga izquierda"] = (28, 73),
+                            ["Manga derecha"]   = (172, 73),
+                            ["Cuello"]          = (100, 50),
+                            ["Espalda"]         = (100, 155)
+                        };
+                        <svg viewBox="0 0 200 215" xmlns="http://www.w3.org/2000/svg" class="cnstr-prenda-svg">
+                            <!-- Manga izquierda -->
+                            <polygon points="5,98 32,50 62,42 62,108 35,108" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5" stroke-linejoin="round"/>
+                            <!-- Manga derecha -->
+                            <polygon points="195,98 168,50 138,42 138,108 165,108" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5" stroke-linejoin="round"/>
+                            <!-- Cuerpo principal -->
+                            <rect x="62" y="42" width="76" height="168" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Tira de hombros -->
+                            <line x1="62" y1="42" x2="62" y2="108" stroke="@borderClr" stroke-width="1" stroke-dasharray="4,3" opacity="0.55"/>
+                            <line x1="138" y1="42" x2="138" y2="108" stroke="@borderClr" stroke-width="1" stroke-dasharray="4,3" opacity="0.55"/>
+                            <!-- Cuello / escote -->
+                            <path d="M82,42 C88,60 112,60 118,42" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Solapa central (línea de botones) -->
+                            <line x1="100" y1="55" x2="100" y2="210" stroke="@borderClr" stroke-width="0.8" stroke-dasharray="5,4" opacity="0.4"/>
+                            <!-- Dobladillo inferior -->
+                            <line x1="62" y1="204" x2="138" y2="204" stroke="@borderClr" stroke-width="1" opacity="0.4"/>
+                            <!-- Bolsillo izquierdo (sugerencia) -->
+                            <rect x="68" y="90" width="22" height="18" rx="2" fill="none" stroke="@borderClr" stroke-width="0.9" opacity="0.45"/>
+                            @RenderSvgMarkers(posSelec, posCamisa, markerColors)
+                        </svg>
+                    }
+                    else if (constructorTipoPrenda == "pantalon")
+                    {
+                        var posPant = new Dictionary<string, (double cx, double cy)>
+                        {
+                            ["Pierna izquierda"]   = (54, 130),
+                            ["Pierna derecha"]     = (126, 130),
+                            ["Bolsillo izquierdo"] = (48, 62),
+                            ["Bolsillo derecho"]   = (132, 62)
+                        };
+                        <svg viewBox="0 0 180 225" xmlns="http://www.w3.org/2000/svg" class="cnstr-prenda-svg">
+                            <!-- Cinturilla -->
+                            <rect x="28" y="12" width="124" height="22" rx="3" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Trabillas del cinturón -->
+                            <rect x="50" y="9" width="8" height="10" rx="1.5" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1"/>
+                            <rect x="86" y="9" width="8" height="10" rx="1.5" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1"/>
+                            <rect x="122" y="9" width="8" height="10" rx="1.5" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1"/>
+                            <!-- Pierna izquierda -->
+                            <path d="M28,34 L90,34 L78,220 L16,220 Z" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5" stroke-linejoin="round"/>
+                            <!-- Pierna derecha -->
+                            <path d="M90,34 L152,34 L164,220 L102,220 Z" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5" stroke-linejoin="round"/>
+                            <!-- Costura central -->
+                            <line x1="90" y1="34" x2="90" y2="105" stroke="@borderClr" stroke-width="1" stroke-dasharray="4,3" opacity="0.55"/>
+                            <!-- Bolsillos delanteros -->
+                            <path d="M35,44 L72,44 L72,78 C72,80 35,80 35,78 Z" fill="none" stroke="@borderClr" stroke-width="0.9" opacity="0.45"/>
+                            <path d="M108,44 L145,44 L145,78 C145,80 108,80 108,78 Z" fill="none" stroke="@borderClr" stroke-width="0.9" opacity="0.45"/>
+                            <!-- Costura inferior perneras -->
+                            <line x1="28" y1="212" x2="78" y2="212" stroke="@borderClr" stroke-width="1" opacity="0.35"/>
+                            <line x1="102" y1="212" x2="164" y2="212" stroke="@borderClr" stroke-width="1" opacity="0.35"/>
+                            @RenderSvgMarkers(posSelec, posPant, markerColors)
+                        </svg>
+                    }
+                    else
+                    {
+                        var posGorra = new Dictionary<string, (double cx, double cy)>
+                        {
+                            ["Frontal"]           = (100, 60),
+                            ["Lateral izquierdo"] = (38, 68),
+                            ["Lateral derecho"]   = (162, 68),
+                            ["Visera"]            = (100, 110)
+                        };
+                        <svg viewBox="0 0 200 145" xmlns="http://www.w3.org/2000/svg" class="cnstr-prenda-svg">
+                            <!-- Copa de la gorra (cúpula frontal) -->
+                            <path d="M32,102 C32,32 168,32 168,102 Z" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Banda inferior (sudadera) -->
+                            <path d="M32,102 L168,102 L165,116 L35,116 Z" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Visera -->
+                            <path d="M32,102 C10,105 -6,122 30,122 L35,116 L35,102 Z" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Borde de sudadera (detalle interior) -->
+                            <line x1="32" y1="102" x2="168" y2="102" stroke="@borderClr" stroke-width="1.8"/>
+                            <line x1="35" y1="111" x2="165" y2="111" stroke="@borderClr" stroke-width="0.8" opacity="0.4"/>
+                            <!-- Botón de corona -->
+                            <circle cx="100" cy="36" r="6" fill="@borderClr" opacity="0.7"/>
+                            <circle cx="100" cy="36" r="3" fill="@constructorColorHex"/>
+                            <!-- Líneas de panel (costura en 6 paneles) -->
+                            <line x1="62" y1="38" x2="62" y2="102" stroke="@borderClr" stroke-width="0.8" stroke-dasharray="4,3" opacity="0.45"/>
+                            <line x1="138" y1="38" x2="138" y2="102" stroke="@borderClr" stroke-width="0.8" stroke-dasharray="4,3" opacity="0.45"/>
+                            <!-- Ojales de ventilación -->
+                            <circle cx="46" cy="70" r="3" fill="none" stroke="@borderClr" stroke-width="1" opacity="0.5"/>
+                            <circle cx="154" cy="70" r="3" fill="none" stroke="@borderClr" stroke-width="1" opacity="0.5"/>
+                            @RenderSvgMarkers(posSelec, posGorra, markerColors)
+                        </svg>
+                    }
+
+                    @if (posSelec.Any())
+                    {
+                        <div class="cnstr-zone-legend">
+                            @foreach (var b in posSelec)
+                            {
+                                var mc2 = markerColors[posSelec.IndexOf(b) % markerColors.Length];
+                                <div class="cnstr-zone-row">
+                                    <span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:@mc2; flex-shrink:0;"></span>
+                                    <span>Bordado @b.Numero — @b.Posicion</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); text-align:center; margin-top:var(--space-4);">Selecciona la posición de cada bordado para ver su ubicación en la prenda.</p>
+                    }
+                </div>
+            </div>
+
+            <div class="cnstr-footer">
+                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarConstructor" />
+                <RadzenButton Text="Agregar al carrito" ButtonStyle="ButtonStyle.Primary" Click="AgregarConstructorAlCarrito" />
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private record CategoriaOpcion(int Id, string Nombre);
     private record ClienteOpcion(int Id, string Nombre);
+
+    // ─── Constructor prenda personalizada ───
+    private bool mostrarConstructor = false;
+    private string constructorTipoPrenda = "camisa";
+    private string constructorColorHex = "#FFFFFF";
+    private string constructorColorNombre = "Blanco";
+    private int constructorCantBordados = 1;
+    private List<BordadoSlot> constructorBordados = new();
+    private string constructorClienteNombre = "";
+    private string constructorClienteTelefono = "";
+    private string constructorClienteCorreo = "";
+    private string constructorError = "";
+
+    private static readonly (string Nombre, string Hex)[] ColoresPrenda =
+    {
+        ("Blanco", "#FFFFFF"), ("Negro", "#222222"), ("Azul", "#3B82F6"),
+        ("Rojo", "#EF4444"), ("Verde", "#22C55E"), ("Gris", "#9CA3AF"),
+        ("Amarillo", "#FCD34D"), ("Naranja", "#F97316"), ("Morado", "#8B5CF6"),
+        ("Rosado", "#F472B6"), ("Azul Marino", "#1E3A5F"), ("Café", "#92400E")
+    };
+
+    private string[] PosicionesActuales => constructorTipoPrenda switch
+    {
+        "pantalon" => new[] { "Pierna izquierda", "Pierna derecha", "Bolsillo izquierdo", "Bolsillo derecho" },
+        "gorra"    => new[] { "Frontal", "Lateral izquierdo", "Lateral derecho", "Visera" },
+        _          => new[] { "Pecho izquierdo", "Pecho derecho", "Manga izquierda", "Manga derecha", "Cuello", "Espalda" }
+    };
 
     // ─── Factura state ───
     private bool mostrarFactura = false;
@@ -619,6 +921,7 @@
     private List<ItemFacturaVm> facturaItems = new();
     private Cliente? facturaCliente;
     private ConfiguracionEmpresa? facturaEmpresa;
+    private Ubicacion? facturaSede;
 
     private Dictionary<int, int> stockPorProducto = new();
     private Dictionary<int, int> stockPorVariante = new();
@@ -666,8 +969,10 @@
     private string nuevoClienteTelefono = "";
     private string errorClienteRapido = "";
 
+    private decimal _ivaTasa = 0.19m;
+
     private decimal Subtotal => carrito.Sum(i => i.Producto.PrecioBase * i.Cantidad);
-    private decimal Iva => Math.Round(Subtotal * 0.19m, 2);
+    private decimal Iva => Math.Round(Subtotal * _ivaTasa, 2);
     private decimal Total => Subtotal + Iva;
     private decimal SaldoFinal => tipoOrden == "encargo" ? Total - anticipo : Total;
 
@@ -677,6 +982,13 @@
         productosFiltrados = productosOriginal;
         clientes = await ClienteService.ObtenerActivosAsync();
         categorias = await CategoriaService.ObtenerTodasAsync();
+
+        try
+        {
+            var empresa = await EmpresaService.ObtenerAsync();
+            _ivaTasa = empresa.IvaPorcentaje / 100m;
+        }
+        catch { /* fallback 19 % */ }
 
         // Build stock dict
         var existencias = await InventarioService.ObtenerExistenciasAsync();
@@ -865,6 +1177,20 @@
             return;
         }
 
+        // Pre-validar stock en UI antes de llamar al servicio
+        if (tipoOrden != "cotizacion")
+        {
+            foreach (var item in carrito.Where(i => i.VarianteProductoId.HasValue))
+            {
+                var stockVar = stockPorVariante.GetValueOrDefault(item.VarianteProductoId!.Value, 0);
+                if (item.Cantidad > stockVar)
+                {
+                    mensajeError = $"Stock insuficiente: {item.Producto.Nombre} {item.VariantLabel} — disponible {stockVar}, solicitado {item.Cantidad}.";
+                    return;
+                }
+            }
+        }
+
         procesando = true;
         try
         {
@@ -885,7 +1211,7 @@
                 Prioridad = "normal",
                 MetodoPago = tipoOrden == "venta" ? metodoPago : null,
                 SubtotalMonto = Subtotal,
-                IvaPorcentaje = 19m,
+                IvaPorcentaje = _ivaTasa * 100m,
                 IvaMonto = Iva,
                 DescuentoMonto = 0,
                 AnticipoPagado = tipoOrden == "encargo" ? anticipo : Total,
@@ -903,7 +1229,7 @@
                     DescuentoMonto = 0,
                     SubtotalMonto = i.Producto.PrecioBase * i.Cantidad,
                     Estado = tipoOrden == "encargo" ? "pendiente" : "entregado",
-                    ProductoId = i.Producto.Id,
+                    ProductoId = i.Producto.Id > 0 ? i.Producto.Id : (int?)null,
                     VarianteProductoId = i.VarianteProductoId,
                     Talla = i.Talla,
                     Color = !string.IsNullOrEmpty(i.Color) ? i.Color : (tipoOrden == "encargo" ? i.Color : null),
@@ -928,7 +1254,14 @@
                 PrecioUnitario = i.Producto.PrecioBase,
                 Subtotal       = i.Producto.PrecioBase * i.Cantidad
             }).ToList();
-            try { facturaEmpresa = await EmpresaService.ObtenerAsync(); } catch { facturaEmpresa = null; }
+            try {
+                facturaEmpresa = await EmpresaService.ObtenerAsync();
+                facturaSede = await Db.Ubicaciones.Include(u => u.Direccion).ThenInclude(d => d.Ciudad).AsNoTracking().FirstOrDefaultAsync();
+            }
+            catch {
+                facturaEmpresa = null;
+                facturaSede = null;
+            }
             mostrarFactura = true;
 
             carrito.Clear();
@@ -985,6 +1318,14 @@
         }
     }
 
+    private class BordadoSlot
+    {
+        public int Numero { get; set; }
+        public string Posicion { get; set; } = "";
+        public string? Base64 { get; set; }
+        public string? NombreArchivo { get; set; }
+    }
+
     private class ItemCarrito
     {
         public Producto Producto { get; set; } = null!;
@@ -994,6 +1335,7 @@
         public string? Color { get; set; }
         public string? UrlImagenBordado { get; set; }
         public string? Observaciones { get; set; }
+        public bool EsProductoPersonalizado { get; set; }
 
         public string VariantLabel
         {
@@ -1026,5 +1368,130 @@
     private async Task ImprimirFactura()
     {
         await JS.InvokeVoidAsync("window.print");
+    }
+
+    private MarkupString RenderSvgMarkers(
+        List<BordadoSlot> slots,
+        Dictionary<string, (double cx, double cy)> coords,
+        string[] colors)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var b in slots)
+        {
+            var idx = slots.IndexOf(b);
+            var mc = colors[idx % colors.Length];
+            if (coords.TryGetValue(b.Posicion, out var coord))
+            {
+                sb.Append($"<circle cx=\"{coord.cx}\" cy=\"{coord.cy}\" r=\"10\" fill=\"{mc}\" fill-opacity=\"0.85\" stroke=\"white\" stroke-width=\"1.5\"/>");
+                sb.Append($"<text x=\"{coord.cx}\" y=\"{coord.cy + 4}\" text-anchor=\"middle\" fill=\"white\" font-size=\"9\" font-weight=\"bold\">{b.Numero}</text>");
+            }
+        }
+        return new MarkupString(sb.ToString());
+    }
+
+    // ─── Constructor métodos ───
+    private void AbrirConstructor()
+    {
+        constructorTipoPrenda = "camisa";
+        constructorColorHex = "#FFFFFF";
+        constructorColorNombre = "Blanco";
+        constructorCantBordados = 1;
+        constructorBordados = new List<BordadoSlot> { new BordadoSlot { Numero = 1 } };
+        constructorClienteNombre = "";
+        constructorClienteTelefono = "";
+        constructorClienteCorreo = "";
+        constructorError = "";
+        mostrarConstructor = true;
+    }
+
+    private void CerrarConstructor() => mostrarConstructor = false;
+
+    private void CambiarTipoPrenda(string tipo)
+    {
+        constructorTipoPrenda = tipo;
+        foreach (var b in constructorBordados) b.Posicion = "";
+    }
+
+    private void SeleccionarColor(string nombre, string hex)
+    {
+        constructorColorNombre = nombre;
+        constructorColorHex = hex;
+    }
+
+    private void OnCantBordadosChanged(int val)
+    {
+        constructorCantBordados = Math.Clamp(val, 1, 6);
+        while (constructorBordados.Count < constructorCantBordados)
+            constructorBordados.Add(new BordadoSlot { Numero = constructorBordados.Count + 1 });
+        while (constructorBordados.Count > constructorCantBordados)
+            constructorBordados.RemoveAt(constructorBordados.Count - 1);
+    }
+
+    private async Task OnBordadoImageChange(InputFileChangeEventArgs e, BordadoSlot slot)
+    {
+        var file = e.File;
+        if (file is null) return;
+        using var ms = new MemoryStream();
+        using var stream = file.OpenReadStream(maxAllowedSize: 5_242_880);
+        await stream.CopyToAsync(ms);
+        slot.Base64 = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+        slot.NombreArchivo = file.Name;
+        StateHasChanged();
+    }
+
+    private void AgregarConstructorAlCarrito()
+    {
+        constructorError = "";
+        if (string.IsNullOrWhiteSpace(constructorClienteNombre) || string.IsNullOrWhiteSpace(constructorClienteTelefono))
+        {
+            constructorError = "Nombre y teléfono del cliente son requeridos.";
+            return;
+        }
+
+        tipoOrden = "encargo";
+
+        var tipoPrendaLabel = constructorTipoPrenda switch
+        {
+            "pantalon" => "Pantalón",
+            "gorra"    => "Gorra",
+            _          => "Camisa"
+        };
+
+        var posiciones = constructorBordados
+            .Where(b => !string.IsNullOrWhiteSpace(b.Posicion))
+            .Select(b => $"#{b.Numero} {b.Posicion}");
+
+        var obs = $"{tipoPrendaLabel} · Color: {constructorColorNombre} · " +
+                  string.Join(", ", posiciones) +
+                  $" | {constructorClienteNombre} | Tel: {constructorClienteTelefono}";
+        if (!string.IsNullOrEmpty(constructorClienteCorreo))
+            obs += $" | {constructorClienteCorreo}";
+        if (obs.Length > 490) obs = obs[..490];
+
+        var primeraImg = constructorBordados.FirstOrDefault(b => !string.IsNullOrEmpty(b.Base64))?.Base64;
+
+        var prodVirtual = new Producto
+        {
+            Id = 0,
+            Nombre = $"Bordado - {tipoPrendaLabel}",
+            PrecioBase = 0,
+            RequiereInventario = false,
+            UnidadMedida = "un",
+            Estado = "activo",
+            CategoriaId = 0
+        };
+
+        carrito.Add(new ItemCarrito
+        {
+            Producto = prodVirtual,
+            Cantidad = 1,
+            UrlImagenBordado = primeraImg,
+            Observaciones = obs,
+            Color = constructorColorNombre,
+            EsProductoPersonalizado = true
+        });
+
+        mostrarConstructor = false;
+        panelAbierto = true;
     }
 }

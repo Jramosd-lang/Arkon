@@ -7,7 +7,7 @@
 @inject NavigationManager NavigationManager
 
 <style>
-    .cfg-body { padding-top:5rem; padding-left:var(--space-6); padding-right:var(--space-6); padding-bottom:var(--space-8); min-height:100vh; background:var(--color-bg); }
+    .cfg-body { padding-top:5rem; padding-left:var(--pad-page-x, var(--space-6)); padding-right:var(--pad-page-x, var(--space-6)); padding-bottom:var(--space-8); min-height:100dvh; background:var(--color-bg); }
     .cfg-inner { max-width:90rem; margin:0 auto; }
 
     /* Header */
@@ -37,8 +37,10 @@
     .form-inset-title { font-size:var(--font-size-sm); font-weight:700; color:var(--color-primary); margin:0 0 var(--space-3); }
 
     /* Lista usuarios */
-    .user-row { display:flex; align-items:center; justify-content:space-between; padding:var(--space-3); background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); transition:background .15s; }
+    .user-row { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); padding:var(--space-3); background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); transition:background .15s; flex-wrap:wrap; }
     .user-row:hover { background:var(--color-surface); }
+    .user-row-info { flex:1; min-width:0; }
+    .user-row-actions { display:flex; gap:var(--space-1); flex-shrink:0; }
     .user-avatar { width:2.75rem; height:2.75rem; border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
     .user-avatar.admin { background:#b2ebff; color:var(--color-primary); }
     .user-avatar.other { background:var(--color-bg); border:1px solid var(--color-border); color:var(--color-text-secondary); }
@@ -58,7 +60,8 @@
     .seg-icon { width:2.5rem; height:2.5rem; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; color:var(--color-primary); margin-bottom:var(--space-3); }
 
     /* Matriz permisos */
-    .perm-tbl { width:100%; text-align:left; border-collapse:collapse; font-size:var(--font-size-sm); }
+    .perm-tbl-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    .perm-tbl { width:100%; min-width:420px; text-align:left; border-collapse:collapse; font-size:var(--font-size-sm); }
     .perm-tbl thead tr { border-bottom:1px solid var(--color-border); }
     .perm-tbl th { padding:0 var(--space-3) var(--space-3); font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--color-text-secondary); text-align:center; }
     .perm-tbl th:first-child { text-align:left; }
@@ -783,53 +786,6 @@
     </div>
 </div>
 
-<!-- ─── Firebase / Integración remota ─── -->
-<div style="max-width:90rem; margin:0 auto; padding:0 var(--space-6) var(--space-8);">
-    <div class="cfg-card">
-        <div class="cfg-card-hdr">
-            <div>
-                <h3 class="cfg-card-title">Integración Firebase</h3>
-                <p class="cfg-card-sub">El dueño podrá ver los reportes de cierre de caja en tiempo real desde su celular.</p>
-            </div>
-            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-warning)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
-            </svg>
-        </div>
-
-        <div style="display:grid; grid-template-columns:1fr; gap:var(--space-4); max-width:640px;">
-            <div>
-                <label class="field-label">URL de Firebase Realtime Database *</label>
-                <RadzenTextBox @bind-Value="firebaseUrl"
-                               Placeholder="https://tu-proyecto-default-rtdb.firebaseio.com"
-                               Style="width:100%; height:var(--height-input);" />
-                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:4px 0 0;">
-                    Consola Firebase → Realtime Database → URL del proyecto (sin barra final)
-                </p>
-            </div>
-            <div>
-                <label class="field-label">Secreto de base de datos (opcional)</label>
-                <RadzenPassword @bind-Value="firebaseSecret"
-                                Placeholder="Secreto o token de acceso..."
-                                Style="width:100%; height:var(--height-input);" />
-                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:4px 0 0;">
-                    Firebase → Configuración del proyecto → Cuentas de servicio → Secretos de BD (legacy).
-                    Déjalo vacío si tus reglas de BD permiten escritura pública.
-                </p>
-            </div>
-        </div>
-
-        @if (!string.IsNullOrEmpty(mensajeFirebase))
-        {
-            <p class="@(exitoFirebase ? "msg-ok" : "msg-error")" style="margin-top:var(--space-3);">@mensajeFirebase</p>
-        }
-
-        <div style="display:flex; gap:var(--space-2); margin-top:var(--space-4);">
-            <RadzenButton Text="Guardar configuración" Click="GuardarFirebaseConfigAsync" />
-            <RadzenButton Text="Probar conexión" ButtonStyle="ButtonStyle.Light"
-                          Click="ProbarFirebaseAsync" Disabled="@probandoFirebase" />
-        </div>
-    </div>
-</div>
 
 <!-- Cambiar PIN de Caja -->
 <div class="cfg-card" style="margin-top:var(--space-6);">
@@ -860,16 +816,15 @@
     private record CategoriaOpcion(int Id, string Nombre);
 
     // ─── Firebase config ───
-    private string firebaseUrl    = Preferences.Get("firebase_db_url", "");
-    private string firebaseSecret = Preferences.Get("firebase_db_secret", "");
+    private string firebaseUrl     = "";
+    private string firebaseSecret  = "";
     private string mensajeFirebase = "";
     private bool   exitoFirebase   = false;
-    private bool   probandoFirebase = false;
 
-    private void GuardarFirebaseConfigAsync()
+    private async Task GuardarFirebaseConfigAsync()
     {
-        Preferences.Set("firebase_db_url",    firebaseUrl.Trim());
-        Preferences.Set("firebase_db_secret", firebaseSecret.Trim());
+        await SecureStorage.Default.SetAsync("firebase_db_url",    firebaseUrl.Trim());
+        await SecureStorage.Default.SetAsync("firebase_db_secret", firebaseSecret.Trim());
         exitoFirebase   = true;
         mensajeFirebase = "Configuración guardada. Reinicia la app para que Caja use los nuevos valores.";
     }
@@ -882,7 +837,6 @@
             mensajeFirebase = "Ingresa la URL de Firebase antes de probar.";
             return;
         }
-        probandoFirebase = true;
         mensajeFirebase  = "";
         try
         {
@@ -896,20 +850,18 @@
                 HoraCierre      = DateTime.Now.ToString("HH:mm"),
                 CerradoPor      = "Prueba de conexión"
             };
-            // Guardar config temporal para la prueba
-            var urlAnterior    = Preferences.Get("firebase_db_url", "");
-            var secretAnterior = Preferences.Get("firebase_db_secret", "");
-            Preferences.Set("firebase_db_url",    firebaseUrl.Trim());
-            Preferences.Set("firebase_db_secret", firebaseSecret.Trim());
+            var urlAnterior    = await SecureStorage.Default.GetAsync("firebase_db_url")    ?? "";
+            var secretAnterior = await SecureStorage.Default.GetAsync("firebase_db_secret") ?? "";
+            await SecureStorage.Default.SetAsync("firebase_db_url",    firebaseUrl.Trim());
+            await SecureStorage.Default.SetAsync("firebase_db_secret", firebaseSecret.Trim());
 
             var svc = new FirebaseService();
             var ok  = await svc.EnviarReporteDiarioAsync(testReporte);
 
-            // Restaurar si el usuario no ha guardado aún
             if (urlAnterior != firebaseUrl.Trim())
             {
-                Preferences.Set("firebase_db_url",    urlAnterior);
-                Preferences.Set("firebase_db_secret", secretAnterior);
+                await SecureStorage.Default.SetAsync("firebase_db_url",    urlAnterior);
+                await SecureStorage.Default.SetAsync("firebase_db_secret", secretAnterior);
             }
 
             exitoFirebase   = ok;
@@ -924,7 +876,6 @@
         }
         finally
         {
-            probandoFirebase = false;
         }
     }
 
@@ -998,6 +949,8 @@
     protected override async Task OnInitializedAsync()
     {
         await CargarDatosAsync();
+        firebaseUrl    = await SecureStorage.Default.GetAsync("firebase_db_url")    ?? "";
+        firebaseSecret = await SecureStorage.Default.GetAsync("firebase_db_secret") ?? "";
         cargando = false;
     }
 

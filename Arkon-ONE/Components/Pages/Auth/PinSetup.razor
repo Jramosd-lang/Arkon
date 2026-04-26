@@ -98,12 +98,12 @@
     private int    paso       = 0;    // 0=primer pin, 1=confirmar (o 0=actual, 1=nuevo, 2=confirmar)
     private string mensajeError = "";
 
-    private void PulsarDigito(string d)
+    private async Task PulsarDigito(string d)
     {
         if (pinActual.Length >= 4) return;
         mensajeError = "";
         pinActual += d;
-        if (pinActual.Length == 4) AvanzarPaso();
+        if (pinActual.Length == 4) await AvanzarPasoAsync();
     }
 
     private void Borrar()
@@ -113,7 +113,7 @@
         mensajeError = "";
     }
 
-    private void AvanzarPaso()
+    private async Task AvanzarPasoAsync()
     {
         var userId = GlobalState.UsuarioActual?.Id ?? 0;
 
@@ -121,8 +121,7 @@
         {
             if (paso == 0)
             {
-                // Verificar PIN actual
-                var pinGuardado = Preferences.Get($"pin_caja_{userId}", "");
+                var pinGuardado = await SecureStorage.Default.GetAsync($"pin_caja_{userId}") ?? "";
                 if (pinActual != pinGuardado)
                 {
                     mensajeError = "PIN actual incorrecto.";
@@ -130,7 +129,7 @@
                     return;
                 }
                 pinAntiguo = pinActual;
-                pinActual = "";
+                pinActual  = "";
                 paso = 1;
             }
             else if (paso == 1)
@@ -139,7 +138,7 @@
                 pinActual = "";
                 paso = 2;
             }
-            else // paso == 2
+            else
             {
                 if (pinActual != pinNuevo)
                 {
@@ -148,13 +147,12 @@
                     paso = 1;
                     return;
                 }
-                Preferences.Set($"pin_caja_{userId}", pinNuevo);
+                await SecureStorage.Default.SetAsync($"pin_caja_{userId}", pinNuevo);
                 NavigationManager.NavigateTo("/configuracion");
             }
         }
         else
         {
-            // Flujo inicial: paso 0 = nuevo, paso 1 = confirmar
             if (paso == 0)
             {
                 pinNuevo  = pinActual;
@@ -170,7 +168,7 @@
                     paso = 0;
                     return;
                 }
-                Preferences.Set($"pin_caja_{userId}", pinNuevo);
+                await SecureStorage.Default.SetAsync($"pin_caja_{userId}", pinNuevo);
                 NavigationManager.NavigateTo("/");
             }
         }

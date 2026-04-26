@@ -1,10 +1,14 @@
 @page "/cotizaciones"
+@using AccesoDatos.Contexto
+@using Microsoft.EntityFrameworkCore
 @inject IOrdenTrabajoService OrdenTrabajoService
 @inject IProductoService ProductoService
 @inject IClienteService ClienteService
+@inject IEmpresaService EmpresaService
 @inject GlobalState GlobalState
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@inject SistemaGestionContext Db
 
 <style>
     .cot-body { min-height:100vh; background:var(--color-bg); padding-top:5rem; }
@@ -44,10 +48,6 @@
     .cot-tbl th { padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs); font-weight:800; color:var(--color-text-secondary); text-transform:uppercase; white-space:nowrap; }
     .cot-tbl td { padding:var(--space-2) var(--space-3); border-top:1px solid var(--color-border); }
 
-    /* Badges estado */
-    .badge-abierta { display:inline-block; padding:2px 8px; background:#fef3c7; color:#92400e; font-size:var(--font-size-xs); font-weight:700; border-radius:9999px; text-transform:uppercase; }
-    .badge-convertida { display:inline-block; padding:2px 8px; background:#dcfce7; color:#15803d; font-size:var(--font-size-xs); font-weight:700; border-radius:9999px; text-transform:uppercase; }
-    .badge-expirada { display:inline-block; padding:2px 8px; background:#fee2e2; color:#b91c1c; font-size:var(--font-size-xs); font-weight:700; border-radius:9999px; text-transform:uppercase; }
 
     /* Botones acción tabla */
     .btn-ver { padding:2px 8px; background:#e0f2fe; color:#0284c7; border:none; border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:700; cursor:pointer; }
@@ -205,18 +205,15 @@
                                 <td style="color:var(--color-text);">@(c.Cliente is null ? "Consumidor final" : $"{c.Cliente.PrimerNombre} {c.Cliente.PrimerApellido}")</td>
                                 <td style="color:var(--color-text-secondary); font-size:var(--font-size-xs);">@c.FechaCreacion.ToString("dd MMM yyyy")</td>
                                 <td>
-                                    @if (c.Estado == "convertida")
-                                    {
-                                        <span class="badge-convertida">Convertida</span>
+                                    @{
+                                        var estadoMapa = c.Estado switch
+                                        {
+                                            "convertida" => "convertida",
+                                            "expirada" => "cancelado",
+                                            _ => "pendiente"
+                                        };
                                     }
-                                    else if (c.Estado == "expirada")
-                                    {
-                                        <span class="badge-expirada">Expirada</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge-abierta">Abierta</span>
-                                    }
+                                    <EstadoBadge Estado="@estadoMapa" />
                                 </td>
                                 <td style="text-align:right; font-weight:700; color:var(--color-primary);">$ @(c.TotalMonto?.ToString("N2") ?? "0.00")</td>
                                 <td style="text-align:center;">
@@ -224,8 +221,8 @@
                                         <button class="btn-ver" @onclick="() => AbrirVistaAsync(c.Id)">Ver</button>
                                         @if (c.Estado == "cotizacion")
                                         {
-                                            <button class="btn-convertir" @onclick="() => ConvertirEnVentaAsync(c.Id)">→ Venta</button>
-                                            <button class="btn-eliminar" @onclick="() => EliminarAsync(c.Id)">Eliminar</button>
+                                            <button class="btn-convertir" @onclick="() => PedirConfirmConvertir(c.Id)">→ Venta</button>
+                                            <button class="btn-eliminar" @onclick="() => PedirConfirmEliminar(c.Id)">Eliminar</button>
                                         }
                                     </div>
                                 </td>
@@ -262,8 +259,17 @@
                         <div style="display:flex; align-items:center; gap:0.75rem;">
                             <div style="width:3rem; height:3rem; border-radius:var(--radius-md); background:var(--color-primary); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:1.25rem;">A1</div>
                             <div>
-                                <h2 style="font-size:1.25rem; font-weight:800; color:var(--color-primary); margin:0;">Arkon ONE</h2>
-                                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">Bordados y confección • Colombia</p>
+                                <h2 style="font-size:1.25rem; font-weight:800; color:var(--color-primary); margin:0;">@(empresaData?.Nombre ?? "Arkon ONE")</h2>
+                                @if (sedeData != null && sedeData.Direccion != null)
+                                {
+                                    var dir = sedeData.Direccion;
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">📍 @sedeData.Nombre • @(dir.Ciudad?.Nombre ?? "Colombia")</p>
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">@dir.Linea1@(!string.IsNullOrEmpty(dir.Barrio) ? ", " + dir.Barrio : "")</p>
+                                }
+                                else
+                                {
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">Bordados y confección • Colombia</p>
+                                }
                             </div>
                         </div>
                         <div style="text-align:right;">
@@ -341,6 +347,13 @@
     }
 </div>
 
+<ConfirmModal IsOpen="@confirmVisible"
+              Title="@confirmTitulo"
+              Message="@confirmMensaje"
+              ConfirmText="@confirmBoton"
+              OnConfirm="@ConfirmAccion"
+              OnCancel="@CancelarConfirm" />
+
 @code {
     private record ClienteOpcion(int Id, string Nombre);
 
@@ -358,6 +371,47 @@
     private string notas = "Precios expresados en pesos colombianos (COP). Entrega en 3-5 días hábiles. Validez de la cotización indicada en el encabezado.";
     private List<ItemCotizacion> items = new();
     private OrdenTrabajo? cotizacionVista;
+    private ConfiguracionEmpresa? empresaData;
+    private Ubicacion? sedeData;
+
+    // Confirm modal
+    private bool confirmVisible = false;
+    private string confirmTitulo = "";
+    private string confirmMensaje = "";
+    private string confirmBoton = "Confirmar";
+    private Func<Task>? confirmCallback;
+
+    private void PedirConfirmEliminar(int id)
+    {
+        confirmTitulo   = "¿Eliminar cotización?";
+        confirmMensaje  = "La cotización quedará cancelada. Esta acción no se puede deshacer.";
+        confirmBoton    = "Eliminar";
+        confirmCallback = () => EliminarAsync(id);
+        confirmVisible  = true;
+    }
+
+    private void PedirConfirmConvertir(int id)
+    {
+        confirmTitulo   = "¿Convertir en venta/encargo?";
+        confirmMensaje  = "Se creará una nueva orden a partir de esta cotización.";
+        confirmBoton    = "Convertir";
+        confirmCallback = () => ConvertirEnVentaAsync(id);
+        confirmVisible  = true;
+    }
+
+    private async Task ConfirmAccion()
+    {
+        confirmVisible = false;
+        if (confirmCallback is not null)
+            await confirmCallback();
+        confirmCallback = null;
+    }
+
+    private void CancelarConfirm()
+    {
+        confirmVisible  = false;
+        confirmCallback = null;
+    }
 
     private IEnumerable<Producto> ProductosFiltrados =>
         string.IsNullOrWhiteSpace(busquedaProducto)
@@ -456,6 +510,14 @@
     private async Task AbrirVistaAsync(int id)
     {
         cotizacionVista = await OrdenTrabajoService.ObtenerPorIdAsync(id);
+        try {
+            empresaData = await EmpresaService.ObtenerAsync();
+            sedeData = await Db.Ubicaciones.Include(u => u.Direccion).ThenInclude(d => d.Ciudad).AsNoTracking().FirstOrDefaultAsync();
+        }
+        catch {
+            empresaData = null;
+            sedeData = null;
+        }
     }
 
     private async Task ImprimirCotizacionAsync()
@@ -466,47 +528,75 @@
 
     private async Task ConvertirEnVentaAsync(int id)
     {
-        var orig = await OrdenTrabajoService.ObtenerPorIdAsync(id);
-        if (orig is null) return;
-        var nueva = new OrdenTrabajo
+        mensajeError = "";
+        procesando = true;
+        try
         {
-            ClienteId = orig.ClienteId,
-            UsuarioId = GlobalState.UsuarioActual?.Id ?? orig.UsuarioId,
-            TipoOrden = orig.ClienteId.HasValue ? "encargo" : "venta",
-            Estado = "pendiente",
-            Prioridad = orig.Prioridad,
-            MetodoPago = null,
-            SubtotalMonto = orig.SubtotalMonto,
-            DescuentoMonto = orig.DescuentoMonto,
-            AnticipoPagado = 0,
-            TotalMonto = orig.TotalMonto,
-            FechaCompromisoEntrega = orig.FechaCompromisoEntrega,
-            Descripcion = $"Convertida desde cotización {orig.Numero}",
-            ItemsOrdenTrabajo = orig.ItemsOrdenTrabajo.Select(i => new ItemOrdenTrabajo
+            var orig = await OrdenTrabajoService.ObtenerPorIdAsync(id);
+            if (orig is null) return;
+
+            decimal ivaTasa = 0.19m;
+            try { var emp = await EmpresaService.ObtenerAsync(); ivaTasa = emp.IvaPorcentaje / 100m; } catch { }
+
+            var subtotal = orig.SubtotalMonto ?? orig.ItemsOrdenTrabajo.Sum(i => i.PrecioUnitario * i.Cantidad);
+            var ivaMonto = Math.Round(subtotal * ivaTasa, 2);
+
+            var nueva = new OrdenTrabajo
             {
-                Descripcion = i.Descripcion,
-                Cantidad = i.Cantidad,
-                PrecioUnitario = i.PrecioUnitario,
-                DescuentoMonto = i.DescuentoMonto,
-                SubtotalMonto = i.SubtotalMonto,
-                Estado = "pendiente",
-                Color = i.Color,
-                UrlImagenBordado = i.UrlImagenBordado,
-                Observaciones = i.Observaciones
-            }).ToList()
-        };
-        var creada = await OrdenTrabajoService.CrearAsync(nueva);
-        orig.Estado = "convertida";
-        await OrdenTrabajoService.ActualizarAsync(orig);
-        mensajeExito = $"Convertida a orden {creada.Numero}";
-        await CargarAsync();
-        _ = OcultarToastAsync();
+                ClienteId              = orig.ClienteId,
+                UsuarioId              = GlobalState.UsuarioActual?.Id ?? orig.UsuarioId,
+                TipoOrden              = orig.ClienteId.HasValue ? "encargo" : "venta",
+                Estado                 = "pendiente",
+                Prioridad              = orig.Prioridad,
+                MetodoPago             = null,
+                SubtotalMonto          = subtotal,
+                DescuentoMonto         = orig.DescuentoMonto ?? 0,
+                IvaPorcentaje          = ivaTasa * 100m,
+                IvaMonto               = ivaMonto,
+                AnticipoPagado         = 0,
+                TotalMonto             = subtotal + ivaMonto,
+                FechaCompromisoEntrega = orig.FechaCompromisoEntrega,
+                Descripcion            = $"Convertida desde cotización {orig.Numero}",
+                ItemsOrdenTrabajo      = orig.ItemsOrdenTrabajo.Select(i => new ItemOrdenTrabajo
+                {
+                    Descripcion      = i.Descripcion,
+                    Cantidad         = i.Cantidad,
+                    PrecioUnitario   = i.PrecioUnitario,
+                    DescuentoMonto   = i.DescuentoMonto,
+                    SubtotalMonto    = i.SubtotalMonto,
+                    Estado           = "pendiente",
+                    ProductoId       = i.ProductoId,
+                    VarianteProductoId = i.VarianteProductoId,
+                    Color            = i.Color,
+                    Talla            = i.Talla,
+                    UrlImagenBordado = i.UrlImagenBordado,
+                    Observaciones    = i.Observaciones
+                }).ToList()
+            };
+
+            var creada = await OrdenTrabajoService.CrearAsync(nueva);
+            orig.Estado = "convertida";
+            await OrdenTrabajoService.ActualizarAsync(orig);
+            mensajeExito = $"Convertida a orden {creada.Numero}";
+            await CargarAsync();
+            _ = OcultarToastAsync();
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al convertir: " + ex.Message;
+        }
+        finally { procesando = false; }
     }
 
     private async Task EliminarAsync(int id)
     {
-        await OrdenTrabajoService.EliminarAsync(id);
-        await CargarAsync();
+        mensajeError = "";
+        try
+        {
+            await OrdenTrabajoService.EliminarAsync(id);
+            await CargarAsync();
+        }
+        catch (Exception ex) { mensajeError = "Error al eliminar: " + ex.Message; }
     }
 
     private List<(string, string, string, string)> GetCotizacionesStats()

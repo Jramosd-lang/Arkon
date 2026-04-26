@@ -385,15 +385,15 @@
         mostrarPinModal      = true;   // PIN primero
     }
 
-    private void PulsarPinCierre(string d)
+    private async Task PulsarPinCierre(string d)
     {
         if (pinInput.Length >= 4) return;
         errorPin  = "";
         pinInput += d;
         if (pinInput.Length == 4)
         {
-            var userId    = GlobalState.UsuarioActual?.Id ?? 0;
-            var pinGuardado = Preferences.Get($"pin_caja_{userId}", "");
+            var userId      = GlobalState.UsuarioActual?.Id ?? 0;
+            var pinGuardado = await SecureStorage.Default.GetAsync($"pin_caja_{userId}") ?? "";
             if (pinInput == pinGuardado)
             {
                 mostrarPinModal      = false;
