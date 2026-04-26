@@ -7,11 +7,13 @@ namespace LogicaNegocio.Interfaces
         /// <summary>Devuelve true si la URL de Firebase Realtime Database está configurada.</summary>
         bool EstaConfigurado();
 
-        /// <summary>
-        /// Envía el reporte diario a Firebase Realtime Database.
-        /// URL: {DatabaseUrl}/reportes_diarios/{fecha}.json
-        /// Retorna true si exitoso.
-        /// </summary>
+        /// <summary>Envía el reporte diario. Retorna true si exitoso.</summary>
         Task<bool> EnviarReporteDiarioAsync(ReporteDiario reporte);
+
+        /// <summary>Lee el reporte de una fecha. Retorna null si no existe o error.</summary>
+        Task<ReporteDiario?> ObtenerReporteDiarioAsync(DateTime fecha);
+
+        /// <summary>Lista las fechas que tienen reporte (últimos N días).</summary>
+        Task<List<DateTime>> ListarFechasConReporteAsync(int dias = 30);
     }
 }

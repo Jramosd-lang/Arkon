@@ -212,10 +212,28 @@ namespace LogicaNegocio.Servicios
             return orden;
         }
 
+        private static readonly Dictionary<string, HashSet<string>> _transicionesValidas = new()
+        {
+            [EstadoOrden.Pendiente]  = new() { EstadoOrden.EnProceso, EstadoOrden.Cancelado },
+            [EstadoOrden.EnProceso]  = new() { EstadoOrden.Completado, EstadoOrden.Cancelado },
+            [EstadoOrden.Completado] = new() { EstadoOrden.Entregado, EstadoOrden.Cancelado },
+            [EstadoOrden.Entregado]  = new(),
+            [EstadoOrden.Cancelado]  = new(),
+            [EstadoOrden.Cotizacion] = new() { EstadoOrden.Convertida, EstadoOrden.Expirada, EstadoOrden.Cancelado },
+            [EstadoOrden.Convertida] = new(),
+            [EstadoOrden.Expirada]   = new(),
+        };
+
         public async Task CambiarEstadoAsync(int id, string nuevoEstado)
         {
             var orden = await _context.OrdenesTrabajo.FindAsync(id);
             if (orden is null) return;
+
+            if (_transicionesValidas.TryGetValue(orden.Estado ?? "", out var permitidos)
+                && !permitidos.Contains(nuevoEstado))
+                throw new InvalidOperationException(
+                    $"Transición inválida: {orden.Estado} → {nuevoEstado}.");
+
             orden.Estado = nuevoEstado;
             if (nuevoEstado == EstadoOrden.Entregado)
                 orden.FechaEntrega = DateTime.UtcNow;

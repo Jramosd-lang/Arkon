@@ -99,7 +99,7 @@
                             <tbody>
                                 @if (!ordenesFiltradas.Any())
                                 {
-                                    <tr><td colspan="7" style="text-align:center; padding:var(--space-8); color:var(--color-text-secondary);">No hay órdenes en este estado.</td></tr>
+                                    <tr><td colspan="7"><EmptyState Mensaje="No hay órdenes en este estado." /></td></tr>
                                 }
                                 @foreach (var o in ordenesFiltradas)
                                 {

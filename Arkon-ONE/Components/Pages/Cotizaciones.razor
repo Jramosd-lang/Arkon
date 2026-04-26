@@ -204,7 +204,7 @@
                     <tbody>
                         @if (!cotizaciones.Any())
                         {
-                            <tr><td colspan="6" style="text-align:center; padding:var(--space-8); color:var(--color-text-secondary);">No hay cotizaciones registradas. Crea una nueva para empezar.</td></tr>
+                            <tr><td colspan="6"><EmptyState Mensaje="No hay cotizaciones. Crea una nueva para empezar." /></td></tr>
                         }
                         @foreach (var c in cotizaciones)
                         {

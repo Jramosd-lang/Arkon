@@ -167,8 +167,15 @@
                 else
                 {
                     <p class="caja-close-hint">Al cerrar se genera el reporte diario y se envía a Firebase.</p>
-                    <RadzenButton Text="Cerrar Caja del Día" ButtonStyle="ButtonStyle.Danger"
-                                  Click="@AbrirConfirmCerrar" Disabled="@cargando" />
+                    <div style="display:flex; gap:var(--space-2); flex-wrap:wrap;">
+                        <RadzenButton Text="Cerrar Caja del Día" ButtonStyle="ButtonStyle.Danger"
+                                      Click="@AbrirConfirmCerrar" Disabled="@cargando" />
+                        @if (firebaseConfigurado)
+                        {
+                            <RadzenButton Text="Ver Historial" ButtonStyle="ButtonStyle.Light"
+                                          Click="@AbrirHistorialAsync" Disabled="@cargando" />
+                        }
+                    </div>
                 }
             </div>
         }
@@ -333,6 +340,66 @@
     </div>
 }
 
+@* ─── Modal historial Firebase ─── *@
+@if (mostrarHistorial)
+{
+    <div class="caja-overlay" @onclick="@(() => mostrarHistorial = false)">
+        <div class="caja-modal" style="max-width:520px;" @onclick:stopPropagation="true">
+            <h3 class="caja-modal-title">Historial de Reportes</h3>
+            @if (cargandoHistorial)
+            {
+                <p style="color:var(--color-text-secondary); font-size:var(--font-size-sm); text-align:center; padding:var(--space-4) 0;">Cargando...</p>
+            }
+            else if (reporteDetalle is not null)
+            {
+                <div style="margin-bottom:var(--space-3);">
+                    <button style="background:none; border:none; color:var(--color-primary); font-size:var(--font-size-sm); font-weight:700; cursor:pointer; padding:0;" @onclick="@(() => reporteDetalle = null)">← Volver</button>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-bottom:var(--space-4);">
+                    <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Total</p><p style="font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:2px 0 0;">$ @reporteDetalle.TotalDiario.ToString("N0")</p></div>
+                    <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Órdenes</p><p style="font-size:var(--font-size-xl); font-weight:800; color:var(--color-text); margin:2px 0 0;">@reporteDetalle.CantidadOrdenes</p></div>
+                    <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Efectivo</p><p style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:2px 0 0;">$ @reporteDetalle.TotalEfectivo.ToString("N0")</p></div>
+                    <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Tarjeta</p><p style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:2px 0 0;">$ @reporteDetalle.TotalTarjeta.ToString("N0")</p></div>
+                </div>
+                @if (reporteDetalle.ProductosVendidos.Any())
+                {
+                    <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0 0 var(--space-2);">Productos vendidos</p>
+                    @foreach (var p in reporteDetalle.ProductosVendidos.Take(10))
+                    {
+                        <div style="display:flex; justify-content:space-between; font-size:var(--font-size-sm); padding:var(--space-1) 0; border-bottom:1px solid var(--color-border);">
+                            <span style="color:var(--color-text);">@p.Nombre @(p.Variante != "" ? $"({p.Variante})" : "")</span>
+                            <span style="color:var(--color-primary); font-weight:700;">×@p.CantidadTotal · $ @p.TotalVendido.ToString("N0")</span>
+                        </div>
+                    }
+                }
+                @if (!string.IsNullOrEmpty(reporteDetalle.Observaciones))
+                {
+                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:var(--space-3) 0 0;"><strong>Observaciones:</strong> @reporteDetalle.Observaciones</p>
+                }
+            }
+            else if (!fechasConReporte.Any())
+            {
+                <EmptyState Mensaje="No hay reportes en Firebase para los últimos 30 días." />
+            }
+            else
+            {
+                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0 0 var(--space-3);">Selecciona una fecha para ver el detalle:</p>
+                <div style="display:flex; flex-direction:column; gap:var(--space-2); max-height:350px; overflow-y:auto;">
+                    @foreach (var fecha in fechasConReporte)
+                    {
+                        <button style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-2) var(--space-3); text-align:left; cursor:pointer; font-size:var(--font-size-sm); color:var(--color-text); font-weight:600;" @onclick="() => VerReporteAsync(fecha)">
+                            @fecha.ToString("dddd, dd 'de' MMMM yyyy", new System.Globalization.CultureInfo("es-CO"))
+                        </button>
+                    }
+                </div>
+            }
+            <div style="margin-top:var(--space-4); display:flex; justify-content:flex-end;">
+                <RadzenButton Text="Cerrar" ButtonStyle="ButtonStyle.Light" Click="@(() => mostrarHistorial = false)" Size="ButtonSize.Small" />
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private decimal totalDiario;
     private decimal totalEfectivo;
@@ -359,6 +426,12 @@
     // ─── Cierre extra ───
     private string observacionesCierre = "";
     private List<IncidenteDto> incidentes = new();
+
+    // ─── Historial Firebase ───
+    private bool mostrarHistorial   = false;
+    private bool cargandoHistorial  = false;
+    private List<DateTime> fechasConReporte = new();
+    private ReporteDiario? reporteDetalle;
 
     protected override async Task OnInitializedAsync()
     {
@@ -485,5 +558,21 @@
     {
         if (totalDiario == 0) return 0;
         return (int)Math.Round(valor / totalDiario * 100);
+    }
+
+    private async Task AbrirHistorialAsync()
+    {
+        mostrarHistorial  = true;
+        reporteDetalle    = null;
+        cargandoHistorial = true;
+        fechasConReporte  = await FirebaseService.ListarFechasConReporteAsync(30);
+        cargandoHistorial = false;
+    }
+
+    private async Task VerReporteAsync(DateTime fecha)
+    {
+        cargandoHistorial = true;
+        reporteDetalle    = await FirebaseService.ObtenerReporteDiarioAsync(fecha);
+        cargandoHistorial = false;
     }
 }
