@@ -10,5 +10,7 @@ namespace LogicaNegocio.Interfaces
         Task<List<PuntoSerie>> ObtenerIngresosUltimosMesesAsync(int meses = 12);
         Task<List<VentaProducto>> ObtenerTopProductosAsync(int top = 10, DateTime? desde = null);
         Task<List<VentaProducto>> ObtenerVentasPorProductoAsync(DateTime? desde = null, DateTime? hasta = null);
+        Task<List<PuntoSerieProducto>> ObtenerSerieTemporalProductoAsync(int? productoId, int? varianteId, int dias = 30);
+        Task<List<VentaProducto>> ObtenerProductosConVentasAsync(DateTime? desde = null);
     }
 }

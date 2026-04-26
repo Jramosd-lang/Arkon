@@ -239,5 +239,57 @@ namespace LogicaNegocio.Servicios
                 .OrderByDescending(x => x.IngresoTotal)
                 .ToList();
         }
+
+        public async Task<List<VentaProducto>> ObtenerProductosConVentasAsync(DateTime? desde = null)
+        {
+            var items = await ObtenerVentasPorProductoAsync(desde, null);
+            return items.OrderByDescending(x => x.IngresoTotal).ToList();
+        }
+
+        public async Task<List<PuntoSerieProducto>> ObtenerSerieTemporalProductoAsync(
+            int? productoId, int? varianteId, int dias = 30)
+        {
+            var hoy   = DateTime.UtcNow.Date;
+            var desde = hoy.AddDays(-(dias - 1));
+
+            var query = _context.ItemsOrdenTrabajo
+                .Include(i => i.OrdenTrabajo)
+                .Where(i => i.OrdenTrabajo.FechaCreacion >= desde
+                         && TiposVenta.Contains(i.OrdenTrabajo.TipoOrden)
+                         && EstadosVendidos.Contains(i.OrdenTrabajo.Estado));
+
+            if (productoId.HasValue)
+                query = query.Where(i => i.ProductoId == productoId.Value);
+            if (varianteId.HasValue)
+                query = query.Where(i => i.VarianteProductoId == varianteId.Value);
+
+            var data = await query
+                .Select(i => new {
+                    Fecha    = i.OrdenTrabajo.FechaCreacion,
+                    i.Cantidad,
+                    Ingreso  = i.SubtotalMonto ?? (i.PrecioUnitario * i.Cantidad)
+                })
+                .ToListAsync();
+
+            var agrupado = data
+                .GroupBy(d => d.Fecha.Date)
+                .ToDictionary(
+                    g => g.Key,
+                    g => new { Cantidad = g.Sum(x => x.Cantidad), Ingreso = g.Sum(x => x.Ingreso) });
+
+            return Enumerable.Range(0, dias)
+                .Select(i =>
+                {
+                    var dia = desde.AddDays(i);
+                    agrupado.TryGetValue(dia, out var v);
+                    return new PuntoSerieProducto
+                    {
+                        Etiqueta = dia.ToString("dd/MM"),
+                        Cantidad = v?.Cantidad ?? 0,
+                        Ingreso  = v?.Ingreso  ?? 0m
+                    };
+                })
+                .ToList();
+        }
     }
 }

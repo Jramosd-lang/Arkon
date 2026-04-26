@@ -28,6 +28,13 @@ namespace LogicaNegocio.DTOs
         public int NumeroOrdenes { get; set; }
     }
 
+    public class PuntoSerieProducto
+    {
+        public string Etiqueta    { get; set; } = string.Empty;
+        public int    Cantidad    { get; set; }
+        public decimal Ingreso   { get; set; }
+    }
+
     public class GraficasDashboard
     {
         public List<PuntoSerie> IngresosUltimos30Dias { get; set; } = new();
