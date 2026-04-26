@@ -1,5 +1,6 @@
 using AccesoDatos.Contexto;
 using Entidades;
+using LogicaNegocio.Constantes;
 using LogicaNegocio.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Cryptography;
@@ -41,7 +42,7 @@ namespace LogicaNegocio.Servicios
             var usuario = await _context.Usuarios
                 .Include(u => u.Rol)
                 .ThenInclude(r => r.Permisos)
-                .FirstOrDefaultAsync(u => u.Correo == correo && u.ContrasenaHash == hash && u.Estado == "activo");
+                .FirstOrDefaultAsync(u => u.Correo == correo && u.ContrasenaHash == hash && u.Estado == Estado.Activo);
 
             if (usuario is not null)
             {
@@ -84,7 +85,7 @@ namespace LogicaNegocio.Servicios
         {
             var usuario = await _context.Usuarios.FindAsync(id);
             if (usuario is null) return;
-            usuario.Estado = "inactivo";
+            usuario.Estado = Estado.Inactivo;
             await _context.SaveChangesAsync();
         }
 

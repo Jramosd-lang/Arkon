@@ -1,5 +1,6 @@
 using AccesoDatos.Contexto;
 using Entidades;
+using LogicaNegocio.Constantes;
 using LogicaNegocio.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -47,7 +48,7 @@ namespace LogicaNegocio.Servicios
         {
             return await _context.Productos
                 .Include(p => p.Categoria)
-                .Where(p => p.Estado == "activo" && p.FechaEliminacion == null)
+                .Where(p => p.Estado == Estado.Activo && p.FechaEliminacion == null)
                 .OrderBy(p => p.Nombre)
                 .ToListAsync();
         }
@@ -64,7 +65,7 @@ namespace LogicaNegocio.Servicios
                 {
                     ProductoId = producto.Id,
                     Nombre = "Estándar",
-                    Estado = "activo"
+                    Estado = Estado.Activo
                 };
                 _context.VariantesProductos.Add(variante);
                 await _context.SaveChangesAsync();
@@ -146,7 +147,7 @@ namespace LogicaNegocio.Servicios
                             Talla = talla,
                             Color = color,
                             CodigoVariante = $"{tallaAbrev}-{colorAbrev}",
-                            Estado = "activo"
+                            Estado = Estado.Activo
                         };
                         _context.VariantesProductos.Add(variante);
                         await _context.SaveChangesAsync();
@@ -179,7 +180,7 @@ namespace LogicaNegocio.Servicios
             {
                 ProductoId = productoId,
                 Nombre = "Estándar",
-                Estado = "activo"
+                Estado = Estado.Activo
             };
             _context.VariantesProductos.Add(variante);
             await _context.SaveChangesAsync();
@@ -264,7 +265,7 @@ namespace LogicaNegocio.Servicios
             _context.ChangeTracker.Clear();
 
             var yaExistenPares = await _context.VariantesProductos.AsNoTracking()
-                .Where(v => v.ProductoId == productoId && v.Estado == "activo")
+                .Where(v => v.ProductoId == productoId && v.Estado == Estado.Activo)
                 .Select(v => new { v.Talla, v.Color }).ToListAsync();
 
             var nuevas = new List<VarianteProducto>();
@@ -308,7 +309,7 @@ namespace LogicaNegocio.Servicios
         {
             var variante = await _context.VariantesProductos.FindAsync(varianteId);
             if (variante is null) return;
-            variante.Estado = "inactivo";
+            variante.Estado = Estado.Inactivo;
             await _context.SaveChangesAsync();
         }
 
@@ -324,7 +325,7 @@ namespace LogicaNegocio.Servicios
             var producto = await _context.Productos.FindAsync(id);
             if (producto is null) return;
             producto.FechaEliminacion = DateTime.UtcNow;
-            producto.Estado = "inactivo";
+            producto.Estado = Estado.Inactivo;
             await _context.SaveChangesAsync();
         }
     }

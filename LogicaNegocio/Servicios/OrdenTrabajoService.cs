@@ -73,7 +73,7 @@ namespace LogicaNegocio.Servicios
 
         public async Task<OrdenTrabajo> CrearAsync(OrdenTrabajo orden)
         {
-            if (orden.TipoOrden != "cotizacion")
+            if (orden.TipoOrden != TipoOrden.Cotizacion)
                 await ValidarStockAsync(orden);
 
             orden.FechaCreacion = DateTime.UtcNow;
@@ -81,7 +81,7 @@ namespace LogicaNegocio.Servicios
             _context.OrdenesTrabajo.Add(orden);
             await _context.SaveChangesAsync();
 
-            if (orden.TipoOrden != "cotizacion")
+            if (orden.TipoOrden != TipoOrden.Cotizacion)
                 await DescontarStockAsync(orden);
 
             return orden;
@@ -102,7 +102,7 @@ namespace LogicaNegocio.Servicios
 
                 if (variante is null)
                     variante = await _context.VariantesProductos
-                        .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == "activo")
+                        .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
                         .FirstOrDefaultAsync();
 
                 if (variante is null) continue;
@@ -135,7 +135,7 @@ namespace LogicaNegocio.Servicios
 
                 if (variante is null)
                     variante = await _context.VariantesProductos
-                        .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == "activo")
+                        .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
                         .FirstOrDefaultAsync();
 
                 if (variante is null) continue;
@@ -175,7 +175,7 @@ namespace LogicaNegocio.Servicios
 
                 if (variante is null)
                     variante = await _context.VariantesProductos
-                        .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == "activo")
+                        .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
                         .FirstOrDefaultAsync();
 
                 if (variante is null) continue;
@@ -232,7 +232,7 @@ namespace LogicaNegocio.Servicios
             var yaEstabaCancelada = orden.Estado == EstadoOrden.Cancelado;
             orden.Estado = EstadoOrden.Cancelado;
 
-            if (!yaEstabaCancelada && orden.TipoOrden != "cotizacion")
+            if (!yaEstabaCancelada && orden.TipoOrden != TipoOrden.Cotizacion)
                 await RestaurarStockAsync(orden);
 
             await _context.SaveChangesAsync();

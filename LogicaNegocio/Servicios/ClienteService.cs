@@ -1,5 +1,6 @@
 using AccesoDatos.Contexto;
 using Entidades;
+using LogicaNegocio.Constantes;
 using LogicaNegocio.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -49,7 +50,7 @@ namespace LogicaNegocio.Servicios
         {
             return await _context.Clientes
                 .AsNoTracking()
-                .Where(c => c.Estado == "activo")
+                .Where(c => c.Estado == Estado.Activo)
                 .OrderBy(c => c.PrimerApellido)
                 .ThenBy(c => c.PrimerNombre)
                 .ToListAsync();
@@ -78,7 +79,7 @@ namespace LogicaNegocio.Servicios
         {
             var cliente = await _context.Clientes.FindAsync(id);
             if (cliente is null) return;
-            cliente.Estado = "inactivo";
+            cliente.Estado = Estado.Inactivo;
             await _context.SaveChangesAsync();
         }
     }

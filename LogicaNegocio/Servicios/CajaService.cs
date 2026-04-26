@@ -14,36 +14,42 @@ namespace LogicaNegocio.Servicios
             _context = context;
         }
 
-        private static bool EsOrdenCerrada(string? estado) =>
-            estado == EstadoOrden.Entregado || estado == EstadoOrden.Completado;
-
         public async Task<decimal> ObtenerTotalDiarioAsync(DateTime fecha)
         {
             var (dia, sig) = Rango(fecha);
-            return await _context.OrdenesTrabajo
+            var totales = await _context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= dia && o.FechaCreacion < sig
-                         && o.TotalMonto.HasValue && EsOrdenCerrada(o.Estado))
-                .SumAsync(o => o.TotalMonto!.Value);
+                         && o.TotalMonto.HasValue
+                         && (o.Estado == EstadoOrden.Entregado || o.Estado == EstadoOrden.Completado))
+                .Select(o => o.TotalMonto!.Value)
+                .ToListAsync();
+            return totales.Sum();
         }
 
         public async Task<decimal> ObtenerTotalEfectivoAsync(DateTime fecha)
         {
             var (dia, sig) = Rango(fecha);
-            return await _context.OrdenesTrabajo
+            var totales = await _context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= dia && o.FechaCreacion < sig
                          && o.MetodoPago == MetodoPago.Efectivo
-                         && o.TotalMonto.HasValue && EsOrdenCerrada(o.Estado))
-                .SumAsync(o => o.TotalMonto!.Value);
+                         && o.TotalMonto.HasValue
+                         && (o.Estado == EstadoOrden.Entregado || o.Estado == EstadoOrden.Completado))
+                .Select(o => o.TotalMonto!.Value)
+                .ToListAsync();
+            return totales.Sum();
         }
 
         public async Task<decimal> ObtenerTotalTarjetaAsync(DateTime fecha)
         {
             var (dia, sig) = Rango(fecha);
-            return await _context.OrdenesTrabajo
+            var totales = await _context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= dia && o.FechaCreacion < sig
                          && o.MetodoPago == MetodoPago.Tarjeta
-                         && o.TotalMonto.HasValue && EsOrdenCerrada(o.Estado))
-                .SumAsync(o => o.TotalMonto!.Value);
+                         && o.TotalMonto.HasValue
+                         && (o.Estado == EstadoOrden.Entregado || o.Estado == EstadoOrden.Completado))
+                .Select(o => o.TotalMonto!.Value)
+                .ToListAsync();
+            return totales.Sum();
         }
 
         public async Task<int> ObtenerCantidadOrdenesAsync(DateTime fecha)
@@ -51,7 +57,7 @@ namespace LogicaNegocio.Servicios
             var (dia, sig) = Rango(fecha);
             return await _context.OrdenesTrabajo
                 .CountAsync(o => o.FechaCreacion >= dia && o.FechaCreacion < sig
-                              && EsOrdenCerrada(o.Estado));
+                              && (o.Estado == EstadoOrden.Entregado || o.Estado == EstadoOrden.Completado));
         }
 
         public async Task<Dictionary<string, decimal>> ObtenerDesglosePorMetodoPagoAsync(DateTime fecha)
@@ -60,7 +66,8 @@ namespace LogicaNegocio.Servicios
             var datos = await _context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= dia && o.FechaCreacion < sig
                          && o.MetodoPago != null
-                         && o.TotalMonto.HasValue && EsOrdenCerrada(o.Estado))
+                         && o.TotalMonto.HasValue
+                         && (o.Estado == EstadoOrden.Entregado || o.Estado == EstadoOrden.Completado))
                 .Select(o => new { o.MetodoPago, Total = o.TotalMonto!.Value })
                 .ToListAsync();
 
