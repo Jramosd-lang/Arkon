@@ -16,6 +16,8 @@ namespace LogicaNegocio.Constantes
         public const string Entregado   = "entregado";
         public const string Cancelado   = "cancelado";
         public const string Convertida  = "convertida";
+        public const string Expirada    = "expirada";
+        public const string Cotizacion  = "cotizacion";
     }
 
     public static class TipoOrden

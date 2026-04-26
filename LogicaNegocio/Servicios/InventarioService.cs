@@ -1,5 +1,6 @@
 using AccesoDatos.Contexto;
 using Entidades;
+using LogicaNegocio.Constantes;
 using LogicaNegocio.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -50,17 +51,20 @@ namespace LogicaNegocio.Servicios
         public async Task RegistrarMovimientoAsync(MovimientoInventario movimiento)
         {
             movimiento.FechaMovimiento = DateTime.UtcNow;
-            _context.MovimientosInventario.Add(movimiento);
 
             var existencia = await _context.ExistenciasInventario.FindAsync(movimiento.ExistenciaId);
             if (existencia is not null)
             {
-                existencia.CantidadDisponible += movimiento.TipoMovimiento == "entrada"
-                    ? movimiento.Cantidad
-                    : -movimiento.Cantidad;
-                existencia.FechaActualizacion = DateTime.UtcNow;
+                var esSalida = movimiento.TipoMovimiento != "entrada";
+                if (esSalida && existencia.CantidadDisponible < movimiento.Cantidad)
+                    throw new InvalidOperationException(
+                        $"Stock insuficiente: disponible {existencia.CantidadDisponible}, solicitado {movimiento.Cantidad}.");
+
+                existencia.CantidadDisponible += esSalida ? -movimiento.Cantidad : movimiento.Cantidad;
+                existencia.FechaActualizacion  = DateTime.UtcNow;
             }
 
+            _context.MovimientosInventario.Add(movimiento);
             await _context.SaveChangesAsync();
         }
 

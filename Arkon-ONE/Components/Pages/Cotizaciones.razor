@@ -157,8 +157,16 @@
                             </div>
                         </div>
 
-                        <div style="display:flex; justify-content:space-between; padding:var(--space-3) 0; border-top:1px dashed var(--color-border); font-weight:800; color:var(--color-primary); font-size:var(--font-size-lg);">
-                            <span>Total</span><span>$ @TotalForm.ToString("N2")</span>
+                        <div style="padding:var(--space-3) 0; border-top:1px dashed var(--color-border);">
+                            <div style="display:flex; justify-content:space-between; font-size:var(--font-size-sm); color:var(--color-text-secondary); margin-bottom:var(--space-1);">
+                                <span>Subtotal</span><span>$ @TotalForm.ToString("N2")</span>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; font-size:var(--font-size-sm); color:var(--color-text-secondary); margin-bottom:var(--space-1);">
+                                <span>IVA (@((_ivaTasa * 100m).ToString("0"))%)</span><span>$ @IvaForm.ToString("N2")</span>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; font-weight:800; color:var(--color-primary); font-size:var(--font-size-lg);">
+                                <span>Total</span><span>$ @TotalConIva.ToString("N2")</span>
+                            </div>
                         </div>
 
                         @if (!string.IsNullOrEmpty(mensajeError))
@@ -419,13 +427,17 @@
             : productos.Where(p => p.Nombre.Contains(busquedaProducto, StringComparison.OrdinalIgnoreCase)
                                 || (p.CodigoSku ?? "").Contains(busquedaProducto, StringComparison.OrdinalIgnoreCase)).Take(20);
 
-    private decimal TotalForm => items.Sum(i => i.PrecioUnitario * i.Cantidad);
+    private decimal _ivaTasa = 0.19m;
+    private decimal TotalForm    => items.Sum(i => i.PrecioUnitario * i.Cantidad);
+    private decimal IvaForm      => Math.Round(TotalForm * _ivaTasa, 2);
+    private decimal TotalConIva  => TotalForm + IvaForm;
 
     protected override async Task OnInitializedAsync()
     {
+        try { var emp = await EmpresaService.ObtenerAsync(); _ivaTasa = emp.IvaPorcentaje / 100m; } catch { }
         await CargarAsync();
         productos = await ProductoService.ObtenerTodosAsync();
-        clientes = await ClienteService.ObtenerTodosAsync();
+        clientes  = await ClienteService.ObtenerTodosAsync();
 
         clientesOpciones = new List<ClienteOpcion> { new ClienteOpcion(0, "— Consumidor final —") };
         clientesOpciones.AddRange(clientes.Select(c => new ClienteOpcion(c.Id, $"{c.PrimerNombre} {c.PrimerApellido}")));
@@ -434,7 +446,20 @@
     private async Task CargarAsync()
     {
         var todas = await OrdenTrabajoService.ObtenerTodosAsync();
-        cotizaciones = todas.Where(o => o.TipoOrden == "cotizacion").ToList();
+        cotizaciones = todas.Where(o => o.TipoOrden == TipoOrden.Cotizacion).ToList();
+
+        // Auto-expirar cotizaciones vencidas
+        var hoy = DateTime.UtcNow.Date;
+        var vencidas = cotizaciones
+            .Where(c => c.Estado == EstadoOrden.Cotizacion
+                     && c.FechaCompromisoEntrega.HasValue
+                     && c.FechaCompromisoEntrega.Value.Date < hoy)
+            .ToList();
+        foreach (var c in vencidas)
+        {
+            await OrdenTrabajoService.CambiarEstadoAsync(c.Id, EstadoOrden.Expirada);
+            c.Estado = EstadoOrden.Expirada;
+        }
     }
 
     private void NuevaCotizacion()
@@ -474,10 +499,12 @@
                 Estado = "cotizacion",
                 Prioridad = "normal",
                 MetodoPago = null,
-                SubtotalMonto = TotalForm,
+                SubtotalMonto  = TotalForm,
                 DescuentoMonto = 0,
+                IvaPorcentaje  = _ivaTasa * 100m,
+                IvaMonto       = IvaForm,
                 AnticipoPagado = 0,
-                TotalMonto = TotalForm,
+                TotalMonto     = TotalConIva,
                 FechaCompromisoEntrega = validaHasta,
                 Descripcion = notas,
                 ItemsOrdenTrabajo = items.Select(i => new ItemOrdenTrabajo
