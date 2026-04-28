@@ -5,12 +5,20 @@ window.arkonPrint = {
         if (!el) return false;
         var printWin = window.open('', '_blank', 'width=900,height=700');
         if (!printWin) {
-            // Fallback: agregar clase al body y usar window.print()
-            document.body.classList.add('arkon-printing');
-            el.classList.add('arkon-print-target');
+            // Fallback: inyectar estilos de impresión que ocultan todo excepto el target
+            var printStyle = document.createElement('style');
+            printStyle.id = 'arkon-print-style';
+            printStyle.textContent =
+                '@media print {' +
+                '  body > * { display: none !important; }' +
+                '  .print-overlay { display: block !important; position: static !important; background: none !important; padding: 0 !important; }' +
+                '  .print-modal  { box-shadow: none !important; margin: 0 !important; }' +
+                '  .print-modal-hdr { display: none !important; }' +
+                '  .print-content { display: block !important; }' +
+                '}';
+            document.head.appendChild(printStyle);
             window.print();
-            document.body.classList.remove('arkon-printing');
-            el.classList.remove('arkon-print-target');
+            document.head.removeChild(printStyle);
             return true;
         }
         var styles = '';
@@ -33,4 +41,8 @@ window.arkonPrint = {
         }, 250);
         return true;
     }
+};
+
+window.focusElement = function (el) {
+    if (el) el.focus();
 };

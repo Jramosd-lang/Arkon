@@ -53,6 +53,16 @@ namespace LogicaNegocio.Servicios
                 .ToListAsync();
         }
 
+        public async Task<List<Producto>> ObtenerActivosConVariantesAsync()
+        {
+            return await _context.Productos
+                .Include(p => p.Categoria)
+                .Include(p => p.Variantes)
+                .Where(p => p.Estado == Estado.Activo && p.FechaEliminacion == null)
+                .OrderBy(p => p.Nombre)
+                .ToListAsync();
+        }
+
         public async Task<Producto> CrearAsync(Producto producto)
         {
             producto.FechaAdicion = DateTime.UtcNow;

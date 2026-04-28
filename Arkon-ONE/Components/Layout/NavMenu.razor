@@ -14,7 +14,6 @@
             <img src="/images/logo.png" style="width:50px;" alt="Arkon logo" />
         </div>
 
-        <!-- Dashboard siempre visible -->
         @if (PuedeVer("home"))
         {
             <NavLink href="/" class="icon-menu" style="position:relative;" Match="NavLinkMatch.All">
@@ -52,6 +51,14 @@
             <NavLink href="/inventario" class="icon-menu" style="position:relative;">
                 <div class="description-icon-menu">Inventario</div>
                 <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+            </NavLink>
+        }
+
+        @if (PuedeVer("compras"))
+        {
+            <NavLink href="/compras" class="icon-menu" style="position:relative;">
+                <div class="description-icon-menu">Compras</div>
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" x2="21" y1="6" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
             </NavLink>
         }
 

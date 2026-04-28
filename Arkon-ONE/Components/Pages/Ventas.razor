@@ -1,5 +1,6 @@
 @page "/ventas"
 @inject IOrdenTrabajoService OrdenTrabajoService
+@inject IEmpresaService EmpresaService
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -52,6 +53,7 @@
     .print-content { padding:2.25rem 2.5rem; font-family:'Inter',system-ui,sans-serif; color:#0f172a; }
 </style>
 
+<AuthGuard Seccion="ventas">
 <div class="ven-body">
     <div class="ven-inner">
 
@@ -229,7 +231,6 @@
                     <h3 style="font-size:var(--font-size-sm); font-weight:800; color:var(--color-primary); margin:0;">Vista previa de factura</h3>
                     <div style="display:flex; gap:var(--space-2);">
                         <RadzenButton Text="Imprimir" Click="ImprimirFacturaAsync" Size="ButtonSize.Small" />
-                        <RadzenButton Text="Guardar HTML" ButtonStyle="ButtonStyle.Light" Click="ExportarFacturaAsync" Size="ButtonSize.Small" />
                         <RadzenButton Text="Cerrar" ButtonStyle="ButtonStyle.Light" Click="CerrarFactura" Size="ButtonSize.Small" />
                     </div>
                 </div>
@@ -238,16 +239,37 @@
                     <!-- Encabezado empresa -->
                     <div style="display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:1.25rem; border-bottom:2px solid var(--color-primary); margin-bottom:1.5rem;">
                         <div style="display:flex; align-items:center; gap:0.75rem;">
-                            <div style="width:3rem; height:3rem; border-radius:var(--radius-md); background:var(--color-primary); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:1.25rem;">A1</div>
+                            <div style="width:3rem; height:3rem; border-radius:var(--radius-md); background:var(--color-primary); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:1.1rem; flex-shrink:0;">
+                                @(empresa.Nombre.Length >= 2 ? empresa.Nombre[..2].ToUpper() : empresa.Nombre.ToUpper())
+                            </div>
                             <div>
-                                <h2 style="font-size:1.25rem; font-weight:800; color:var(--color-primary); margin:0;">Arkon ONE</h2>
-                                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">Bordados y confección • Colombia</p>
+                                <h2 style="font-size:1.25rem; font-weight:800; color:var(--color-primary); margin:0;">@empresa.Nombre</h2>
+                                @if (!string.IsNullOrEmpty(empresa.Nit))
+                                {
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">NIT: @empresa.Nit</p>
+                                }
+                                @if (!string.IsNullOrEmpty(empresa.Direccion))
+                                {
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:1px 0 0;">@empresa.Direccion@(!string.IsNullOrEmpty(empresa.Ciudad) ? $", {empresa.Ciudad}" : "")</p>
+                                }
+                                @if (!string.IsNullOrEmpty(empresa.Telefono))
+                                {
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:1px 0 0;">Tel: @empresa.Telefono</p>
+                                }
+                                @if (!string.IsNullOrEmpty(empresa.Correo))
+                                {
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:1px 0 0;">@empresa.Correo</p>
+                                }
                             </div>
                         </div>
                         <div style="text-align:right;">
                             <p style="font-size:var(--font-size-xs); text-transform:uppercase; letter-spacing:0.08em; color:var(--color-text-secondary); margin:0; font-weight:700;">Factura</p>
                             <p style="font-size:1.5rem; font-weight:800; color:var(--color-primary); margin:2px 0 0;">@facturaOrden.Numero</p>
                             <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">@facturaOrden.FechaCreacion.ToString("dd 'de' MMMM, yyyy")</p>
+                            @if (!string.IsNullOrEmpty(empresa.ResolucionFacturacion))
+                            {
+                                <p style="font-size:9px; color:var(--color-text-tertiary); margin:3px 0 0;">Res. @empresa.ResolucionFacturacion</p>
+                            }
                         </div>
                     </div>
 
@@ -332,7 +354,13 @@
 
                     <!-- Pie de página -->
                     <div style="padding-top:var(--space-4); border-top:1px dashed var(--color-border); text-align:center;">
-                        <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">Gracias por su preferencia. Este documento es su comprobante de compra.</p>
+                        <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">
+                            @(!string.IsNullOrWhiteSpace(empresa.PieFactura) ? empresa.PieFactura : "Gracias por su preferencia. Este documento es su comprobante de compra.")
+                        </p>
+                        @if (!string.IsNullOrEmpty(empresa.SitioWeb))
+                        {
+                            <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:3px 0 0;">@empresa.SitioWeb</p>
+                        }
                         <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:4px 0 0;">Generado el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
                     </div>
                 </div>
@@ -348,6 +376,8 @@
               OnConfirm="@EjecutarEntregar"
               OnCancel="@(() => confirmVisible = false)" />
 
+</AuthGuard>
+
 @code {
     private List<OrdenTrabajo> todasOrdenes = new();
     private List<OrdenTrabajo> ordenesFiltradas = new();
@@ -355,6 +385,7 @@
     private bool cargando = true;
     private OrdenTrabajo? ordenDetalle;
     private OrdenTrabajo? facturaOrden;
+    private ConfiguracionEmpresa empresa = new();
 
     private bool confirmVisible = false;
     private int confirmOrdenId  = 0;
@@ -391,7 +422,11 @@
 
     private async Task AbrirFacturaAsync(int id)
     {
-        facturaOrden = await OrdenTrabajoService.ObtenerPorIdAsync(id);
+        var tareaOrden = OrdenTrabajoService.ObtenerPorIdAsync(id);
+        var tareaEmpresa = EmpresaService.ObtenerAsync();
+        await Task.WhenAll(tareaOrden, tareaEmpresa);
+        facturaOrden = await tareaOrden;
+        empresa = await tareaEmpresa;
     }
 
     private void CerrarFactura() => facturaOrden = null;

@@ -203,9 +203,20 @@ namespace LogicaNegocio.Servicios
 
         public async Task<OrdenTrabajo> ActualizarAsync(OrdenTrabajo orden)
         {
+            // Detach any cached version
             var tracked = _context.ChangeTracker.Entries<OrdenTrabajo>()
                 .FirstOrDefault(e => e.Entity.Id == orden.Id);
             if (tracked != null) tracked.State = EntityState.Detached;
+
+            // Replace items: delete old, insert new
+            var itemsViejos = await _context.ItemsOrdenTrabajo
+                .Where(i => i.OrdenTrabajoId == orden.Id)
+                .ToListAsync();
+            _context.ItemsOrdenTrabajo.RemoveRange(itemsViejos);
+
+            // Ensure new items have no stale IDs
+            foreach (var item in orden.ItemsOrdenTrabajo)
+                item.Id = 0;
 
             _context.OrdenesTrabajo.Update(orden);
             await _context.SaveChangesAsync();
@@ -215,7 +226,7 @@ namespace LogicaNegocio.Servicios
         private static readonly Dictionary<string, HashSet<string>> _transicionesValidas = new()
         {
             [EstadoOrden.Pendiente]  = new() { EstadoOrden.EnProceso, EstadoOrden.Cancelado },
-            [EstadoOrden.EnProceso]  = new() { EstadoOrden.Completado, EstadoOrden.Cancelado },
+            [EstadoOrden.EnProceso]  = new() { EstadoOrden.Completado, EstadoOrden.Entregado, EstadoOrden.Cancelado },
             [EstadoOrden.Completado] = new() { EstadoOrden.Entregado, EstadoOrden.Cancelado },
             [EstadoOrden.Entregado]  = new(),
             [EstadoOrden.Cancelado]  = new(),

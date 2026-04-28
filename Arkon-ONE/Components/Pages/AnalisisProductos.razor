@@ -62,6 +62,15 @@
     /* "Todos" pill */
     .ap-all-btn { width:100%; padding:var(--space-2) var(--space-3); margin-bottom:var(--space-2); border-radius:var(--radius-sm); cursor:pointer; border:1px solid var(--color-border); background:transparent; color:var(--color-text-secondary); font-size:var(--font-size-sm); font-weight:700; text-align:left; transition:all .15s; }
     .ap-all-btn.selected { background:var(--color-primary); color:#fff; border-color:var(--color-primary); }
+
+    /* Filtros variantes */
+    .ap-select { width:100%; padding:var(--space-2) var(--space-3); background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text); font-size:var(--font-size-sm); outline:none; box-sizing:border-box; cursor:pointer; }
+    .ap-select:focus { border-color:var(--color-primary); }
+    .ap-filter-row { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-top:var(--space-2); }
+    .ap-filter-lbl { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--color-text-secondary); margin:0 0 3px; display:block; }
+    .ap-var-prod { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .ap-prod-badge-talla { background:rgba(16,185,129,.1); color:#059669; }
+    .ap-prod-badge-color { background:rgba(245,158,11,.1); color:#d97706; }
 </style>
 
 <div class="ap-body">
@@ -127,8 +136,35 @@
                 <!-- Selector de producto -->
                 <div class="ap-selector">
                     <p class="ap-selector-title">Productos</p>
-                    <input class="ap-search" placeholder="Buscar por nombre, SKU, categoría..."
-                           @bind="busqueda" @bind:event="oninput" />
+
+                    <div>
+                        <label class="ap-filter-lbl">Nombre</label>
+                        <input class="ap-search" placeholder="Buscar por nombre, SKU..."
+                               @bind="filtroNombre" @bind:event="oninput" />
+                    </div>
+
+                    <div class="ap-filter-row">
+                        <div>
+                            <label class="ap-filter-lbl">Color</label>
+                            <select class="ap-select" @bind="filtroColor">
+                                <option value="">Todos</option>
+                                @foreach (var c in ColoresDisponibles)
+                                {
+                                    <option value="@c">@c</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="ap-filter-lbl">Talla</label>
+                            <select class="ap-select" @bind="filtroTalla">
+                                <option value="">Todas</option>
+                                @foreach (var t in TallasDisponibles)
+                                {
+                                    <option value="@t">@t</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
 
                     <div class="ap-prod-list">
                         <button class="ap-all-btn @(seleccionadoId == null ? "selected" : "")" @onclick="SeleccionarTodosAsync">
@@ -153,15 +189,24 @@
                                 </div>
                             </div>
 
-                            @if (seleccionadoId == item.Id && item.Variantes?.Any() == true)
+                            @if (seleccionadoId == item.Id && VariantesActivas(item).Any())
                             {
-                                @foreach (var v in item.Variantes.Where(v => v.Estado == "activo"))
+                                @foreach (var v in VariantesActivas(item))
                                 {
                                     var esVar = seleccionadaVariante == v.Id;
                                     <div class="ap-prod-item @(esVar ? "selected" : "")" style="margin-left:var(--space-3);"
                                          @onclick="() => SeleccionarVarianteAsync(item, v)">
                                         <p class="ap-prod-name" style="font-size:var(--font-size-xs);">@v.Nombre</p>
-                                        <span class="ap-prod-badge ap-prod-badge-var">variante</span>
+                                        <div style="display:flex; gap:var(--space-1); flex-wrap:wrap; margin-top:2px;">
+                                            @if (!string.IsNullOrEmpty(v.Color))
+                                            {
+                                                <span class="ap-prod-badge ap-prod-badge-color">@v.Color</span>
+                                            }
+                                            @if (!string.IsNullOrEmpty(v.Talla))
+                                            {
+                                                <span class="ap-prod-badge ap-prod-badge-talla">@v.Talla</span>
+                                            }
+                                        </div>
                                     </div>
                                 }
                             }
@@ -169,7 +214,7 @@
 
                         @if (!ProductosFiltrados.Any())
                         {
-                            <EmptyState Mensaje="@($"Sin resultados para «{busqueda}»")" />
+                            <EmptyState Mensaje="Sin productos para los filtros aplicados." />
                         }
                     </div>
                 </div>
@@ -185,10 +230,35 @@
     private bool cargando = true;
     private int dias = 30;
     private string metrica = "cantidad";
-    private string busqueda = "";
+    private string filtroNombre = "";
+    private string filtroColor  = "";
+    private string filtroTalla  = "";
     private int? seleccionadoId = null;
     private int? seleccionadaVariante = null;
     private int chartKey = 0;
+
+    private IEnumerable<VarianteProducto> VariantesActivas(Producto p) =>
+        p.Variantes?.Where(v => v.Estado == Estado.Activo) ?? Enumerable.Empty<VarianteProducto>();
+
+    private IEnumerable<string> ColoresDisponibles =>
+        productos.SelectMany(p => VariantesActivas(p))
+            .Select(v => v.Color).Where(c => !string.IsNullOrEmpty(c))
+            .Distinct().OrderBy(c => c)!;
+
+    private IEnumerable<string> TallasDisponibles =>
+        productos.SelectMany(p => VariantesActivas(p))
+            .Select(v => v.Talla).Where(t => !string.IsNullOrEmpty(t))
+            .Distinct().OrderBy(t => t)!;
+
+    private IEnumerable<Producto> ProductosFiltrados =>
+        productos.Where(p =>
+            (string.IsNullOrWhiteSpace(filtroNombre) ||
+             p.Nombre.Contains(filtroNombre, StringComparison.OrdinalIgnoreCase) ||
+             (p.CodigoSku?.Contains(filtroNombre, StringComparison.OrdinalIgnoreCase) ?? false)) &&
+            (string.IsNullOrWhiteSpace(filtroColor) ||
+             VariantesActivas(p).Any(v => v.Color == filtroColor)) &&
+            (string.IsNullOrWhiteSpace(filtroTalla) ||
+             VariantesActivas(p).Any(v => v.Talla == filtroTalla)));
 
     private string NombreSeleccionado
     {
@@ -203,19 +273,10 @@
         }
     }
 
-    private IEnumerable<Producto> ProductosFiltrados =>
-        string.IsNullOrWhiteSpace(busqueda)
-            ? productos
-            : productos.Where(p =>
-                p.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase) ||
-                (p.CodigoSku?.Contains(busqueda, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (p.Categoria?.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (p.Variantes?.Any(v => v.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase)) ?? false));
-
     protected override async Task OnInitializedAsync()
     {
         if (GlobalState.UsuarioActual == null) { Nav.NavigateTo("/login"); return; }
-        productos = await ProductoService.ObtenerActivosAsync();
+        productos = await ProductoService.ObtenerActivosConVariantesAsync();
         await CargarSerieAsync();
         cargando = false;
     }

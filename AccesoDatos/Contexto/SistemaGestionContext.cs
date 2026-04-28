@@ -273,10 +273,10 @@ namespace AccesoDatos.Contexto
             );
 
             // ─── Seed: Permisos ───
-            var todasSecciones   = new[] { "home", "pedidos", "ventas", "cotizaciones", "inventario", "clientes", "metricas", "caja", "configuracion" };
-            var seccionesVendedor = new[] { "home", "pedidos", "ventas", "cotizaciones", "clientes", "caja" };
-            var seccionesAlmacenero = new[] { "home", "inventario" };
-            var seccionesGerente = new[] { "home", "pedidos", "ventas", "cotizaciones", "inventario", "clientes", "metricas", "caja" };
+            var todasSecciones   = new[] { "home", "pedidos", "ventas", "cotizaciones", "inventario", "clientes", "metricas", "caja", "configuracion", "compras" };
+            var seccionesVendedor   = new[] { "pedidos", "ventas", "cotizaciones", "clientes", "caja" };
+            var seccionesAlmacenero = new[] { "inventario", "compras" };
+            var seccionesGerente    = new[] { "pedidos", "ventas", "cotizaciones", "inventario", "clientes", "metricas", "caja", "compras" };
 
             int permId = 1;
             foreach (var s in todasSecciones)
