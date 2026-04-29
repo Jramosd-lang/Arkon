@@ -21,15 +21,14 @@
 
     public class Producto()
     {
-        public string nombre { get; set; }
+        public string nombre { get; set; } = "";
         public decimal precio { get; set; }
         public int stock_producto { get; set; }
-        public string descripcion { get; set; }
-
+        public string descripcion { get; set; } = "";
     }
 
     [Parameter]
-    public Producto Producto_ { get; set; }
+    public Producto Producto_ { get; set; } = new();
 
 
 

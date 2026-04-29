@@ -4,7 +4,10 @@
 @inject ICategoriaService CategoriaService
 @inject IAutorizacionService AutorizacionService
 @inject ICatalogoVarianteService CatalogoVarianteService
+@inject IEmpresaService EmpresaService
 @inject NavigationManager NavigationManager
+@inject LogicaNegocio.Servicios.GlobalState GlobalState
+
 
 <style>
     .cfg-body { padding-top:5rem; padding-left:var(--pad-page-x, var(--space-6)); padding-right:var(--pad-page-x, var(--space-6)); padding-bottom:var(--space-8); min-height:100dvh; background:var(--color-bg); }
@@ -107,6 +110,7 @@
     .var-add-row    { display:flex; gap:var(--space-2); align-items:center; }
 </style>
 
+<AuthGuard Seccion="configuracion">
 <div class="cfg-body">
     <div class="cfg-inner">
 
@@ -125,8 +129,76 @@
         {
             <p style="color:var(--color-text-secondary); font-size:var(--font-size-sm);">Cargando configuración...</p>
         }
-        else
+        else if (GlobalState.EsAdmin)
         {
+            <!-- ─── Datos de la Empresa ─── -->
+            <div class="cfg-card" style="margin-bottom:var(--space-6);">
+                <div class="cfg-card-hdr">
+                    <div>
+                        <h3 class="cfg-card-title">Datos de la Empresa</h3>
+                        <p class="cfg-card-sub">Información fiscal y de contacto usada en reportes y documentos.</p>
+                    </div>
+                    @if (guardandoEmpresa)
+                    {
+                        <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">Guardando…</span>
+                    }
+                </div>
+
+                <div class="form-grid-3">
+                    <div>
+                        <label class="field-label">Nombre de la Empresa *</label>
+                        <RadzenTextBox @bind-Value="empresa.Nombre" Placeholder="Ej: Bordados Arkon S.A.S." Style="width:100%; height:var(--height-input);" />
+                    </div>
+                    <div>
+                        <label class="field-label">NIT</label>
+                        <RadzenTextBox @bind-Value="empresa.Nit" Placeholder="900.123.456-7" Style="width:100%; height:var(--height-input);" />
+                    </div>
+                    <div>
+                        <label class="field-label">Ciudad</label>
+                        <RadzenTextBox @bind-Value="empresa.Ciudad" Placeholder="Bogotá D.C." Style="width:100%; height:var(--height-input);" />
+                    </div>
+                    <div>
+                        <label class="field-label">Teléfono</label>
+                        <RadzenTextBox @bind-Value="empresa.Telefono" Placeholder="+57 1 234 5678" Style="width:100%; height:var(--height-input);" />
+                    </div>
+                    <div>
+                        <label class="field-label">Correo</label>
+                        <RadzenTextBox @bind-Value="empresa.Correo" Placeholder="contacto@empresa.com" Style="width:100%; height:var(--height-input);" />
+                    </div>
+                    <div>
+                        <label class="field-label">IVA (%)</label>
+                        <RadzenNumeric TValue="decimal" @bind-Value="empresa.IvaPorcentaje" Min="0" Max="100" Step="1" Style="width:100%; height:var(--height-input);" />
+                    </div>
+                    <div>
+                        <label class="field-label">Prefijo Factura</label>
+                        <RadzenTextBox @bind-Value="empresa.PrefijoFactura" Placeholder="FACT-" Style="width:100%; height:var(--height-input);" />
+                    </div>
+                    <div>
+                        <label class="field-label">Resolución Facturación</label>
+                        <RadzenTextBox @bind-Value="empresa.ResolucionFacturacion" Placeholder="No. 18764000001…" Style="width:100%; height:var(--height-input);" />
+                    </div>
+                    <div>
+                        <label class="field-label">Dirección</label>
+                        <RadzenTextBox @bind-Value="empresa.Direccion" Placeholder="Cra. 7 # 32-16" Style="width:100%; height:var(--height-input);" />
+                    </div>
+                </div>
+                <div style="margin-bottom:var(--space-3);">
+                    <label class="field-label">Pie de Factura</label>
+                    <RadzenTextBox @bind-Value="empresa.PieFactura" Placeholder="Gracias por su compra. Válido como factura." Style="width:100%; height:var(--height-input);" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(mensajeEmpresa))
+                {
+                    <p class="@(exitoEmpresa ? "msg-ok" : "msg-error")">@mensajeEmpresa</p>
+                }
+                <div style="display:flex; justify-content:flex-end;">
+                    <RadzenButton Text="@(guardandoEmpresa ? "Guardando…" : "Guardar Datos")"
+                                  Click="GuardarEmpresaAsync"
+                                  Disabled="@guardandoEmpresa"
+                                  Size="ButtonSize.Small" />
+                </div>
+            </div>
+
             <!-- Grid principal: Usuarios + Sidebar -->
             <div class="cfg-main-grid">
 
@@ -421,6 +493,23 @@
                                 <label class="field-label">Descripción</label>
                                 <RadzenTextBox @bind-Value="nuevoProducto.Descripcion" Placeholder="Descripción del producto..." Style="width:100%; height:var(--height-input);" />
                             </div>
+                            <div style="grid-column:1/-1;">
+                                <label class="field-label">Imagen</label>
+                                <InputFile OnChange="OnNuevoProductoImagenChange" accept="image/*"
+                                           style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                                @if (!string.IsNullOrEmpty(nuevoProducto.UrlImagen))
+                                {
+                                    <div style="display:flex; gap:var(--space-2); align-items:center; margin-top:8px;">
+                                        <img src="@ImagenSrc(nuevoProducto.UrlImagen)" alt="producto"
+                                             style="width:64px; height:64px; border-radius:var(--radius-sm); object-fit:cover; border:1px solid var(--color-border);" />
+                                        <div style="min-width:0;">
+                                            <p style="margin:0; font-size:var(--font-size-xs); color:var(--color-text-secondary);">Imagen cargada</p>
+                                            <RadzenButton Text="Quitar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                          Click="@(() => nuevoProducto.UrlImagen = null)" />
+                                        </div>
+                                    </div>
+                                }
+                            </div>
                         </div>
 
                         <div style="display:flex; align-items:center; gap:var(--space-2); margin-bottom:var(--space-3);">
@@ -538,7 +627,7 @@
             @if (mostrarEditarProducto && productoEditando != null)
             {
                 <div style="position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; z-index:1000;">
-                    <div style="background:var(--color-surface); border-radius:var(--radius-md); box-shadow:var(--shadow-lg); max-width:600px; width:90%; max-height:90vh; overflow-y:auto; padding:var(--space-6);">
+                    <div style="background:var(--color-surface); border-radius:var(--radius-md); box-shadow:var(--shadow-lg); max-width:720px; width:90%; max-height:90vh; overflow-y:auto; padding:var(--space-6);">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
                             <h3 style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:0;">Editar Producto</h3>
                             <button @onclick="CancelarEditarProducto" style="background:none; border:none; cursor:pointer; color:var(--color-text-secondary); font-size:var(--font-size-lg);">✕</button>
@@ -582,8 +671,21 @@
                                 <RadzenTextBox @bind-Value="productoEditando.Descripcion" Style="width:100%; height:var(--height-input);" />
                             </div>
                             <div>
-                                <label class="field-label">URL Imagen</label>
-                                <RadzenTextBox @bind-Value="productoEditando.UrlImagen" Placeholder="https://..." Style="width:100%; height:var(--height-input);" />
+                                <label class="field-label">Imagen</label>
+                                <InputFile OnChange="OnProductoEditImagenChange" accept="image/*"
+                                           style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                                @if (!string.IsNullOrEmpty(productoEditando.UrlImagen))
+                                {
+                                    <div style="display:flex; gap:var(--space-2); align-items:center; margin-top:8px;">
+                                        <img src="@ImagenSrc(productoEditando.UrlImagen)" alt="producto"
+                                             style="width:56px; height:56px; border-radius:var(--radius-sm); object-fit:cover; border:1px solid var(--color-border);" />
+                                        <div style="min-width:0;">
+                                            <p style="margin:0; font-size:var(--font-size-xs); color:var(--color-text-secondary);">Imagen cargada</p>
+                                            <RadzenButton Text="Quitar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                          Click="@(() => productoEditando.UrlImagen = null)" />
+                                        </div>
+                                    </div>
+                                }
                             </div>
                         </div>
                         <div style="display:flex; align-items:center; gap:var(--space-2); margin-bottom:var(--space-3);">
@@ -593,8 +695,8 @@
                             </label>
                             <label style="display:flex; align-items:center; gap:var(--space-2); font-size:var(--font-size-sm); font-weight:600; color:var(--color-text-secondary); cursor:pointer;">
                                 <select @bind="productoEditando.Estado" style="padding:4px 8px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-bg); color:var(--color-text);">
-                                    <option value="activo">Activo</option>
-                                    <option value="inactivo">Inactivo</option>
+                                    <option value="@Estado.Activo">Activo</option>
+                                    <option value="@Estado.Inactivo">Inactivo</option>
                                 </select>
                             </label>
                         </div>
@@ -607,22 +709,46 @@
                                 @* Variantes existentes *@
                                 @{
                                     var variantesActivas = productoEditando.Variantes?
-                                        .Where(v => v.Estado == "activo").ToList() ?? new();
+                                        .Where(v => v.Estado == Estado.Activo).ToList() ?? new();
                                 }
                                 @if (variantesActivas.Any())
                                 {
                                     <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Existentes (@variantesActivas.Count)</p>
-                                    <div class="var-chip-list" style="margin-bottom:var(--space-4);">
+                                    <div style="display:flex; flex-direction:column; gap:var(--space-2); margin-bottom:var(--space-4);">
                                         @foreach (var v in variantesActivas)
                                         {
-                                            <span class="var-chip" style="gap:6px;">
-                                                <span style="font-weight:700;">@v.Nombre</span>
-                                                @if (!string.IsNullOrEmpty(v.CodigoVariante))
+                                            <div style="display:flex; align-items:center; gap:var(--space-2); padding:8px 10px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-bg);">
+                                                @if (!string.IsNullOrEmpty(v.UrlImagen))
                                                 {
-                                                    <span style="font-size:var(--font-size-xs); opacity:.5;">·@v.CodigoVariante</span>
+                                                    <img src="@ImagenSrc(v.UrlImagen)" alt="variante"
+                                                         style="width:40px; height:40px; border-radius:var(--radius-sm); object-fit:cover; border:1px solid var(--color-border);" />
                                                 }
+                                                else
+                                                {
+                                                    <div style="width:40px; height:40px; border-radius:var(--radius-sm); background:#eef2f7; border:1px solid #d8e1ec;"></div>
+                                                }
+
+                                                <div style="flex:1; min-width:0;">
+                                                    <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;">
+                                                        <span style="font-weight:800; color:var(--color-text);">@v.Nombre</span>
+                                                        @if (!string.IsNullOrEmpty(v.CodigoVariante))
+                                                        {
+                                                            <span style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">·@v.CodigoVariante</span>
+                                                        }
+                                                    </div>
+                                                    <div style="margin-top:4px; display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap;">
+                                                        <InputFile OnChange="@((e) => OnVarianteImagenChange(e, v))" accept="image/*"
+                                                                   style="font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                                                        @if (!string.IsNullOrEmpty(v.UrlImagen))
+                                                        {
+                                                            <RadzenButton Text="Quitar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                                          Click="@(() => QuitarImagenVarianteAsync(v))" />
+                                                        }
+                                                    </div>
+                                                </div>
+
                                                 <button class="var-chip-del" @onclick="() => EliminarVarianteEditAsync(v.Id)" title="Desactivar variante">×</button>
-                                            </span>
+                                            </div>
                                         }
                                     </div>
                                 }
@@ -786,8 +912,7 @@
     </div>
 </div>
 
-
-<!-- Cambiar PIN de Caja -->
+<!-- Cambiar PIN de Caja — visible para todos los roles -->
 <div class="cfg-card" style="margin-top:var(--space-6);">
     <div class="cfg-card-hdr">
         <div>
@@ -807,14 +932,20 @@
                   Icon="lock" />
 </div>
 
-<!-- FAB nuevo usuario -->
-<button class="cfg-fab" @onclick="AbrirNuevoUsuarioFab" title="Nuevo usuario">
-    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-</button>
+@if (GlobalState.EsAdmin)
+{
+    <!-- FAB nuevo usuario — solo admin -->
+    <button class="cfg-fab" @onclick="AbrirNuevoUsuarioFab" title="Nuevo usuario">
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+}
+
+</AuthGuard>
 
 @code {
     private record CategoriaOpcion(int Id, string Nombre);
 
+    
     // ─── Firebase config ───
     private string firebaseUrl     = "";
     private string firebaseSecret  = "";
@@ -881,6 +1012,173 @@
 
     private void IrACambiarPin() => NavigationManager.NavigateTo("/pin-setup?esCambio=true");
 
+    private static string ImagenSrc(string? url)
+    {
+        if (string.IsNullOrEmpty(url)) 
+        {
+            Console.WriteLine("ImagenSrc: URL vacía");
+            return "";
+        }
+        
+        if (url.StartsWith("data:") || url.StartsWith("http")) 
+        {
+            Console.WriteLine($"ImagenSrc: URL es data/http: {url.Substring(0, Math.Min(50, url.Length))}...");
+            return url;
+        }
+
+        try
+        {
+            var fullPath = Path.GetFullPath(url);
+            Console.WriteLine($"ImagenSrc: Intentando cargar ruta completa: {fullPath}");
+            Console.WriteLine($"ImagenSrc: Existe archivo: {File.Exists(fullPath)}");
+            
+            if (File.Exists(fullPath))
+            {
+                var bytes = File.ReadAllBytes(fullPath);
+                var mime = MimeFromExt(Path.GetExtension(fullPath));
+                var result = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+                Console.WriteLine($"ImagenSrc: Success - {result.Length} caracteres");
+                return result;
+            }
+            else
+            {
+                Console.WriteLine($"ImagenSrc: Archivo NO encontrado en: {fullPath}");
+                Console.WriteLine($"ImagenSrc: Directorio actual: {Directory.GetCurrentDirectory()}");
+                Console.WriteLine($"ImagenSrc: AppDataDirectory: {FileSystem.AppDataDirectory}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"ImagenSrc: Error al cargar imagen: {ex.Message}");
+            Console.WriteLine($"ImagenSrc: StackTrace: {ex.StackTrace}");
+        }
+
+        try 
+        { 
+            var uriResult = new Uri(url).AbsoluteUri;
+            Console.WriteLine($"ImagenSrc: Intentando como URI: {uriResult}");
+            return uriResult;
+        }
+        catch (Exception ex) 
+        { 
+            Console.WriteLine($"ImagenSrc: Error en URI: {ex.Message}");
+            return url; 
+        }
+    }
+
+    private static string MimeFromExt(string? ext)
+    {
+        ext = (ext ?? "").Trim().ToLowerInvariant();
+        return ext switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            ".bmp" => "image/bmp",
+            _ => "application/octet-stream"
+        };
+    }
+
+    private async Task OnProductoEditImagenChange(InputFileChangeEventArgs e)
+    {
+        if (productoEditando is null) return;
+        var file = e.File;
+        if (file is null) return;
+
+        using var ms = new MemoryStream();
+        using var stream = file.OpenReadStream(maxAllowedSize: 6_291_456);
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+
+        try
+        {
+            var dir = Path.Combine(FileSystem.AppDataDirectory, "imagenes", "productos");
+            Directory.CreateDirectory(dir);
+            var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
+            if (string.IsNullOrEmpty(ext)) ext = "png";
+            var nombre = $"prod_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
+            var ruta = Path.Combine(dir, nombre);
+            await File.WriteAllBytesAsync(ruta, bytes);
+            productoEditando.UrlImagen = ruta;
+        }
+        catch
+        {
+            productoEditando.UrlImagen = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnNuevoProductoImagenChange(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file is null) return;
+
+        using var ms = new MemoryStream();
+        using var stream = file.OpenReadStream(maxAllowedSize: 6_291_456);
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+
+        try
+        {
+            var dir = Path.Combine(FileSystem.AppDataDirectory, "imagenes", "productos");
+            Directory.CreateDirectory(dir);
+            var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
+            if (string.IsNullOrEmpty(ext)) ext = "png";
+            var nombre = $"prod_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
+            var ruta = Path.Combine(dir, nombre);
+            await File.WriteAllBytesAsync(ruta, bytes);
+            nuevoProducto.UrlImagen = ruta;
+        }
+        catch
+        {
+            nuevoProducto.UrlImagen = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnVarianteImagenChange(InputFileChangeEventArgs e, VarianteProducto v)
+    {
+        if (productoEditando is null) return;
+        var file = e.File;
+        if (file is null) return;
+
+        using var ms = new MemoryStream();
+        using var stream = file.OpenReadStream(maxAllowedSize: 6_291_456);
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+
+        string? rutaFinal;
+        try
+        {
+            var dir = Path.Combine(FileSystem.AppDataDirectory, "imagenes", "variantes");
+            Directory.CreateDirectory(dir);
+            var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
+            if (string.IsNullOrEmpty(ext)) ext = "png";
+            var nombre = $"var_{v.Id}_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
+            var ruta = Path.Combine(dir, nombre);
+            await File.WriteAllBytesAsync(ruta, bytes);
+            rutaFinal = ruta;
+        }
+        catch
+        {
+            rutaFinal = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+        }
+
+        await ProductoService.ActualizarImagenVarianteAsync(v.Id, rutaFinal);
+        v.UrlImagen = rutaFinal;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task QuitarImagenVarianteAsync(VarianteProducto v)
+    {
+        await ProductoService.ActualizarImagenVarianteAsync(v.Id, null);
+        v.UrlImagen = null;
+        await InvokeAsync(StateHasChanged);
+    }
+
     // ─── Fin Firebase config ───
 
     private List<Usuario> usuarios = new();
@@ -917,8 +1215,8 @@
 
     private List<Entidades.Rol> rolesOpciones = new();
 
-    private Usuario nuevoUsuario = new() { Estado = "activo", RolId = 2, Telefono = "" };
-    private Producto nuevoProducto = new() { Estado = "activo", UnidadMedida = "unidad" };
+    private Usuario nuevoUsuario = new() { Estado = Estado.Activo, RolId = 2, Telefono = "" };
+    private Producto nuevoProducto = new() { Estado = Estado.Activo, UnidadMedida = "unidad" };
     private int editandoUsuarioId = 0;
 
     // ─── Edición de productos ───
@@ -946,9 +1244,47 @@
         new() { Titulo = "Servicios", Descripcion = "Todos los servicios registrados" },
     };
 
+    // ─── Empresa ───
+    private ConfiguracionEmpresa empresa = new();
+    private bool   guardandoEmpresa = false;
+    private bool   exitoEmpresa     = false;
+    private string mensajeEmpresa   = "";
+
+    private async Task GuardarEmpresaAsync()
+    {
+        mensajeEmpresa = "";
+        if (string.IsNullOrWhiteSpace(empresa.Nombre))
+        {
+            exitoEmpresa   = false;
+            mensajeEmpresa = "El nombre de la empresa es obligatorio.";
+            return;
+        }
+        if (empresa.IvaPorcentaje < 0 || empresa.IvaPorcentaje > 100)
+        {
+            exitoEmpresa   = false;
+            mensajeEmpresa = "El IVA debe estar entre 0 y 100.";
+            return;
+        }
+        guardandoEmpresa = true;
+        try
+        {
+            await EmpresaService.GuardarAsync(empresa);
+            exitoEmpresa   = true;
+            mensajeEmpresa = "Datos guardados correctamente.";
+            logEntradas.Insert(0, new() { Titulo = "Empresa actualizada", Descripcion = $"Datos de \"{empresa.Nombre}\" guardados" });
+        }
+        catch (Exception ex)
+        {
+            exitoEmpresa   = false;
+            mensajeEmpresa = $"Error: {ex.Message}";
+        }
+        finally { guardandoEmpresa = false; }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         await CargarDatosAsync();
+        empresa        = await EmpresaService.ObtenerAsync();
         firebaseUrl    = await SecureStorage.Default.GetAsync("firebase_db_url")    ?? "";
         firebaseSecret = await SecureStorage.Default.GetAsync("firebase_db_secret") ?? "";
         cargando = false;

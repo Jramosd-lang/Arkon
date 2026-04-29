@@ -1,0 +1,45 @@
+@inject LogicaNegocio.Servicios.GlobalState GlobalState
+@inject IAutorizacionService AutorizacionService
+@inject NavigationManager Nav
+
+@if (_permitido)
+{
+    @ChildContent
+}
+else if (_verificado)
+{
+    <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:60vh; gap:var(--space-4);">
+        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none"
+             stroke="var(--color-danger)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <p style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:0;">Acceso denegado</p>
+        <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:0;">
+            Tu rol (<strong>@GlobalState.NombreRol</strong>) no tiene permiso para ver esta sección.
+        </p>
+        <button @onclick='() => Nav.NavigateTo("/")'
+                style="padding:var(--space-2) var(--space-5); background:var(--color-primary); color:#fff; border:none; border-radius:var(--radius-sm); font-size:var(--font-size-sm); font-weight:700; cursor:pointer;">
+            Volver al inicio
+        </button>
+    </div>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string Seccion { get; set; } = "";
+
+    private bool _permitido  = false;
+    private bool _verificado = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (GlobalState.UsuarioActual is null)
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+        var uid = GlobalState.UsuarioActual.Id;
+        _permitido  = await AutorizacionService.PuedeVerSeccionAsync(uid, Seccion);
+        _verificado = true;
+    }
+}

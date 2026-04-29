@@ -71,6 +71,7 @@
     .cli-hist-est    { font-size: var(--font-size-xs); text-transform: uppercase; color: var(--color-text-secondary); margin: 2px 0 0; }
 </style>
 
+<AuthGuard Seccion="clientes">
 <div class="cli-body">
 <div class="cli-inner">
 
@@ -337,6 +338,8 @@
 
 </div>
 </div>
+
+</AuthGuard>
 
 @code {
     private List<Cliente> clientes = new();

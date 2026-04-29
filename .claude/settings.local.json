@@ -28,7 +28,25 @@
       "Bash(python3 skills/ui-ux-pro-max/scripts/search.py \"ERP management tool industrial minimal dark mobile\" --design-system -p \"Arkon-ONE\" -f markdown)",
       "Read(//c/Users/jr10p/.claude/skills/ui-ux-pro-max/**)",
       "Bash(python \"C:/Users/jr10p/.claude/skills/ui-ux-pro-max/scripts/search.py\" \"ERP management tool industrial minimal dark mobile\" --design-system -p \"Arkon-ONE\" -f markdown)",
-      "Bash(python \"C:/Users/jr10p/src/ui-ux-pro-max/scripts/search.py\" \"ERP management tool industrial minimal dark mobile\" --design-system -p \"Arkon-ONE\" -f markdown)"
+      "Bash(python \"C:/Users/jr10p/src/ui-ux-pro-max/scripts/search.py\" \"ERP management tool industrial minimal dark mobile\" --design-system -p \"Arkon-ONE\" -f markdown)",
+      "Bash(grep -E \"^.*error|Compilación correcta|Errores$\")",
+      "Bash(grep -E \"error CS|error RZ|Compilación correcta|Errores$\")",
+      "Bash(grep -E \"error CS|error RZ|warning CS|Compilación correcta|Errores$|Advertencias$\")",
+      "Bash(dotnet add *)",
+      "Bash(powershell -NoProfile -Command ' *)",
+      "Read(//mnt/c/proyectos/**)",
+      "Bash(python3 -)",
+      "Bash(dotnet script *)",
+      "Bash(node \"C:\\\\proyectos\\\\Arkon\\\\fix-encoding.js\")",
+      "mcp__plugin_claude-mem_mcp-search__smart_search",
+      "Bash(python3.exe \"C:\\\\Users\\\\jr10p\\\\.claude\\\\skills\\\\ui-ux-pro-max\\\\scripts\\\\search.py\" \"ERP operations dashboard\" --design-system -f markdown)",
+      "Bash(py \"C:\\\\Users\\\\jr10p\\\\.claude\\\\skills\\\\ui-ux-pro-max\\\\scripts\\\\search.py\" \"ERP operations dashboard\" --design-system -f markdown)",
+      "Bash(dir \"C:\\\\Users\\\\jr10p\\\\.claude\\\\skills\\\\ui-ux-pro-max\\\\scripts\")",
+      "Bash(dir \"C:\\\\Users\\\\jr10p\\\\.claude\\\\skills\\\\ui-ux-pro-max\\\\data\")",
+      "Bash(dir \"C:\\\\Users\\\\jr10p\\\\.claude\\\\src\\\\ui-ux-pro-max\\\\data\")",
+      "Bash(dir /s /b \"C:\\\\Users\\\\jr10p\\\\.claude\")",
+      "Bash(Get-ChildItem -Recurse \"C:\\\\Users\\\\jr10p\\\\.claude\" -Filter \"search.py\")",
+      "Bash(Select-Object -First 5)"
     ]
   }
 }

@@ -43,7 +43,19 @@ namespace LogicaNegocio.Servicios
                 .Select(o => o.TotalMonto!.Value)
                 .ToListAsync();
             var ingresosMes = totalesMes.Sum();
-            var ordenesMes = totalesMes.Count;
+            var ordenesMes  = totalesMes.Count;
+            var ticketMes   = ordenesMes > 0 ? ingresosMes / ordenesMes : 0m;
+
+            var inicioMesAnt = inicioMes.AddMonths(-1);
+            var totalesMesAnt = await _context.OrdenesTrabajo
+                .Where(o => o.FechaCreacion >= inicioMesAnt
+                         && o.FechaCreacion <  inicioMes
+                         && o.TotalMonto.HasValue
+                         && TiposVenta.Contains(o.TipoOrden)
+                         && EstadosVendidos.Contains(o.Estado))
+                .Select(o => o.TotalMonto!.Value)
+                .ToListAsync();
+            var ingresosMesAnt = totalesMesAnt.Sum();
 
             var clientesActivos = await _context.Clientes
                 .CountAsync(c => c.Estado == Estado.Activo);
@@ -66,16 +78,18 @@ namespace LogicaNegocio.Servicios
 
             return new ResumenDashboard
             {
-                IngresosHoy = ingresosHoy,
-                IngresosMes = ingresosMes,
-                OrdenesHoy = ordenesHoy,
-                OrdenesMes = ordenesMes,
-                ClientesActivos = clientesActivos,
-                ProductosActivos = productosActivos,
-                ProductosBajoStock = productosBajoStock,
+                IngresosHoy         = ingresosHoy,
+                IngresosMes         = ingresosMes,
+                IngresosMesAnterior = ingresosMesAnt,
+                TicketPromedioMes   = ticketMes,
+                OrdenesHoy          = ordenesHoy,
+                OrdenesMes          = ordenesMes,
+                ClientesActivos     = clientesActivos,
+                ProductosActivos    = productosActivos,
+                ProductosBajoStock  = productosBajoStock,
                 OrdenenesPendientes = ordenesPendientes,
-                OrdenesEnProceso = ordenesEnProceso,
-                OrdenesCompletadas = ordenesCompletadas
+                OrdenesEnProceso    = ordenesEnProceso,
+                OrdenesCompletadas  = ordenesCompletadas
             };
         }
 
@@ -244,6 +258,41 @@ namespace LogicaNegocio.Servicios
         {
             var items = await ObtenerVentasPorProductoAsync(desde, null);
             return items.OrderByDescending(x => x.IngresoTotal).ToList();
+        }
+
+        public async Task<List<TopCliente>> ObtenerTopClientesAsync(int top = 10, DateTime? desde = null)
+        {
+            var query = _context.OrdenesTrabajo
+                .Include(o => o.Cliente)
+                .Where(o => TiposVenta.Contains(o.TipoOrden)
+                         && EstadosVendidos.Contains(o.Estado)
+                         && o.ClienteId.HasValue
+                         && o.TotalMonto.HasValue);
+
+            if (desde.HasValue)
+                query = query.Where(o => o.FechaCreacion >= desde.Value);
+
+            var datos = await query
+                .Select(o => new
+                {
+                    ClienteId  = o.ClienteId!.Value,
+                    Nombre     = o.Cliente!.PrimerNombre + " " + o.Cliente.PrimerApellido,
+                    Total      = o.TotalMonto!.Value
+                })
+                .ToListAsync();
+
+            return datos
+                .GroupBy(o => new { o.ClienteId, o.Nombre })
+                .Select(g => new TopCliente
+                {
+                    Nombre        = g.Key.Nombre.Trim(),
+                    NumeroOrdenes = g.Count(),
+                    IngresoTotal  = g.Sum(x => x.Total),
+                    TicketPromedio = g.Count() > 0 ? g.Sum(x => x.Total) / g.Count() : 0m
+                })
+                .OrderByDescending(c => c.IngresoTotal)
+                .Take(top)
+                .ToList();
         }
 
         public async Task<List<PuntoSerieProducto>> ObtenerSerieTemporalProductoAsync(

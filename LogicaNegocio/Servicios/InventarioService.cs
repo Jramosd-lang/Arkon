@@ -92,5 +92,14 @@ namespace LogicaNegocio.Servicios
 
             await RegistrarMovimientoAsync(movimiento);
         }
+
+        public async Task ActualizarLimitesAsync(int existenciaId, int? stockMinimo, int? stockMaximo)
+        {
+            var existencia = await _context.ExistenciasInventario.FindAsync(existenciaId);
+            if (existencia is null) return;
+            existencia.StockMinimo = stockMinimo;
+            existencia.StockMaximo = stockMaximo;
+            await _context.SaveChangesAsync();
+        }
     }
 }

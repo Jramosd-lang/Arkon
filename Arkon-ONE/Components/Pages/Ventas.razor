@@ -194,12 +194,12 @@
                                         @if (!string.IsNullOrEmpty(it.Observaciones)) { <span><strong>Obs:</strong> @it.Observaciones</span> }
                                         @if (!string.IsNullOrEmpty(it.UrlImagenBordado))
                                         {
-                                            <a href="@it.UrlImagenBordado" target="_blank" style="color:var(--color-primary); font-weight:600;">Ver imagen bordado</a>
+                                            <button style="background:none; border:none; color:var(--color-primary); font-weight:600; cursor:pointer; text-decoration:underline;" @onclick="() => AbrirModalImagen(it.UrlImagenBordado)">Ver imagen bordado</button>
                                         }
                                     </div>
                                     @if (!string.IsNullOrEmpty(it.UrlImagenBordado))
                                     {
-                                        <img src="@it.UrlImagenBordado" alt="bordado" style="max-width:120px; max-height:80px; border-radius:var(--radius-sm); margin-top:var(--space-2); object-fit:contain;" />
+                                        <img src="@ImagenSrc(it.UrlImagenBordado)" alt="bordado" style="max-width:120px; max-height:80px; border-radius:var(--radius-sm); margin-top:var(--space-2); object-fit:contain;" />
                                     }
                                 }
                             </div>
@@ -237,38 +237,33 @@
 
                 <div id="factura-imprimible" class="print-content">
                     <!-- Encabezado empresa -->
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:1.25rem; border-bottom:2px solid var(--color-primary); margin-bottom:1.5rem;">
-                        <div style="display:flex; align-items:center; gap:0.75rem;">
-                            <div style="width:3rem; height:3rem; border-radius:var(--radius-md); background:var(--color-primary); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:1.1rem; flex-shrink:0;">
-                                @(empresa.Nombre.Length >= 2 ? empresa.Nombre[..2].ToUpper() : empresa.Nombre.ToUpper())
-                            </div>
-                            <div>
-                                <h2 style="font-size:1.25rem; font-weight:800; color:var(--color-primary); margin:0;">@empresa.Nombre</h2>
-                                @if (!string.IsNullOrEmpty(empresa.Nit))
-                                {
-                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">NIT: @empresa.Nit</p>
-                                }
-                                @if (!string.IsNullOrEmpty(empresa.Direccion))
-                                {
-                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:1px 0 0;">@empresa.Direccion@(!string.IsNullOrEmpty(empresa.Ciudad) ? $", {empresa.Ciudad}" : "")</p>
-                                }
-                                @if (!string.IsNullOrEmpty(empresa.Telefono))
-                                {
-                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:1px 0 0;">Tel: @empresa.Telefono</p>
-                                }
-                                @if (!string.IsNullOrEmpty(empresa.Correo))
-                                {
-                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:1px 0 0;">@empresa.Correo</p>
-                                }
-                            </div>
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; padding:1rem 1.1rem; border:1px solid #e2e8f0; border-radius:10px; background:linear-gradient(135deg,#f8fafc 0%, #ffffff 60%); margin-bottom:1.5rem;">
+                        <div>
+                            <h2 style="font-size:1.15rem; font-weight:800; color:#0f172a; margin:0;">@empresa.Nombre</h2>
+                            @if (!string.IsNullOrEmpty(empresa.Nit))
+                            {
+                                <p style="font-size:11px; color:#334155; margin:3px 0 0; font-weight:600;">NIT: @empresa.Nit</p>
+                            }
+                            @if (!string.IsNullOrEmpty(empresa.Direccion))
+                            {
+                                <p style="font-size:11px; color:#64748b; margin:2px 0 0;">@empresa.Direccion@(!string.IsNullOrEmpty(empresa.Ciudad) ? $", {empresa.Ciudad}" : "")</p>
+                            }
+                            @if (!string.IsNullOrEmpty(empresa.Telefono))
+                            {
+                                <p style="font-size:11px; color:#64748b; margin:1px 0 0;">Tel: @empresa.Telefono</p>
+                            }
+                            @if (!string.IsNullOrEmpty(empresa.Correo))
+                            {
+                                <p style="font-size:11px; color:#64748b; margin:1px 0 0;">@empresa.Correo</p>
+                            }
                         </div>
-                        <div style="text-align:right;">
-                            <p style="font-size:var(--font-size-xs); text-transform:uppercase; letter-spacing:0.08em; color:var(--color-text-secondary); margin:0; font-weight:700;">Factura</p>
-                            <p style="font-size:1.5rem; font-weight:800; color:var(--color-primary); margin:2px 0 0;">@facturaOrden.Numero</p>
-                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">@facturaOrden.FechaCreacion.ToString("dd 'de' MMMM, yyyy")</p>
+                        <div style="text-align:right; min-width:210px;">
+                            <p style="display:inline-block; margin:0; background:#0f172a; color:#fff; border-radius:999px; padding:4px 10px; font-size:10px; letter-spacing:.09em; text-transform:uppercase; font-weight:700;">Factura de venta</p>
+                            <p style="font-size:1.38rem; font-weight:800; color:#0f172a; margin:8px 0 0;">@facturaOrden.Numero</p>
+                            <p style="font-size:11px; color:#64748b; margin:2px 0 0;">@facturaOrden.FechaCreacion.ToString("dd 'de' MMMM, yyyy")</p>
                             @if (!string.IsNullOrEmpty(empresa.ResolucionFacturacion))
                             {
-                                <p style="font-size:9px; color:var(--color-text-tertiary); margin:3px 0 0;">Res. @empresa.ResolucionFacturacion</p>
+                                <p style="font-size:10px; color:#64748b; margin:4px 0 0;">Resolución: @empresa.ResolucionFacturacion</p>
                             }
                         </div>
                     </div>
@@ -276,53 +271,56 @@
                     <!-- Cliente + datos -->
                     <div style="display:grid; grid-template-columns:2fr 1fr; gap:1.5rem; margin-bottom:1.5rem;">
                         <div>
-                            <p style="font-size:var(--font-size-xs); text-transform:uppercase; letter-spacing:0.08em; color:var(--color-text-secondary); margin:0; font-weight:700;">Facturar a</p>
-                            <p style="font-size:0.9375rem; font-weight:700; color:var(--color-text); margin:4px 0 0;">@(facturaOrden.Cliente is null ? "Consumidor final" : $"{facturaOrden.Cliente.PrimerNombre} {facturaOrden.Cliente.PrimerApellido}")</p>
+                            <p style="font-size:12px; text-transform:uppercase; letter-spacing:0.08em; color:#64748b; margin:0; font-weight:700;">Facturar a</p>
+                            <p style="font-size:0.9375rem; font-weight:700; color:#1e293b; margin:4px 0 0;">@(facturaOrden.Cliente is null ? "Consumidor final" : $"{facturaOrden.Cliente.PrimerNombre} {facturaOrden.Cliente.PrimerApellido}")</p>
                             @if (facturaOrden.Cliente is not null)
                             {
-                                <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:2px 0 0;">@facturaOrden.Cliente.Correo</p>
-                                <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:2px 0 0;">@facturaOrden.Cliente.Telefono</p>
+                                <p style="font-size:14px; color:#64748b; margin:2px 0 0;">@facturaOrden.Cliente.Correo</p>
+                                <p style="font-size:14px; color:#64748b; margin:2px 0 0;">@facturaOrden.Cliente.Telefono</p>
                                 @if (!string.IsNullOrEmpty(facturaOrden.Cliente.NombreComercial))
                                 {
-                                    <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:2px 0 0;">@facturaOrden.Cliente.NombreComercial</p>
+                                    <p style="font-size:14px; color:#64748b; margin:2px 0 0;">@facturaOrden.Cliente.NombreComercial</p>
                                 }
                             }
                         </div>
-                        <div style="background:var(--color-bg); border:1px solid var(--color-border); padding:var(--space-3); border-radius:var(--radius-sm); font-size:var(--font-size-sm);">
-                            <p style="margin:0;"><strong style="color:var(--color-text-secondary);">Tipo:</strong> @facturaOrden.TipoOrden</p>
-                            <p style="margin:4px 0 0;"><strong style="color:var(--color-text-secondary);">Estado:</strong> @facturaOrden.Estado</p>
-                            <p style="margin:4px 0 0;"><strong style="color:var(--color-text-secondary);">Pago:</strong> @(facturaOrden.MetodoPago ?? "—")</p>
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:6px; font-size:14px;">
+                            <p style="margin:0;"><strong style="color:#64748b;">Tipo:</strong> @facturaOrden.TipoOrden</p>
+                            <p style="margin:4px 0 0;"><strong style="color:#64748b;">Estado:</strong> @facturaOrden.Estado</p>
+                            <p style="margin:4px 0 0;"><strong style="color:#64748b;">Pago:</strong> @(facturaOrden.MetodoPago ?? "—")</p>
                             @if (facturaOrden.FechaEntrega.HasValue)
                             {
-                                <p style="margin:4px 0 0;"><strong style="color:var(--color-text-secondary);">Entrega:</strong> @facturaOrden.FechaEntrega.Value.ToString("dd/MM/yyyy")</p>
+                                <p style="margin:4px 0 0;"><strong style="color:#64748b;">Entrega:</strong> @facturaOrden.FechaEntrega.Value.ToString("dd/MM/yyyy")</p>
                             }
                         </div>
                     </div>
 
                     <!-- Items -->
-                    <table style="width:100%; border-collapse:collapse; margin-bottom:1.5rem; font-size:var(--font-size-sm);">
+                    <table style="width:100%; border-collapse:collapse; margin-bottom:1.5rem; font-size:14px;">
                         <thead>
-                            <tr style="background:var(--color-primary); color:#fff;">
-                                <th style="padding:var(--space-2) var(--space-3); text-align:left; font-size:var(--font-size-xs); text-transform:uppercase;">Descripción</th>
-                                <th style="padding:var(--space-2) var(--space-3); text-align:center; font-size:var(--font-size-xs); text-transform:uppercase; width:60px;">Cant</th>
-                                <th style="padding:var(--space-2) var(--space-3); text-align:right; font-size:var(--font-size-xs); text-transform:uppercase; width:100px;">P. Unit</th>
-                                <th style="padding:var(--space-2) var(--space-3); text-align:right; font-size:var(--font-size-xs); text-transform:uppercase; width:110px;">Subtotal</th>
+                            <tr style="background:#0f172a; color:#fff;">
+                                <th style="padding:8px 12px; text-align:left; font-size:12px; text-transform:uppercase;">Descripción</th>
+                                <th style="padding:8px 12px; text-align:center; font-size:12px; text-transform:uppercase; width:60px;">Cant</th>
+                                <th style="padding:8px 12px; text-align:right; font-size:12px; text-transform:uppercase; width:100px;">P. Unit</th>
+                                <th style="padding:8px 12px; text-align:right; font-size:12px; text-transform:uppercase; width:110px;">Subtotal</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var it in facturaOrden.ItemsOrdenTrabajo)
+                            @foreach (var it in GetFacturaItems())
                             {
-                                <tr style="border-bottom:1px solid var(--color-border);">
-                                    <td style="padding:var(--space-2) var(--space-3);">
+                                <tr style="border-bottom:1px solid #e2e8f0;">
+                                    <td style="padding:8px 12px;">
                                         <span style="font-weight:600;">@it.Descripcion</span>
                                         @if (!string.IsNullOrEmpty(it.Color) || !string.IsNullOrEmpty(it.Observaciones))
                                         {
-                                            <br /><span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">@(string.IsNullOrEmpty(it.Color) ? "" : $"Color: {it.Color}") @(string.IsNullOrEmpty(it.Observaciones) ? "" : $"• {it.Observaciones}")</span>
+                                            <div style="margin-top:4px; font-size:12px; color:#64748b;">
+                                                @if (!string.IsNullOrEmpty(it.Color)) { <span>Color: @it.Color</span> }
+                                                @if (!string.IsNullOrEmpty(it.Observaciones)) { <span> • @it.Observaciones</span> }
+                                            </div>
                                         }
                                     </td>
-                                    <td style="padding:var(--space-2) var(--space-3); text-align:center; color:var(--color-text-secondary);">@it.Cantidad</td>
-                                    <td style="padding:var(--space-2) var(--space-3); text-align:right; color:var(--color-text-secondary);">$ @it.PrecioUnitario.ToString("N2")</td>
-                                    <td style="padding:var(--space-2) var(--space-3); text-align:right; font-weight:700; color:var(--color-text);">$ @((it.SubtotalMonto ?? it.PrecioUnitario * it.Cantidad).ToString("N2"))</td>
+                                    <td style="padding:8px 12px; text-align:center;">@it.Cantidad</td>
+                                    <td style="padding:8px 12px; text-align:right;">$ @it.PrecioUnitario.ToString("N2")</td>
+                                    <td style="padding:8px 12px; text-align:right; font-weight:600;">$ @((it.SubtotalMonto ?? it.PrecioUnitario * it.Cantidad).ToString("N2"))</td>
                                 </tr>
                             }
                         </tbody>
@@ -330,38 +328,38 @@
 
                     <!-- Totales -->
                     <div style="display:flex; justify-content:flex-end; margin-bottom:1.5rem;">
-                        <div style="width:260px; font-size:var(--font-size-sm);">
-                            <div style="display:flex; justify-content:space-between; padding:var(--space-1) 0; color:var(--color-text-secondary);">
+                        <div style="width:260px; font-size:14px;">
+                            <div style="display:flex; justify-content:space-between; padding:8px 0; color:#64748b;">
                                 <span>Subtotal</span><span>$ @(facturaOrden.SubtotalMonto?.ToString("N2") ?? "0.00")</span>
                             </div>
                             @if ((facturaOrden.DescuentoMonto ?? 0) > 0)
                             {
-                                <div style="display:flex; justify-content:space-between; padding:var(--space-1) 0; color:var(--color-danger);">
+                                <div style="display:flex; justify-content:space-between; padding:8px 0; color:#dc2626;">
                                     <span>Descuento</span><span>- $ @facturaOrden.DescuentoMonto!.Value.ToString("N2")</span>
                                 </div>
                             }
                             @if ((facturaOrden.AnticipoPagado ?? 0) > 0)
                             {
-                                <div style="display:flex; justify-content:space-between; padding:var(--space-1) 0; color:var(--color-success);">
+                                <div style="display:flex; justify-content:space-between; padding:8px 0; color:#16a34a;">
                                     <span>Anticipo pagado</span><span>- $ @facturaOrden.AnticipoPagado!.Value.ToString("N2")</span>
                                 </div>
                             }
-                            <div style="display:flex; justify-content:space-between; padding:var(--space-2) 0; margin-top:var(--space-1); border-top:2px solid var(--color-primary); font-weight:800; color:var(--color-primary); font-size:var(--font-size-lg);">
+                            <div style="display:flex; justify-content:space-between; padding:16px 0; margin-top:8px; border-top:2px solid #0f172a; font-weight:800; color:#0f172a; font-size:1.25rem;">
                                 <span>TOTAL</span><span>$ @(facturaOrden.TotalMonto?.ToString("N2") ?? "0.00")</span>
                             </div>
                         </div>
                     </div>
 
                     <!-- Pie de página -->
-                    <div style="padding-top:var(--space-4); border-top:1px dashed var(--color-border); text-align:center;">
-                        <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">
+                    <div style="padding-top:16px; border-top:1px dashed #e2e8f0; text-align:center;">
+                        <p style="font-size:12px; color:#64748b; margin:0;">
                             @(!string.IsNullOrWhiteSpace(empresa.PieFactura) ? empresa.PieFactura : "Gracias por su preferencia. Este documento es su comprobante de compra.")
                         </p>
                         @if (!string.IsNullOrEmpty(empresa.SitioWeb))
                         {
-                            <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:3px 0 0;">@empresa.SitioWeb</p>
+                            <p style="font-size:12px; color:#94a3b8; margin:3px 0 0;">@empresa.SitioWeb</p>
                         }
-                        <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:4px 0 0;">Generado el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+                        <p style="font-size:12px; color:#94a3b8; margin:4px 0 0;">Generado el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
                     </div>
                 </div>
             </div>
@@ -429,24 +427,85 @@
         empresa = await tareaEmpresa;
     }
 
+    private List<ItemOrdenTrabajo> GetFacturaItems()
+    {
+        return facturaOrden?.ItemsOrdenTrabajo?.ToList() ?? new List<ItemOrdenTrabajo>();
+    }
+
     private void CerrarFactura() => facturaOrden = null;
 
     private async Task ImprimirFacturaAsync()
     {
-        try { await JS.InvokeVoidAsync("arkonPrint.printElementById", "factura-imprimible", $"Factura {facturaOrden?.Numero}"); }
-        catch { await ExportarFacturaAsync(); }
+        if (facturaOrden is null)
+            return;
+
+        // Asegura que el contenido de la factura esté renderizado antes de invocar JS.
+        await InvokeAsync(StateHasChanged);
+        await Task.Delay(120);
+
+        try
+        {
+            var impreso = await JS.InvokeAsync<bool>(
+                "arkonPrint.printInPlace",
+                "factura-imprimible");
+
+            if (!impreso)
+                await JS.InvokeVoidAsync("window.print");
+        }
+        catch
+        {
+            await JS.InvokeVoidAsync("window.print");
+        }
     }
 
-    private async Task ExportarFacturaAsync()
+    private static string ImagenSrc(string? url)
     {
-        if (facturaOrden is null) return;
-        var html = await JS.InvokeAsync<string>("eval", "document.getElementById('factura-imprimible')?.outerHTML || ''");
-        var doc = $"<!DOCTYPE html><html><head><meta charset='utf-8'><title>Factura {facturaOrden.Numero}</title><style>body{{font-family:Inter,system-ui,sans-serif; margin:0; padding:24px; background:#fff;}}</style></head><body>{html}</body></html>";
-        var nombre = $"factura_{facturaOrden.Numero}_{DateTime.Now:yyyyMMdd_HHmmss}.html";
-        var ruta = System.IO.Path.Combine(FileSystem.AppDataDirectory, nombre);
-        await System.IO.File.WriteAllTextAsync(ruta, doc, System.Text.Encoding.UTF8);
-        try { await Share.Default.RequestAsync(new ShareFileRequest { Title = "Factura", File = new ShareFile(ruta) }); }
+        if (string.IsNullOrEmpty(url)) return "";
+        if (url.StartsWith("data:") || url.StartsWith("http")) return url;
+
+        try
+        {
+            if (File.Exists(url))
+            {
+                var bytes = File.ReadAllBytes(url);
+                var mime = MimeFromExt(Path.GetExtension(url));
+                return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+            }
+        }
         catch { }
+
+        try { return new Uri(url).AbsoluteUri; }
+        catch { return url; }
+    }
+
+    // ─── Modal de Imagen ───
+    private bool mostrarModalImagen = false;
+    private string? imagenModalSrc = "";
+
+    private void AbrirModalImagen(string urlImagen)
+    {
+        imagenModalSrc = ImagenSrc(urlImagen);
+        mostrarModalImagen = true;
+    }
+
+    private void CerrarModalImagen()
+    {
+        mostrarModalImagen = false;
+        imagenModalSrc = "";
+    }
+
+    private static string MimeFromExt(string? ext)
+    {
+        ext = (ext ?? "").Trim().ToLowerInvariant();
+        return ext switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            ".bmp" => "image/bmp",
+            _ => "application/octet-stream"
+        };
     }
 
     private async Task CambiarEstadoAsync(int id, string nuevo)
@@ -466,4 +525,13 @@
             ("Ingresos totales", $"$ {todasOrdenes.Sum(o => o.TotalMonto ?? 0):N2}", "", ""),
         };
     }
+}
+
+<!-- Modal de Imagen -->
+@if (mostrarModalImagen)
+{
+    <div style="position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.9); display:flex; align-items:center; justify-content:center; z-index:9999; cursor:pointer;" @onclick="CerrarModalImagen">
+        <button style="position:absolute; top:20px; right:20px; background:white; border:none; border-radius:50%; width:40px; height:40px; cursor:pointer; font-size:20px; font-weight:bold; color:#333;" @onclick:stopPropagation="true" @onclick="CerrarModalImagen">×</button>
+        <img src="@imagenModalSrc" alt="Imagen bordado" style="max-width:90%; max-height:90%; object-fit:contain; border-radius:8px; box-shadow:0 4px 20px rgba(0,0,0,0.5);" @onclick:stopPropagation="true" />
+    </div>
 }

@@ -53,6 +53,7 @@
     .tipo-btn.out  { background:rgba(232,108,110,.1); border-color:var(--color-danger); color:var(--color-danger); }
 </style>
 
+<AuthGuard Seccion="inventario">
 <div class="inv-body">
     <div class="inv-inner">
 
@@ -259,12 +260,22 @@
                 </div>
             </div>
 
-            @* URL imagen *@
+            @* Imagen (local) *@
             <div class="edit-field">
-                <label class="edit-label">URL imagen</label>
-                <RadzenTextBox @bind-Value="productoEditar.UrlImagen"
-                               Placeholder="https://..."
-                               Style="width:100%; height:var(--height-input);" />
+                <label class="edit-label">Imagen</label>
+                <InputFile OnChange="OnProductoImagenChange" accept="image/*"
+                           style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                @if (!string.IsNullOrEmpty(productoEditar.UrlImagen))
+                {
+                    <div style="display:flex; gap:var(--space-2); align-items:center; margin-top:8px;">
+                        <img src="@ImagenSrc(productoEditar.UrlImagen)" alt="producto"
+                             style="width:56px; height:56px; border-radius:var(--radius-sm); object-fit:cover; border:1px solid var(--color-border);" />
+                        <div style="min-width:0;">
+                            <p style="margin:0; font-size:var(--font-size-xs); color:var(--color-text-secondary);">Imagen cargada</p>
+                            <button class="rz-button rz-button-sm rz-light" type="button" @onclick="() => productoEditar.UrlImagen = null">Quitar</button>
+                        </div>
+                    </div>
+                }
             </div>
 
             @* Flags *@
@@ -478,6 +489,8 @@
     </div>
 }
 
+</AuthGuard>
+
 @code {
     private record CategoriaOpcion(int Id, string Nombre);
 
@@ -556,6 +569,70 @@
         {
             guardandoEditar = false;
         }
+    }
+
+    private async Task OnProductoImagenChange(InputFileChangeEventArgs e)
+    {
+        if (productoEditar is null) return;
+        var file = e.File;
+        if (file is null) return;
+
+        using var ms = new MemoryStream();
+        using var stream = file.OpenReadStream(maxAllowedSize: 6_291_456);
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+
+        try
+        {
+            var dir = Path.Combine(FileSystem.AppDataDirectory, "imagenes", "productos");
+            Directory.CreateDirectory(dir);
+            var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
+            if (string.IsNullOrEmpty(ext)) ext = "png";
+            var nombre = $"prod_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
+            var ruta = Path.Combine(dir, nombre);
+            await File.WriteAllBytesAsync(ruta, bytes);
+            productoEditar.UrlImagen = ruta;
+        }
+        catch
+        {
+            productoEditar.UrlImagen = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private static string ImagenSrc(string? url)
+    {
+        if (string.IsNullOrEmpty(url)) return "";
+        if (url.StartsWith("data:") || url.StartsWith("http")) return url;
+
+        try
+        {
+            if (File.Exists(url))
+            {
+                var bytes = File.ReadAllBytes(url);
+                var mime = MimeFromExt(Path.GetExtension(url));
+                return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+            }
+        }
+        catch { }
+
+        try { return new Uri(url).AbsoluteUri; }
+        catch { return url; }
+    }
+
+    private static string MimeFromExt(string? ext)
+    {
+        ext = (ext ?? "").Trim().ToLowerInvariant();
+        return ext switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            ".bmp" => "image/bmp",
+            _ => "application/octet-stream"
+        };
     }
 
     // ─── Detalle variantes modal ───

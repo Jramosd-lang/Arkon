@@ -3,7 +3,12 @@ using Arkon_ONE.Services;
 using LogicaNegocio.Interfaces;
 using LogicaNegocio.Servicios;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Maui.LifecycleEvents;
 using Microsoft.Extensions.Logging;
+#if WINDOWS
+using Microsoft.UI.Windowing;
+using WinRT.Interop;
+#endif
 
 namespace Arkon_ONE
 {
@@ -19,6 +24,24 @@ namespace Arkon_ONE
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
                 });
+
+#if WINDOWS
+            builder.ConfigureLifecycleEvents(events =>
+            {
+                events.AddWindows(windows =>
+                {
+                    windows.OnWindowCreated(window =>
+                    {
+                        var hWnd = WindowNative.GetWindowHandle(window);
+                        var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(hWnd);
+                        var appWindow = AppWindow.GetFromWindowId(windowId);
+
+                        if (appWindow?.Presenter is OverlappedPresenter presenter)
+                            presenter.Maximize();
+                    });
+                });
+            });
+#endif
 
             builder.Services.AddMauiBlazorWebView();
 
@@ -46,7 +69,9 @@ namespace Arkon_ONE
             builder.Services.AddTransient<IFirebaseService, FirebaseService>();
             builder.Services.AddTransient<IAutorizacionService, AutorizacionService>();
             builder.Services.AddTransient<ICatalogoVarianteService, CatalogoVarianteService>();
+            builder.Services.AddTransient<IOrdenCompraService, OrdenCompraService>();
             builder.Services.AddSingleton<GlobalState>();
+            builder.Services.AddTransient<PdfService>();
 
             var app = builder.Build();
 

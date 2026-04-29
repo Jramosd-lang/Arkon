@@ -39,4 +39,16 @@ namespace LogicaNegocio.Constantes
         public const string Activo   = "activo";
         public const string Inactivo = "inactivo";
     }
+
+    public static class TipoCliente
+    {
+        public const string Empresa    = "empresa";
+        public const string Individual = "individual";
+    }
+
+    public static class TipoMovimiento
+    {
+        public const string Entrada = "entrada";
+        public const string Salida  = "salida";
+    }
 }

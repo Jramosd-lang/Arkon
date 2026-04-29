@@ -1,44 +1,63 @@
 window.arkonPrint = {
-    // Imprime un nodo HTML específico por id, dentro de una ventana aislada
+    // MAUI Blazor Hybrid: usar siempre impresión en sitio para evitar páginas en blanco.
     printElementById: function (elementId, titulo) {
+        return window.arkonPrint.printInPlace(elementId);
+    },
+
+    // Fallback robusto: clona el contenido en un root temporal y lo imprime.
+    printInPlace: function (elementId) {
         var el = document.getElementById(elementId);
         if (!el) return false;
-        var printWin = window.open('', '_blank', 'width=900,height=700');
-        if (!printWin) {
-            // Fallback: inyectar estilos de impresión que ocultan todo excepto el target
-            var printStyle = document.createElement('style');
+
+        var existingRoot = document.getElementById('arkon-print-root');
+        if (existingRoot && existingRoot.parentNode) {
+            existingRoot.parentNode.removeChild(existingRoot);
+        }
+
+        var printRoot = document.createElement('div');
+        printRoot.id = 'arkon-print-root';
+        printRoot.style.display = 'none';
+        var clone = el.cloneNode(true);
+        printRoot.appendChild(clone);
+        document.body.appendChild(printRoot);
+
+        var printStyle = document.getElementById('arkon-print-style');
+        if (!printStyle) {
+            printStyle = document.createElement('style');
             printStyle.id = 'arkon-print-style';
-            printStyle.textContent =
-                '@media print {' +
-                '  body > * { display: none !important; }' +
-                '  .print-overlay { display: block !important; position: static !important; background: none !important; padding: 0 !important; }' +
-                '  .print-modal  { box-shadow: none !important; margin: 0 !important; }' +
-                '  .print-modal-hdr { display: none !important; }' +
-                '  .print-content { display: block !important; }' +
-                '}';
-            document.head.appendChild(printStyle);
-            window.print();
-            document.head.removeChild(printStyle);
-            return true;
         }
-        var styles = '';
-        var sheets = document.styleSheets;
-        for (var i = 0; i < sheets.length; i++) {
+
+        printStyle.textContent =
+            '@media print {' +
+            '  body > * { display: none !important; }' +
+            '  #arkon-print-root { display: block !important; position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; }' +
+            '  #arkon-print-root, #arkon-print-root * { visibility: visible !important; }' +
+            '  #arkon-print-root > * { position: static !important; width: 100% !important; margin: 0 !important; background: #fff !important; }' +
+            '  .print-modal-hdr { display: none !important; }' +
+            '  .print-overlay, .print-modal { display: none !important; }' +
+            '  @page { margin: 12mm; }' +
+            '}';
+
+        document.head.appendChild(printStyle);
+
+        var cleanup = function () {
             try {
-                var rules = sheets[i].cssRules;
-                if (!rules) continue;
-                for (var j = 0; j < rules.length; j++) {
-                    styles += rules[j].cssText + '\n';
+                if (printStyle && printStyle.parentNode) {
+                    printStyle.parentNode.removeChild(printStyle);
                 }
-            } catch (e) { /* cross-origin */ }
-        }
-        printWin.document.open();
-        printWin.document.write('<!DOCTYPE html><html><head><title>' + (titulo || 'Documento') + '</title><style>' + styles + ' body{font-family:Inter,system-ui,sans-serif; margin:0; padding:24px; background:#fff;} @page{margin:12mm}</style></head><body>' + el.innerHTML + '</body></html>');
-        printWin.document.close();
-        setTimeout(function () {
-            printWin.focus();
-            printWin.print();
-        }, 250);
+            } catch (e) { /* noop */ }
+            try {
+                var root = document.getElementById('arkon-print-root');
+                if (root && root.parentNode) {
+                    root.parentNode.removeChild(root);
+                }
+            } catch (e2) { /* noop */ }
+            window.removeEventListener('afterprint', cleanup);
+        };
+
+        window.addEventListener('afterprint', cleanup);
+        setTimeout(cleanup, 3000);
+        window.print();
         return true;
     }
 };

@@ -5,6 +5,7 @@
 @inject IProductoService ProductoService
 @inject IClienteService ClienteService
 @inject IEmpresaService EmpresaService
+@inject IInventarioService InventarioService
 @inject GlobalState GlobalState
 @inject IJSRuntime JS
 @inject NavigationManager Nav
@@ -25,13 +26,18 @@
     @@media (max-width: 1100px) { .cot-form-grid { grid-template-columns:1fr; } }
     .cot-form-title { font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); margin:0; }
     .field-label { font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.06em; display:block; margin-bottom:var(--space-1); }
+    .subtle-toggle { display:flex; align-items:center; gap:8px; font-size:var(--font-size-xs); color:var(--color-text-secondary); user-select:none; }
+    .subtle-toggle input { width:16px; height:16px; }
 
     /* Catálogo de productos en el form */
     .prod-pick-grid { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); max-height:320px; overflow-y:auto; margin-top:var(--space-2); }
     .prod-pick-btn { text-align:left; background:var(--color-bg); border:1px solid var(--color-border); padding:var(--space-3); border-radius:var(--radius-sm); cursor:pointer; transition:border-color .15s, background .15s; }
     .prod-pick-btn:hover { background:var(--color-surface); border-color:var(--color-primary); }
+    .prod-pick-btn:disabled { opacity:.6; cursor:not-allowed; border-color:var(--color-border); }
+    .prod-pick-btn:disabled:hover { background:var(--color-bg); border-color:var(--color-border); }
     .prod-pick-name { font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0; }
     .prod-pick-meta { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0; }
+    .agotado-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; background:rgba(232,108,110,.12); color:var(--color-danger); border:1px solid rgba(232,108,110,.3); border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:800; margin-left:8px; }
 
     /* Items seleccionados */
     .item-row { background:var(--color-bg); border:1px solid var(--color-border); padding:var(--space-2) var(--space-3); border-radius:var(--radius-sm); display:flex; align-items:center; gap:var(--space-2); }
@@ -62,8 +68,32 @@
     .print-modal { background:#fff; border-radius:var(--radius-md); max-width:48rem; width:100%; margin:var(--space-4) auto; box-shadow:0 20px 60px rgba(0,0,0,.4); }
     .print-modal-hdr { padding:var(--space-3) var(--space-4); border-bottom:1px solid var(--color-border); display:flex; justify-content:space-between; align-items:center; background:var(--color-bg); border-radius:var(--radius-md) var(--radius-md) 0 0; }
     .print-content { padding:2.25rem 2.5rem; font-family:'Inter',system-ui,sans-serif; color:#0f172a; }
+    .pro-doc-top { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; padding-bottom:1.25rem; border-bottom:2px solid var(--color-primary); margin-bottom:1.5rem; }
+    .pro-brand { display:flex; align-items:flex-start; gap:0.75rem; min-width:0; }
+    .pro-title { text-align:right; }
+    .pro-label { font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:#475569; margin:0; font-weight:800; }
+    .pro-num { font-size:1.6rem; font-weight:900; color:var(--color-primary); margin:2px 0 0; }
+    .pro-sub { font-size:0.78rem; color:#64748b; margin:2px 0 0; }
+    .pro-kv { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0 0 18px; }
+    .pro-card { background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px; }
+    .pro-card h4 { font-size:0.7rem; margin:0 0 6px; text-transform:uppercase; letter-spacing:0.08em; color:#64748b; font-weight:900; }
+    .pro-card p { margin:0; font-size:0.92rem; font-weight:700; color:#0f172a; }
+    .pro-card .muted { font-size:0.8rem; color:#475569; font-weight:600; margin-top:3px; }
+    .pro-table { width:100%; border-collapse:collapse; margin:14px 0 18px; font-size:0.9rem; }
+    .pro-table th { text-align:left; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:#475569; padding:10px 12px; background:#f1f5f9; border-bottom:1px solid #e2e8f0; }
+    .pro-table td { padding:10px 12px; border-bottom:1px solid #e2e8f0; vertical-align:top; }
+    .pro-table .right { text-align:right; font-variant-numeric:tabular-nums; }
+    .pro-table .center { text-align:center; }
+    .pro-totals { margin-left:auto; width:320px; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; }
+    .pro-totals .row { display:flex; justify-content:space-between; padding:10px 12px; font-size:0.9rem; color:#334155; background:#fff; }
+    .pro-totals .row + .row { border-top:1px solid #e2e8f0; }
+    .pro-totals .row strong { color:#0f172a; }
+    .pro-totals .row.main { background:#f8fafc; font-weight:900; color:#0f172a; }
+    .pro-notes { margin-top:14px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; padding:12px 14px; }
+    .pro-footer { margin-top:18px; padding-top:14px; border-top:1px dashed #cbd5e1; text-align:center; color:#64748b; font-size:0.78rem; }
 </style>
 
+<AuthGuard Seccion="cotizaciones">
 <div class="cot-body">
     <div class="cot-inner">
 
@@ -96,12 +126,28 @@
                         <RadzenTextBox @bind-Value="busquedaProducto"
                                        Placeholder="Nombre o SKU..."
                                        Style="width:100%; height:var(--height-input);" />
+                        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:var(--space-2);">
+                            <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary); font-weight:700;">
+                                @(MostrarAgotados ? "Mostrando agotados" : "Ocultando agotados")
+                            </span>
+                            <label class="subtle-toggle" title="Mostrar también los productos sin stock">
+                                <input type="checkbox" @bind="MostrarAgotados" />
+                                Mostrar agotados
+                            </label>
+                        </div>
                         <div class="prod-pick-grid">
                             @foreach (var p in ProductosFiltrados)
                             {
-                                <button class="prod-pick-btn" @onclick="() => AgregarItem(p)">
+                                var agotado = EstaAgotado(p);
+                                <button class="prod-pick-btn" @onclick="() => AgregarItem(p)" disabled="@agotado">
                                     <p class="prod-pick-name">@p.Nombre</p>
-                                    <p class="prod-pick-meta">@p.CodigoSku • $ @p.PrecioBase.ToString("N2")</p>
+                                    <p class="prod-pick-meta">
+                                        @p.CodigoSku • $ @p.PrecioBase.ToString("N2")
+                                        @if (agotado)
+                                        {
+                                            <span class="agotado-badge">Agotado</span>
+                                        }
+                                    </p>
                                 </button>
                             }
                         </div>
@@ -143,10 +189,19 @@
                                 }
                                 @foreach (var it in items)
                                 {
+                                    var vparts = new List<string>();
+                                    if (!string.IsNullOrEmpty(it.Talla)) vparts.Add($"T:{it.Talla}");
+                                    if (!string.IsNullOrEmpty(it.Color)) vparts.Add(it.Color);
+                                    var vlabel = string.Join(" / ", vparts);
+
                                     <div class="item-row">
                                         <div style="flex:1; min-width:0;">
                                             <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@it.Nombre</p>
-                                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">$ @it.PrecioUnitario.ToString("N2") c/u</p>
+                                            @if (!string.IsNullOrEmpty(vlabel))
+                                            {
+                                                <span class="sv-vbadge">@vlabel</span>
+                                            }
+                                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">$ @it.PrecioUnitario.ToString("N2") c/u</p>
                                         </div>
                                         <button class="item-qty-btn" @onclick="() => it.Cantidad = Math.Max(1, it.Cantidad - 1)">−</button>
                                         <span style="min-width:20px; text-align:center; font-weight:700; font-size:var(--font-size-sm);">@it.Cantidad</span>
@@ -262,92 +317,134 @@
                 </div>
 
                 <div id="cotizacion-imprimible" class="print-content">
-                    <!-- Encabezado empresa + número -->
-                    <div style="display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:1.25rem; border-bottom:2px solid var(--color-primary); margin-bottom:1.5rem;">
-                        <div style="display:flex; align-items:center; gap:0.75rem;">
-                            <div style="width:3rem; height:3rem; border-radius:var(--radius-md); background:var(--color-primary); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:1.25rem;">A1</div>
-                            <div>
-                                <h2 style="font-size:1.25rem; font-weight:800; color:var(--color-primary); margin:0;">@(empresaData?.Nombre ?? "Arkon ONE")</h2>
+                    <!-- Encabezado -->
+                    <div class="pro-doc-top">
+                        <div class="pro-brand">
+                            <div style="min-width:0;">
+                                <h2 style="font-size:1.25rem; font-weight:950; color:#0f172a; margin:0; line-height:1.15;">
+                                    @(empresaData?.Nombre ?? "Arkon ONE")
+                                </h2>
+                                @if (!string.IsNullOrEmpty(empresaData?.Nit))
+                                {
+                                    <p class="pro-sub" style="margin-top:4px;">NIT: @empresaData!.Nit</p>
+                                }
                                 @if (sedeData != null && sedeData.Direccion != null)
                                 {
                                     var dir = sedeData.Direccion;
-                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">📍 @sedeData.Nombre • @(dir.Ciudad?.Nombre ?? "Colombia")</p>
-                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">@dir.Linea1@(!string.IsNullOrEmpty(dir.Barrio) ? ", " + dir.Barrio : "")</p>
+                                    <p class="pro-sub" style="margin-top:4px;">@sedeData.Nombre • @(dir.Ciudad?.Nombre ?? "Colombia")</p>
+                                    <p class="pro-sub">@dir.Linea1@(!string.IsNullOrEmpty(dir.Barrio) ? ", " + dir.Barrio : "")</p>
+                                }
+                                else if (!string.IsNullOrEmpty(empresaData?.Direccion))
+                                {
+                                    <p class="pro-sub" style="margin-top:4px;">@empresaData!.Direccion@(!string.IsNullOrEmpty(empresaData.Ciudad) ? $" • {empresaData.Ciudad}" : "")</p>
                                 }
                                 else
                                 {
-                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">Bordados y confección • Colombia</p>
+                                    <p class="pro-sub" style="margin-top:4px;">Colombia</p>
+                                }
+                                @if (!string.IsNullOrEmpty(empresaData?.Telefono) || !string.IsNullOrEmpty(empresaData?.Correo))
+                                {
+                                    <p class="pro-sub">
+                                        @(!string.IsNullOrEmpty(empresaData?.Telefono) ? $"Tel: {empresaData!.Telefono}" : "")
+                                        @(!string.IsNullOrEmpty(empresaData?.Telefono) && !string.IsNullOrEmpty(empresaData?.Correo) ? " • " : "")
+                                        @(!string.IsNullOrEmpty(empresaData?.Correo) ? empresaData!.Correo : "")
+                                    </p>
                                 }
                             </div>
                         </div>
-                        <div style="text-align:right;">
-                            <p style="font-size:var(--font-size-xs); text-transform:uppercase; letter-spacing:0.08em; color:var(--color-text-secondary); margin:0; font-weight:700;">Cotización</p>
-                            <p style="font-size:1.5rem; font-weight:800; color:var(--color-primary); margin:2px 0 0;">@cotizacionVista.Numero</p>
-                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">@cotizacionVista.FechaCreacion.ToString("dd 'de' MMMM, yyyy")</p>
+                        <div class="pro-title">
+                            <p class="pro-label">Cotización</p>
+                            <p class="pro-num">@cotizacionVista.Numero</p>
+                            <p class="pro-sub">@cotizacionVista.FechaCreacion.ToString("dd MMM yyyy")</p>
                             @if (cotizacionVista.FechaCompromisoEntrega.HasValue)
                             {
-                                <p style="font-size:var(--font-size-xs); color:var(--color-warning); margin:2px 0 0; font-weight:700;">Válida hasta: @cotizacionVista.FechaCompromisoEntrega.Value.ToString("dd/MM/yyyy")</p>
+                                <p class="pro-sub" style="color:#b45309; font-weight:800;">Válida hasta: @cotizacionVista.FechaCompromisoEntrega.Value.ToString("dd/MM/yyyy")</p>
                             }
                         </div>
                     </div>
 
                     <!-- Cliente -->
-                    <div style="margin-bottom:1.25rem;">
-                        <p style="font-size:var(--font-size-xs); text-transform:uppercase; letter-spacing:0.08em; color:var(--color-text-secondary); margin:0; font-weight:700;">Presentada a</p>
-                        <p style="font-size:0.9375rem; font-weight:700; color:var(--color-text); margin:4px 0 0;">@(cotizacionVista.Cliente is null ? "Consumidor final" : $"{cotizacionVista.Cliente.PrimerNombre} {cotizacionVista.Cliente.PrimerApellido}")</p>
-                        @if (cotizacionVista.Cliente is not null)
-                        {
-                            <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:2px 0 0;">@cotizacionVista.Cliente.Correo • @cotizacionVista.Cliente.Telefono</p>
-                        }
+                    <div class="pro-kv">
+                        <div class="pro-card">
+                            <h4>Presentada a</h4>
+                            <p>@(cotizacionVista.Cliente is null ? "Consumidor final" : $"{cotizacionVista.Cliente.PrimerNombre} {cotizacionVista.Cliente.PrimerApellido}")</p>
+                            @if (cotizacionVista.Cliente is not null)
+                            {
+                                <div class="muted">@cotizacionVista.Cliente.Correo • @cotizacionVista.Cliente.Telefono</div>
+                            }
+                        </div>
+                        <div class="pro-card">
+                            <h4>Condiciones</h4>
+                            <p>Precios en COP</p>
+                            <div class="muted">IVA: @((cotizacionVista.IvaPorcentaje ?? (_ivaTasa * 100m)).ToString("0"))% · Vigencia según encabezado</div>
+                        </div>
                     </div>
 
                     <!-- Tabla items -->
-                    <table style="width:100%; border-collapse:collapse; margin-bottom:1.5rem; font-size:var(--font-size-sm);">
+                    <table class="pro-table">
                         <thead>
-                            <tr style="background:var(--color-primary); color:#fff;">
-                                <th style="padding:var(--space-2) var(--space-3); text-align:left; font-size:var(--font-size-xs); text-transform:uppercase;">Descripción</th>
-                                <th style="padding:var(--space-2) var(--space-3); text-align:center; font-size:var(--font-size-xs); text-transform:uppercase; width:60px;">Cant</th>
-                                <th style="padding:var(--space-2) var(--space-3); text-align:right; font-size:var(--font-size-xs); text-transform:uppercase; width:100px;">P. Unit</th>
-                                <th style="padding:var(--space-2) var(--space-3); text-align:right; font-size:var(--font-size-xs); text-transform:uppercase; width:110px;">Subtotal</th>
+                            <tr>
+                                <th>Descripción</th>
+                                <th class="center" style="width:70px;">Cant</th>
+                                <th class="right" style="width:120px;">P. Unit</th>
+                                <th class="right" style="width:130px;">Subtotal</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var it in cotizacionVista.ItemsOrdenTrabajo)
                             {
-                                <tr style="border-bottom:1px solid var(--color-border);">
-                                    <td style="padding:var(--space-2) var(--space-3); font-weight:600;">@it.Descripcion</td>
-                                    <td style="padding:var(--space-2) var(--space-3); text-align:center;">@it.Cantidad</td>
-                                    <td style="padding:var(--space-2) var(--space-3); text-align:right;">$ @it.PrecioUnitario.ToString("N2")</td>
-                                    <td style="padding:var(--space-2) var(--space-3); text-align:right; font-weight:700;">$ @((it.SubtotalMonto ?? it.PrecioUnitario * it.Cantidad).ToString("N2"))</td>
+                                <tr>
+                                    <td>
+                                        <div style="font-weight:700;">@it.Descripcion</div>
+                                        @if (!string.IsNullOrEmpty(it.UrlImagenBordado))
+                                        {
+                                            <img src="@ImagenSrc(it.UrlImagenBordado)" alt="bordado" 
+                                                 style="max-width:80px; max-height:50px; border-radius:var(--radius-sm); margin-top:4px; object-fit:contain; border:1px solid var(--color-border);" />
+                                        }
+                                        @if (!string.IsNullOrEmpty(it.Color) || !string.IsNullOrEmpty(it.Talla) || !string.IsNullOrEmpty(it.Observaciones))
+                                        {
+                                            <div style="margin-top:4px; font-size:var(--font-size-xs); color:var(--color-text-secondary);">
+                                                @if (!string.IsNullOrEmpty(it.Color)) { <span>Color: @it.Color</span> }
+                                                @if (!string.IsNullOrEmpty(it.Talla)) { <span> • Talla: @it.Talla</span> }
+                                                @if (!string.IsNullOrEmpty(it.Observaciones)) { <span> • @it.Observaciones</span> }
+                                            </div>
+                                        }
+                                    </td>
+                                    <td class="center">@it.Cantidad</td>
+                                    <td class="right">$ @it.PrecioUnitario.ToString("N2")</td>
+                                    <td class="right" style="font-weight:900;">$ @((it.SubtotalMonto ?? it.PrecioUnitario * it.Cantidad).ToString("N2"))</td>
                                 </tr>
                             }
                         </tbody>
                     </table>
 
                     <!-- Totales -->
-                    <div style="display:flex; justify-content:flex-end; margin-bottom:1.5rem;">
-                        <div style="width:260px; font-size:var(--font-size-sm);">
-                            <div style="display:flex; justify-content:space-between; padding:var(--space-1) 0; color:var(--color-text-secondary);">
-                                <span>Subtotal</span><span>$ @(cotizacionVista.SubtotalMonto?.ToString("N2") ?? "0.00")</span>
-                            </div>
-                            <div style="display:flex; justify-content:space-between; padding:var(--space-2) 0; margin-top:var(--space-1); border-top:2px solid var(--color-primary); font-weight:800; color:var(--color-primary); font-size:var(--font-size-lg);">
-                                <span>TOTAL</span><span>$ @(cotizacionVista.TotalMonto?.ToString("N2") ?? "0.00")</span>
-                            </div>
+                    @{
+                        var sub = cotizacionVista.SubtotalMonto ?? 0m;
+                        var ivaPct = (cotizacionVista.IvaPorcentaje ?? (_ivaTasa * 100m));
+                        var ivaMonto = cotizacionVista.IvaMonto ?? Math.Round(sub * (ivaPct / 100m), 2);
+                        var total = cotizacionVista.TotalMonto ?? (sub + ivaMonto);
+                    }
+                    <div style="display:flex; justify-content:flex-end;">
+                        <div class="pro-totals">
+                            <div class="row"><span>Subtotal</span><strong>$ @sub.ToString("N2")</strong></div>
+                            <div class="row"><span>IVA (@ivaPct.ToString("0")%)</span><strong>$ @ivaMonto.ToString("N2")</strong></div>
+                            <div class="row main"><span>TOTAL</span><strong>$ @total.ToString("N2")</strong></div>
                         </div>
                     </div>
 
                     <!-- Notas -->
                     @if (!string.IsNullOrEmpty(cotizacionVista.Descripcion))
                     {
-                        <div style="background:var(--color-bg); border:1px solid var(--color-border); padding:var(--space-3); border-radius:var(--radius-sm); margin-bottom:var(--space-4);">
-                            <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0;">Notas y condiciones</p>
-                            <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:var(--space-1) 0 0; white-space:pre-wrap;">@cotizacionVista.Descripcion</p>
+                        <div class="pro-notes">
+                            <p style="font-size:0.72rem; font-weight:900; text-transform:uppercase; letter-spacing:0.08em; color:#64748b; margin:0;">Notas y condiciones</p>
+                            <p style="font-size:0.9rem; color:#334155; margin:8px 0 0; white-space:pre-wrap; line-height:1.35;">@cotizacionVista.Descripcion</p>
                         </div>
                     }
 
-                    <div style="padding-top:var(--space-4); border-top:1px dashed var(--color-border); text-align:center;">
-                        <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">Esta cotización no constituye una factura. Precios sujetos a confirmación al momento de la compra.</p>
-                        <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:4px 0 0;">Generada el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</p>
+                    <div class="pro-footer">
+                        <div><strong style="color:#0f172a;">Esta cotización no constituye una factura.</strong> Precios sujetos a confirmación al momento de la compra.</div>
+                        <div style="margin-top:4px;">Generada el @DateTime.Now.ToString("dd/MM/yyyy HH:mm")</div>
                     </div>
                 </div>
             </div>
@@ -355,12 +452,20 @@
     }
 </div>
 
+<SelectorVariante Visible="mostrarVariante"
+                  Producto="productoVariante"
+                  VariantesDisponibles="variantesDisponibles"
+                  OnConfirmar="OnVarianteConfirmada"
+                  OnCancelar="CerrarVariante" />
+
 <ConfirmModal IsOpen="@confirmVisible"
               Title="@confirmTitulo"
               Message="@confirmMensaje"
               ConfirmText="@confirmBoton"
               OnConfirm="@ConfirmAccion"
               OnCancel="@CancelarConfirm" />
+
+</AuthGuard>
 
 @code {
     private record ClienteOpcion(int Id, string Nombre);
@@ -381,6 +486,19 @@
     private OrdenTrabajo? cotizacionVista;
     private ConfiguracionEmpresa? empresaData;
     private Ubicacion? sedeData;
+
+    // Variant picker
+    private bool mostrarVariante = false;
+    private Producto? productoVariante = null;
+    private List<ExistenciaInventario> variantesDisponibles = new();
+    private Dictionary<int, List<ExistenciaInventario>> existenciasPorProducto = new();
+    private Dictionary<int, int> stockPorVariante = new();
+    private Dictionary<int, int> stockPorProducto = new();
+
+    // Agotado solo si requiere inventario, tiene al menos 1 existencia registrada, y está en 0
+    private bool EstaAgotado(Producto p) => p.RequiereInventario
+                                         && stockPorProducto.ContainsKey(p.Id)
+                                         && stockPorProducto[p.Id] <= 0;
 
     // Confirm modal
     private bool confirmVisible = false;
@@ -423,9 +541,25 @@
 
     private IEnumerable<Producto> ProductosFiltrados =>
         string.IsNullOrWhiteSpace(busquedaProducto)
-            ? productos.Take(20)
-            : productos.Where(p => p.Nombre.Contains(busquedaProducto, StringComparison.OrdinalIgnoreCase)
-                                || (p.CodigoSku ?? "").Contains(busquedaProducto, StringComparison.OrdinalIgnoreCase)).Take(20);
+            ? FiltrarYOrdenarProductos(productos).Take(20)
+            : FiltrarYOrdenarProductos(
+                productos.Where(p => p.Nombre.Contains(busquedaProducto, StringComparison.OrdinalIgnoreCase)
+                                  || (p.CodigoSku ?? "").Contains(busquedaProducto, StringComparison.OrdinalIgnoreCase))
+              ).Take(20);
+
+    private bool MostrarAgotados { get; set; } = false;
+
+    private IEnumerable<Producto> FiltrarYOrdenarProductos(IEnumerable<Producto> fuente)
+    {
+        var q = fuente;
+        if (!MostrarAgotados)
+            q = q.Where(p => !EstaAgotado(p));
+
+        // Disponibles primero; luego por nombre para UX
+        return q
+            .OrderBy(p => EstaAgotado(p) ? 1 : 0)
+            .ThenBy(p => p.Nombre);
+    }
 
     private decimal _ivaTasa = 0.19m;
     private decimal TotalForm    => items.Sum(i => i.PrecioUnitario * i.Cantidad);
@@ -435,9 +569,29 @@
     protected override async Task OnInitializedAsync()
     {
         try { var emp = await EmpresaService.ObtenerAsync(); _ivaTasa = emp.IvaPorcentaje / 100m; } catch { }
-        await CargarAsync();
-        productos = await ProductoService.ObtenerTodosAsync();
-        clientes  = await ClienteService.ObtenerTodosAsync();
+
+        var tProductos = ProductoService.ObtenerTodosAsync();
+        var tClientes  = ClienteService.ObtenerTodosAsync();
+        var tExs       = InventarioService.ObtenerExistenciasAsync();
+        var tCarga     = CargarAsync();
+        await Task.WhenAll(tProductos, tClientes, tExs, tCarga);
+
+        productos = tProductos.Result;
+        clientes  = tClientes.Result;
+        var exs   = tExs.Result;
+
+        stockPorVariante = exs
+            .Where(e => e.Variante is not null)
+            .GroupBy(e => e.VarianteId)
+            .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
+        stockPorProducto = exs
+            .Where(e => e.Variante is not null)
+            .GroupBy(e => e.Variante!.ProductoId)
+            .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
+        existenciasPorProducto = exs
+            .Where(e => e.Variante is not null)
+            .GroupBy(e => e.Variante!.ProductoId)
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         clientesOpciones = new List<ClienteOpcion> { new ClienteOpcion(0, "— Consumidor final —") };
         clientesOpciones.AddRange(clientes.Select(c => new ClienteOpcion(c.Id, $"{c.PrimerNombre} {c.PrimerApellido}")));
@@ -479,9 +633,65 @@
 
     private void AgregarItem(Producto p)
     {
-        var existe = items.FirstOrDefault(i => i.ProductoId == p.Id);
-        if (existe is not null) existe.Cantidad++;
-        else items.Add(new ItemCotizacion { ProductoId = p.Id, Nombre = p.Nombre, PrecioUnitario = p.PrecioBase, Cantidad = 1 });
+        if (EstaAgotado(p))
+        {
+            mensajeError = $"Producto agotado: {p.Nombre}.";
+            return;
+        }
+
+        if (p.RequiereInventario)
+        {
+            var disponibles = existenciasPorProducto
+                .GetValueOrDefault(p.Id, new())
+                .Where(e => e.CantidadDisponible > 0)
+                .ToList();
+
+            if (disponibles.Count > 0)
+            {
+                productoVariante      = p;
+                variantesDisponibles  = disponibles;
+                mostrarVariante       = true;
+                return;
+            }
+            // Sin stock registrado → añadir sin variante
+        }
+        AgregarDirectoItem(p, null, null, null);
+    }
+
+    private void AgregarDirectoItem(Producto p, int? varianteId, string? talla, string? color)
+    {
+        var existe = items.FirstOrDefault(i => i.ProductoId == p.Id && i.VarianteProductoId == varianteId);
+        if (existe is not null)
+        {
+            existe.Cantidad++;
+        }
+        else
+        {
+            items.Add(new ItemCotizacion
+            {
+                ProductoId        = p.Id,
+                Nombre            = p.Nombre,
+                PrecioUnitario    = p.PrecioBase,
+                Cantidad          = 1,
+                VarianteProductoId = varianteId,
+                Talla             = talla,
+                Color             = color
+            });
+        }
+    }
+
+    private void OnVarianteConfirmada(SelectorVariante.VarianteElegida v)
+    {
+        if (productoVariante is null) return;
+        AgregarDirectoItem(productoVariante, v.VarianteId, v.Talla, v.Color);
+        CerrarVariante();
+    }
+
+    private void CerrarVariante()
+    {
+        mostrarVariante      = false;
+        productoVariante     = null;
+        variantesDisponibles = new();
     }
 
     private async Task GuardarCotizacionAsync()
@@ -509,12 +719,18 @@
                 Descripcion = notas,
                 ItemsOrdenTrabajo = items.Select(i => new ItemOrdenTrabajo
                 {
-                    Descripcion = i.Nombre,
-                    Cantidad = i.Cantidad,
-                    PrecioUnitario = i.PrecioUnitario,
-                    DescuentoMonto = 0,
-                    SubtotalMonto = i.PrecioUnitario * i.Cantidad,
-                    Estado = "cotizacion"
+                    Descripcion        = string.IsNullOrWhiteSpace(i.Talla) && string.IsNullOrWhiteSpace(i.Color)
+                                          ? i.Nombre
+                                          : $"{i.Nombre} ({string.Join(" · ", new[] { !string.IsNullOrWhiteSpace(i.Talla) ? $"Talla {i.Talla}" : null, !string.IsNullOrWhiteSpace(i.Color) ? i.Color : null }.Where(x => x is not null))})",
+                    Cantidad           = i.Cantidad,
+                    PrecioUnitario     = i.PrecioUnitario,
+                    DescuentoMonto     = 0,
+                    SubtotalMonto      = i.PrecioUnitario * i.Cantidad,
+                    Estado             = "cotizacion",
+                    ProductoId         = i.ProductoId,
+                    VarianteProductoId = i.VarianteProductoId,
+                    Talla              = i.Talla,
+                    Color              = i.Color
                 }).ToList()
             };
             var creada = await OrdenTrabajoService.CrearAsync(orden);
@@ -626,6 +842,39 @@
         catch (Exception ex) { mensajeError = "Error al eliminar: " + ex.Message; }
     }
 
+    private static string ImagenSrc(string? url)
+    {
+        if (string.IsNullOrEmpty(url)) return "";
+        if (url.StartsWith("data:") || url.StartsWith("http")) return url;
+
+        try
+        {
+            if (File.Exists(url))
+            {
+                var bytes = File.ReadAllBytes(url);
+                var mime = MimeFromExt(Path.GetExtension(url));
+                return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+            }
+        }
+        catch { }
+
+        try { return new Uri(url).AbsoluteUri; }
+        catch { return url; }
+    }
+
+    private static string MimeFromExt(string? ext)
+    {
+        ext = (ext ?? "").Trim().ToLowerInvariant();
+        return ext switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            _ => "image/png"
+        };
+    }
+
     private List<(string, string, string, string)> GetCotizacionesStats()
     {
         return new List<(string, string, string, string)>
@@ -643,5 +892,8 @@
         public string Nombre { get; set; } = "";
         public decimal PrecioUnitario { get; set; }
         public int Cantidad { get; set; }
+        public int? VarianteProductoId { get; set; }
+        public string? Talla { get; set; }
+        public string? Color { get; set; }
     }
 }

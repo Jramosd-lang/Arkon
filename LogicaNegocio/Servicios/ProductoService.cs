@@ -184,6 +184,15 @@ namespace LogicaNegocio.Servicios
             return producto;
         }
 
+        public async Task ActualizarImagenVarianteAsync(int varianteId, string? urlImagen)
+        {
+            var variante = await _context.VariantesProductos
+                .FirstOrDefaultAsync(v => v.Id == varianteId);
+            if (variante is null) return;
+            variante.UrlImagen = urlImagen;
+            await _context.SaveChangesAsync();
+        }
+
         private async Task CrearVarianteEstandarAsync(int productoId)
         {
             var variante = new VarianteProducto

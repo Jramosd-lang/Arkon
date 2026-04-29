@@ -10,5 +10,6 @@ namespace LogicaNegocio.Interfaces
         Task RegistrarMovimientoAsync(MovimientoInventario movimiento);
         Task<List<MovimientoInventario>> ObtenerMovimientosAsync(int existenciaId);
         Task AjustarStockAsync(int existenciaId, int cantidad, string tipoMovimiento, int usuarioId, string? observaciones = null);
+        Task ActualizarLimitesAsync(int existenciaId, int? stockMinimo, int? stockMaximo);
     }
 }

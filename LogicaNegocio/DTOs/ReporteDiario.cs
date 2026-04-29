@@ -11,6 +11,9 @@ namespace LogicaNegocio.DTOs
         public string NombreEmpresa { get; set; } = "";
 
         // ─── Totales ───
+        [JsonPropertyName("saldo_apertura")]
+        public decimal SaldoApertura { get; set; }
+
         [JsonPropertyName("total_diario")]
         public decimal TotalDiario { get; set; }
 

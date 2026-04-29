@@ -4,7 +4,7 @@ namespace Arkon_ONE
 {
     public partial class App : Application
     {
-        public static IServiceProvider Services { get; private set; }
+        public static IServiceProvider Services { get; private set; } = null!;
 
         public App(IServiceProvider serviceProvider)
         {

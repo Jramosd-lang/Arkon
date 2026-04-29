@@ -1,4 +1,5 @@
 @page "/pedidos"
+@page "/pedidos/{OrdenId:int}"
 @using AccesoDatos.Contexto
 @using Microsoft.EntityFrameworkCore
 @inject IProductoService ProductoService
@@ -214,7 +215,7 @@
                         <div class="prod-img">
                             @if (!string.IsNullOrEmpty(p.UrlImagen))
                             {
-                                <img src="@p.UrlImagen" alt="@p.Nombre" />
+                                <img src="@ImagenSrc(p.UrlImagen)" alt="@p.Nombre" />
                             }
                             else
                             {
@@ -300,7 +301,7 @@
         <!-- Header panel -->
         <div class="panel-hdr">
             <div class="panel-hdr-row">
-                <h2 class="panel-hdr-title">@(tipoOrden == "venta" ? "Panel de Venta" : "Panel de Encargo")</h2>
+                <h2 class="panel-hdr-title">@(modoEdicion ? $"Editar {(tipoOrden == "venta" ? "Venta" : "Encargo")}" : (tipoOrden == "venta" ? "Panel de Venta" : "Panel de Encargo"))</h2>
                 <span class="panel-num-badge">@numeroOrdenPreview</span>
             </div>
 
@@ -402,8 +403,18 @@
                                         <RadzenTextBox @bind-Value="item.Color" Placeholder="Ej: Rojo" Style="width:100%; height:var(--height-input);" />
                                     </div>
                                     <div>
-                                        <label class="field-label">URL imagen</label>
-                                        <RadzenTextBox @bind-Value="item.UrlImagenBordado" Placeholder="https://..." Style="width:100%; height:var(--height-input);" />
+                                        <label class="field-label">Imagen del bordado</label>
+                                        <InputFile OnChange="@((e) => OnItemBordadoImageChange(e, item))" accept="image/*"
+                                                   style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                                        @if (!string.IsNullOrEmpty(item.UrlImagenBordado))
+                                        {
+                                            <div style="display:flex; gap:var(--space-2); align-items:center; margin-top:6px;">
+                                                <button class="cart-qty-btn" title="Quitar imagen" @onclick="() => item.UrlImagenBordado = null">✕</button>
+                                                <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                                    Imagen cargada
+                                                </span>
+                                            </div>
+                                        }
                                     </div>
                                 </div>
                                 <div>
@@ -412,8 +423,10 @@
                                 </div>
                                 @if (!string.IsNullOrEmpty(item.UrlImagenBordado))
                                 {
-                                    <img src="@item.UrlImagenBordado" alt="preview"
+                                    <img src="@ImagenSrc(item.UrlImagenBordado)" alt="preview"
+                                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                                          style="max-width:100%; max-height:72px; border-radius:var(--radius-sm); object-fit:contain;" />
+                                    <div style="display:none; align-items:center; justify-content:center; height:48px; background:var(--color-bg); border:1px dashed var(--color-border); border-radius:var(--radius-sm); font-size:var(--font-size-xs); color:var(--color-text-tertiary);">Sin imagen</div>
                                 }
                             </div>
                         }
@@ -471,7 +484,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="20 6 9 17 4 12"/>
                 </svg>
-                @(procesando ? "PROCESANDO..." : (tipoOrden == "encargo" ? "REGISTRAR ENCARGO" : "PROCESAR VENTA"))
+                @(procesando ? "PROCESANDO..." : modoEdicion ? "GUARDAR CAMBIOS" : (tipoOrden == "encargo" ? "REGISTRAR ENCARGO" : "PROCESAR VENTA"))
             </button>
         </div>
     </div>
@@ -617,55 +630,11 @@
 }
 
 @* ─── Modal Variant Picker ─── *@
-@if (mostrarVariante && productoVariante is not null)
-{
-    <div class="fac-overlay" @onclick="CerrarVariante">
-        <div class="fac-modal" @onclick:stopPropagation="true" style="max-width:440px; padding:var(--space-6);">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:var(--space-4);">
-                <div>
-                    <p class="fac-lbl">Elige variante</p>
-                    <h3 style="font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); margin:var(--space-1) 0 0;">@productoVariante.Nombre</h3>
-                </div>
-                <button @onclick="CerrarVariante" style="background:none; border:none; cursor:pointer; color:var(--color-text-tertiary); font-size:1.25rem; padding:4px; line-height:1;">✕</button>
-            </div>
-
-            <div style="display:flex; flex-direction:column; gap:var(--space-2); margin-bottom:var(--space-4); max-height:360px; overflow-y:auto;">
-                @foreach (var e in variantesDisponibles.OrderBy(x => x.Variante.Talla).ThenBy(x => x.Variante.Color))
-                {
-                    var sel = varianteSeleccionadaId == e.VarianteId;
-                    var lbl = string.Join(" · ", new[] {
-                        string.IsNullOrWhiteSpace(e.Variante.Talla) ? null : $"Talla {e.Variante.Talla}",
-                        string.IsNullOrWhiteSpace(e.Variante.Color) ? null : e.Variante.Color,
-                        string.IsNullOrWhiteSpace(e.Variante.Nombre) || e.Variante.Nombre == "Estándar" ? null : e.Variante.Nombre
-                    }.Where(s => !string.IsNullOrEmpty(s)));
-                    if (string.IsNullOrEmpty(lbl)) lbl = "Variante estándar";
-
-                    <label style="display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); padding:var(--space-3); border:1px solid @(sel ? "var(--color-primary)" : "var(--color-border)"); background:@(sel ? "var(--color-primary-muted)" : "var(--color-surface)"); border-radius:var(--radius-sm); cursor:pointer; transition:all .15s;">
-                        <div style="display:flex; align-items:center; gap:var(--space-2); flex:1; min-width:0;">
-                            <input type="radio" name="varianteOpt" value="@e.VarianteId"
-                                   checked="@sel"
-                                   @onchange="@(() => varianteSeleccionadaId = e.VarianteId)" />
-                            <span style="font-weight:700; color:var(--color-text); font-size:var(--font-size-sm);">@lbl</span>
-                        </div>
-                        <span class="stock-ok" style="display:inline-flex; padding:2px 8px; background:var(--color-primary-muted); color:var(--color-primary); border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:800;">
-                            @e.CantidadDisponible ud.
-                        </span>
-                    </label>
-                }
-            </div>
-
-            @if (!string.IsNullOrEmpty(mensajeVariante))
-            {
-                <p class="msg-error">@mensajeVariante</p>
-            }
-
-            <div style="display:flex; gap:var(--space-2); justify-content:flex-end;">
-                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarVariante" />
-                <RadzenButton Text="Añadir al carrito" ButtonStyle="ButtonStyle.Primary" Click="ConfirmarVariante" />
-            </div>
-        </div>
-    </div>
-}
+<SelectorVariante Visible="mostrarVariante"
+                  Producto="productoVariante"
+                  VariantesDisponibles="variantesDisponibles"
+                  OnConfirmar="OnVarianteConfirmada"
+                  OnCancelar="CerrarVariante" />
 
 @* ─── Modal Constructor de Prenda Personalizada ─── *@
 @if (mostrarConstructor)
@@ -885,6 +854,11 @@
 }
 
 @code {
+    [Parameter] public int? OrdenId { get; set; }
+
+    private bool modoEdicion => OrdenId.HasValue && OrdenId.Value > 0;
+    private OrdenTrabajo? ordenEditando;
+
     private record CategoriaOpcion(int Id, string Nombre);
     private record ClienteOpcion(int Id, string Nombre);
 
@@ -937,8 +911,6 @@
     private bool mostrarVariante = false;
     private Producto? productoVariante = null;
     private List<ExistenciaInventario> variantesDisponibles = new();
-    private int varianteSeleccionadaId = 0;
-    private string mensajeVariante = "";
 
     private List<Producto> productosOriginal = new();
     private List<Producto> productosFiltrados = new();
@@ -974,7 +946,7 @@
     private decimal Subtotal => carrito.Sum(i => i.Producto.PrecioBase * i.Cantidad);
     private decimal Iva => Math.Round(Subtotal * _ivaTasa, 2);
     private decimal Total => Subtotal + Iva;
-    private decimal SaldoFinal => tipoOrden == "encargo" ? Total - anticipo : Total;
+    private decimal SaldoFinal => tipoOrden == TipoOrden.Encargo ? Total - anticipo : Total;
 
     protected override async Task OnInitializedAsync()
     {
@@ -1008,6 +980,73 @@
         RefrescarClientesOpciones();
 
         cargando = false;
+
+        if (modoEdicion)
+            await CargarOrdenParaEdicionAsync();
+    }
+
+    private async Task CargarOrdenParaEdicionAsync()
+    {
+        ordenEditando = await OrdenTrabajoService.ObtenerPorIdAsync(OrdenId!.Value);
+        if (ordenEditando is null) return;
+
+        tipoOrden = ordenEditando.TipoOrden ?? "encargo";
+        clienteSeleccionadoId = ordenEditando.ClienteId ?? 0;
+        metodoPago = ordenEditando.MetodoPago ?? "efectivo";
+        anticipo = ordenEditando.AnticipoPagado ?? 0;
+        fechaCompromiso = ordenEditando.FechaCompromisoEntrega ?? DateTime.Today.AddDays(7);
+
+        carrito.Clear();
+        foreach (var item in ordenEditando.ItemsOrdenTrabajo ?? new List<ItemOrdenTrabajo>())
+        {
+            var prod = productosOriginal.FirstOrDefault(p => p.Id == item.ProductoId)
+                    ?? new Producto { Id = item.ProductoId ?? 0, Nombre = item.Descripcion ?? "", PrecioBase = item.PrecioUnitario };
+            carrito.Add(new ItemCarrito
+            {
+                Producto = prod,
+                Cantidad = item.Cantidad,
+                VarianteProductoId = item.VarianteProductoId,
+                Talla = item.Talla,
+                Color = item.Color,
+                UrlImagenBordado = item.UrlImagenBordado,
+                Observaciones = item.Observaciones,
+            });
+        }
+    }
+
+    private static string ImagenSrc(string? url)
+    {
+        if (string.IsNullOrEmpty(url)) return "";
+        if (url.StartsWith("data:") || url.StartsWith("http")) return url;
+
+        // En BlazorWebView, file:// suele fallar. Convertimos archivo local a data URL.
+        try
+        {
+            if (File.Exists(url))
+            {
+                var bytes = File.ReadAllBytes(url);
+                var mime = MimeFromExt(Path.GetExtension(url));
+                return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+            }
+        }
+        catch { /* fallback abajo */ }
+
+        try { return new Uri(url).AbsoluteUri; }
+        catch { return url; }
+    }
+
+    private static string MimeFromExt(string? ext)
+    {
+        ext = (ext ?? "").Trim().ToLowerInvariant();
+        return ext switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            ".bmp" => "image/bmp",
+            _ => "application/octet-stream"
+        };
     }
 
     private void RefrescarClientesOpciones()
@@ -1069,8 +1108,6 @@
             // Aun con una sola variante, mostramos modal para consistencia de UX
             productoVariante = p;
             variantesDisponibles = disponibles;
-            varianteSeleccionadaId = disponibles[0].VarianteId;
-            mensajeVariante = "";
             mostrarVariante = true;
             return;
         }
@@ -1113,19 +1150,10 @@
         mensajeExito = "";
     }
 
-    private void ConfirmarVariante()
+    private void OnVarianteConfirmada(SelectorVariante.VarianteElegida v)
     {
         if (productoVariante is null) return;
-        var existencia = variantesDisponibles.FirstOrDefault(v => v.VarianteId == varianteSeleccionadaId);
-        if (existencia is null)
-        {
-            mensajeVariante = "Selecciona una variante.";
-            return;
-        }
-        AgregarDirecto(productoVariante,
-                       existencia.VarianteId,
-                       existencia.Variante.Talla,
-                       existencia.Variante.Color);
+        AgregarDirecto(productoVariante, v.VarianteId, v.Talla, v.Color);
         CerrarVariante();
     }
 
@@ -1134,8 +1162,6 @@
         mostrarVariante = false;
         productoVariante = null;
         variantesDisponibles = new();
-        varianteSeleccionadaId = 0;
-        mensajeVariante = "";
     }
 
     private void AumentarCantidad(ItemCarrito item)
@@ -1171,14 +1197,14 @@
             mensajeError = "El carrito está vacío.";
             return;
         }
-        if (tipoOrden == "encargo" && clienteSeleccionadoId == 0)
+        if (tipoOrden == TipoOrden.Encargo && clienteSeleccionadoId == 0)
         {
             mensajeError = "El encargo requiere seleccionar un cliente.";
             return;
         }
 
         // Pre-validar stock en UI antes de llamar al servicio
-        if (tipoOrden != "cotizacion")
+        if (tipoOrden != TipoOrden.Cotizacion)
         {
             foreach (var item in carrito.Where(i => i.VarianteProductoId.HasValue))
             {
@@ -1207,18 +1233,18 @@
                 ClienteId = clienteSeleccionadoId == 0 ? null : clienteSeleccionadoId,
                 UsuarioId = GlobalState.UsuarioActual?.Id ?? 0,
                 TipoOrden = tipoOrden,
-                Estado = tipoOrden == "encargo" ? "pendiente" : "completado",
-                Prioridad = "normal",
-                MetodoPago = tipoOrden == "venta" ? metodoPago : null,
+                Estado = tipoOrden == TipoOrden.Encargo ? EstadoOrden.Pendiente : EstadoOrden.Completado,
+                Prioridad = Prioridad.Normal,
+                MetodoPago = tipoOrden == TipoOrden.Venta ? metodoPago : null,
                 SubtotalMonto = Subtotal,
                 IvaPorcentaje = _ivaTasa * 100m,
                 IvaMonto = Iva,
                 DescuentoMonto = 0,
-                AnticipoPagado = tipoOrden == "encargo" ? anticipo : Total,
+                AnticipoPagado = tipoOrden == TipoOrden.Encargo ? anticipo : Total,
                 TotalMonto = Total,
-                FechaCompromisoEntrega = tipoOrden == "encargo" ? fechaCompromiso : null,
-                FechaEntrega = tipoOrden == "venta" ? DateTime.UtcNow : null,
-                Descripcion = $"{(tipoOrden == "encargo" ? "Encargo" : "Venta")} con {carrito.Sum(i => i.Cantidad)} producto(s)",
+                FechaCompromisoEntrega = tipoOrden == TipoOrden.Encargo ? fechaCompromiso : null,
+                FechaEntrega = tipoOrden == TipoOrden.Venta ? DateTime.UtcNow : null,
+                Descripcion = $"{(tipoOrden == TipoOrden.Encargo ? "Encargo" : "Venta")} con {carrito.Sum(i => i.Cantidad)} producto(s)",
                 ItemsOrdenTrabajo = carrito.Select(i => new ItemOrdenTrabajo
                 {
                     Descripcion = string.IsNullOrEmpty(i.VariantLabel)
@@ -1228,18 +1254,31 @@
                     PrecioUnitario = i.Producto.PrecioBase,
                     DescuentoMonto = 0,
                     SubtotalMonto = i.Producto.PrecioBase * i.Cantidad,
-                    Estado = tipoOrden == "encargo" ? "pendiente" : "entregado",
+                    Estado = tipoOrden == TipoOrden.Encargo ? EstadoOrden.Pendiente : EstadoOrden.Entregado,
                     ProductoId = i.Producto.Id > 0 ? i.Producto.Id : (int?)null,
                     VarianteProductoId = i.VarianteProductoId,
                     Talla = i.Talla,
-                    Color = !string.IsNullOrEmpty(i.Color) ? i.Color : (tipoOrden == "encargo" ? i.Color : null),
-                    UrlImagenBordado = tipoOrden == "encargo" ? i.UrlImagenBordado : null,
-                    Observaciones = tipoOrden == "encargo" ? i.Observaciones : null
+                    Color = !string.IsNullOrEmpty(i.Color) ? i.Color : (tipoOrden == TipoOrden.Encargo ? i.Color : null),
+                    UrlImagenBordado = tipoOrden == TipoOrden.Encargo ? i.UrlImagenBordado : null,
+                    Observaciones = tipoOrden == TipoOrden.Encargo ? i.Observaciones : null
                 }).ToList()
             };
 
-            var creada = await OrdenTrabajoService.CrearAsync(orden);
-            mensajeExito = $"{(tipoOrden == "encargo" ? "Encargo" : "Venta")} {creada.Numero} registrado correctamente.";
+            OrdenTrabajo creada;
+            if (modoEdicion && ordenEditando is not null)
+            {
+                orden.Id = ordenEditando.Id;
+                orden.Numero = ordenEditando.Numero;
+                orden.FechaCreacion = ordenEditando.FechaCreacion;
+                orden.Estado = ordenEditando.Estado;
+                creada = await OrdenTrabajoService.ActualizarAsync(orden);
+                mensajeExito = $"{(tipoOrden == "encargo" ? "Encargo" : "Venta")} {creada.Numero} actualizado correctamente.";
+            }
+            else
+            {
+                creada = await OrdenTrabajoService.CrearAsync(orden);
+                mensajeExito = $"{(tipoOrden == "encargo" ? "Encargo" : "Venta")} {creada.Numero} registrado correctamente.";
+            }
             numeroOrdenPreview = creada.Numero;
 
             // ─── Preparar Factura ───
@@ -1324,6 +1363,7 @@
         public string Posicion { get; set; } = "";
         public string? Base64 { get; set; }
         public string? NombreArchivo { get; set; }
+        public string? RutaArchivo { get; set; }
     }
 
     private class ItemCarrito
@@ -1431,12 +1471,60 @@
     {
         var file = e.File;
         if (file is null) return;
+
         using var ms = new MemoryStream();
         using var stream = file.OpenReadStream(maxAllowedSize: 5_242_880);
         await stream.CopyToAsync(ms);
-        slot.Base64 = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+        var bytes = ms.ToArray();
+
+        // Preview inmediato vía base64
+        slot.Base64 = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
         slot.NombreArchivo = file.Name;
+
+        // Persistir en disco — ruta relativa guardada en UrlImagenBordado
+        try
+        {
+            var dir = Path.Combine(FileSystem.AppDataDirectory, "bordados");
+            Directory.CreateDirectory(dir);
+            var ext  = Path.GetExtension(file.Name).TrimStart('.').ToLower();
+            var nombre = $"brd_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{slot.Numero}.{ext}";
+            var ruta = Path.Combine(dir, nombre);
+            await File.WriteAllBytesAsync(ruta, bytes);
+            slot.RutaArchivo = ruta;
+        }
+        catch { /* si falla, quedará base64 como fallback */ }
+
         StateHasChanged();
+    }
+
+    private async Task OnItemBordadoImageChange(InputFileChangeEventArgs e, ItemCarrito item)
+    {
+        var file = e.File;
+        if (file is null) return;
+
+        using var ms = new MemoryStream();
+        using var stream = file.OpenReadStream(maxAllowedSize: 5_242_880);
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+
+        try
+        {
+            var dir = Path.Combine(FileSystem.AppDataDirectory, "bordados");
+            Directory.CreateDirectory(dir);
+            var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
+            if (string.IsNullOrEmpty(ext)) ext = "png";
+            var nombre = $"brd_item_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
+            var ruta = Path.Combine(dir, nombre);
+            await File.WriteAllBytesAsync(ruta, bytes);
+            item.UrlImagenBordado = ruta;
+        }
+        catch
+        {
+            // Fallback a base64 si falla escritura
+            item.UrlImagenBordado = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+        }
+
+        await InvokeAsync(StateHasChanged);
     }
 
     private void AgregarConstructorAlCarrito()
@@ -1468,7 +1556,8 @@
             obs += $" | {constructorClienteCorreo}";
         if (obs.Length > 490) obs = obs[..490];
 
-        var primeraImg = constructorBordados.FirstOrDefault(b => !string.IsNullOrEmpty(b.Base64))?.Base64;
+        var primerSlot = constructorBordados.FirstOrDefault(b => !string.IsNullOrEmpty(b.Base64) || !string.IsNullOrEmpty(b.RutaArchivo));
+        var primeraImg = primerSlot?.RutaArchivo ?? primerSlot?.Base64;
 
         var prodVirtual = new Producto
         {
