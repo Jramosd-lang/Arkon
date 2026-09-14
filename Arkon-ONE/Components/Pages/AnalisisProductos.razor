@@ -3,6 +3,7 @@
 @inject IProductoService ProductoService
 @inject GlobalState GlobalState
 @inject NavigationManager Nav
+@implements IDisposable
 
 <style>
     .ap-body  { min-height:100vh; background:var(--color-bg); padding-top:5rem; }
@@ -23,12 +24,12 @@
 
     /* Tabs rango */
     .ap-tabs { display:flex; gap:var(--space-1); background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:2px; }
-    .ap-tab  { padding:var(--space-1) var(--space-3); font-size:var(--font-size-xs); font-weight:700; border-radius:calc(var(--radius-sm) - 2px); cursor:pointer; border:none; background:transparent; color:var(--color-text-secondary); transition:all .15s; }
+    .ap-tab  { padding:var(--space-1) var(--space-3); font-size:var(--font-size-xs); font-weight:700; border-radius:calc(var(--radius-sm) - 2px); cursor:pointer; border:none; background:transparent; color:var(--color-text-secondary); transition:background-color .15s, color .15s; }
     .ap-tab.active { background:var(--color-surface); color:var(--color-primary); box-shadow:0 1px 3px rgba(0,0,0,.08); }
 
     /* Tipo de métrica */
     .ap-metric-toggle { display:flex; gap:var(--space-2); }
-    .ap-metric-btn { padding:var(--space-1) var(--space-3); font-size:var(--font-size-xs); font-weight:700; border-radius:var(--radius-sm); cursor:pointer; border:1px solid var(--color-border); background:transparent; color:var(--color-text-secondary); transition:all .15s; }
+    .ap-metric-btn { padding:var(--space-1) var(--space-3); font-size:var(--font-size-xs); font-weight:700; border-radius:var(--radius-sm); cursor:pointer; border:1px solid var(--color-border); background:transparent; color:var(--color-text-secondary); transition:background-color .15s, color .15s; }
     .ap-metric-btn.active { background:var(--color-primary); color:#fff; border-color:var(--color-primary); }
 
     /* SVG animado */
@@ -50,10 +51,10 @@
 
     /* Lista productos */
     .ap-prod-list { margin-top:var(--space-3); display:flex; flex-direction:column; gap:2px; max-height:calc(100vh - 340px); overflow-y:auto; }
-    .ap-prod-item { padding:var(--space-2) var(--space-3); border-radius:var(--radius-sm); cursor:pointer; border:1px solid transparent; transition:all .15s; }
+    .ap-prod-item { width:100%; padding:var(--space-2) var(--space-3); border-radius:var(--radius-sm); cursor:pointer; border:1px solid transparent; background:transparent; text-align:left; transition:background-color .15s, border-color .15s; }
     .ap-prod-item:hover { background:var(--color-bg); }
     .ap-prod-item.selected { background:var(--color-primary-muted); border-color:var(--color-primary); }
-    .ap-prod-name { font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .ap-prod-name { font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0; white-space:Nowrap; overflow:hidden; text-overflow:ellipsis; }
     .ap-prod-meta { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:1px 0 0; }
     .ap-prod-badge { font-size:9px; font-weight:800; padding:1px 5px; border-radius:3px; text-transform:uppercase; }
     .ap-prod-badge-cat { background:var(--color-primary-muted); color:var(--color-primary); }
@@ -62,13 +63,14 @@
     /* "Todos" pill */
     .ap-all-btn { width:100%; padding:var(--space-2) var(--space-3); margin-bottom:var(--space-2); border-radius:var(--radius-sm); cursor:pointer; border:1px solid var(--color-border); background:transparent; color:var(--color-text-secondary); font-size:var(--font-size-sm); font-weight:700; text-align:left; transition:all .15s; }
     .ap-all-btn.selected { background:var(--color-primary); color:#fff; border-color:var(--color-primary); }
+    .ap-tab:focus-visible, .ap-metric-btn:focus-visible, .ap-all-btn:focus-visible, .ap-prod-item:focus-visible, .ap-search:focus-visible, .ap-select:focus-visible { outline:3px solid var(--color-primary); outline-offset:2px; }
 
     /* Filtros variantes */
     .ap-select { width:100%; padding:var(--space-2) var(--space-3); background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); color:var(--color-text); font-size:var(--font-size-sm); outline:none; box-sizing:border-box; cursor:pointer; }
     .ap-select:focus { border-color:var(--color-primary); }
     .ap-filter-row { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-top:var(--space-2); }
     .ap-filter-lbl { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--color-text-secondary); margin:0 0 3px; display:block; }
-    .ap-var-prod { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .ap-var-prod { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0; white-space:Nowrap; overflow:hidden; text-overflow:ellipsis; }
     .ap-prod-badge-talla { background:rgba(16,185,129,.1); color:#059669; }
     .ap-prod-badge-color { background:rgba(245,158,11,.1); color:#d97706; }
 </style>
@@ -84,12 +86,12 @@
                 <div class="ap-tabs">
                     @foreach (var (lbl, d) in new[] { ("7D",7), ("30D",30), ("90D",90), ("1A",365) })
                     {
-                        <button class="ap-tab @(dias == d ? "active" : "")" @onclick="() => CambiarRangoAsync(d)">@lbl</button>
+                        <button type="button" class="ap-tab @(dias == d ? "active" : "")" aria-pressed="@(dias == d)" @onclick="() => CambiarRangoAsync(d)">@lbl</button>
                     }
                 </div>
                 <div class="ap-metric-toggle">
-                    <button class="ap-metric-btn @(metrica == "cantidad" ? "active" : "")" @onclick='() => CambiarMetrica("cantidad")'>Cantidad</button>
-                    <button class="ap-metric-btn @(metrica == "ingreso" ? "active" : "")"  @onclick='() => CambiarMetrica("ingreso")'>Ingresos</button>
+                    <button type="button" class="ap-metric-btn @(metrica == "cantidad" ? "active" : "")" aria-pressed="@(metrica == "cantidad")" @onclick='() => CambiarMetrica("cantidad")'>Cantidad</button>
+                    <button type="button" class="ap-metric-btn @(metrica == "ingreso" ? "active" : "")" aria-pressed="@(metrica == "ingreso")"  @onclick='() => CambiarMetrica("ingreso")'>Ingresos</button>
                 </div>
             </div>
         </div>
@@ -127,8 +129,8 @@
                         <div class="ap-kpi">
                             <p class="ap-kpi-lbl">Pico diario</p>
                             <p class="ap-kpi-val">@(metrica == "cantidad"
-                                ? serie.Max(s => s.Cantidad) + " uds"
-                                : "$ " + serie.Max(s => s.Ingreso).ToString("N0"))</p>
+                                ? (serie.Count > 0 ? serie.Max(s => s.Cantidad) + " uds" : "0 uds")
+                                : (serie.Count > 0 ? "$ " + serie.Max(s => s.Ingreso).ToString("N0") : "$ 0"))</p>
                         </div>
                     </div>
                 </div>
@@ -140,13 +142,13 @@
                     <div>
                         <label class="ap-filter-lbl">Nombre</label>
                         <input class="ap-search" placeholder="Buscar por nombre, SKU..."
-                               @bind="filtroNombre" @bind:event="oninput" />
+                               value="@filtroNombre" @oninput="OnFiltroNombreInput" />
                     </div>
 
                     <div class="ap-filter-row">
                         <div>
-                            <label class="ap-filter-lbl">Color</label>
-                            <select class="ap-select" @bind="filtroColor">
+                            <label class="ap-filter-lbl" for="filtro-color">Color</label>
+                            <select id="filtro-color" class="ap-select" value="@filtroColor" @onchange="OnFiltroColorChanged">
                                 <option value="">Todos</option>
                                 @foreach (var c in ColoresDisponibles)
                                 {
@@ -155,8 +157,8 @@
                             </select>
                         </div>
                         <div>
-                            <label class="ap-filter-lbl">Talla</label>
-                            <select class="ap-select" @bind="filtroTalla">
+                            <label class="ap-filter-lbl" for="filtro-talla">Talla</label>
+                            <select id="filtro-talla" class="ap-select" value="@filtroTalla" @onchange="OnFiltroTallaChanged">
                                 <option value="">Todas</option>
                                 @foreach (var t in TallasDisponibles)
                                 {
@@ -167,14 +169,13 @@
                     </div>
 
                     <div class="ap-prod-list">
-                        <button class="ap-all-btn @(seleccionadoId == null ? "selected" : "")" @onclick="SeleccionarTodosAsync">
+                        <button type="button" class="ap-all-btn @(seleccionadoId == null ? "selected" : "")" aria-pressed="@(seleccionadoId is null)" @onclick="SeleccionarTodosAsync">
                             Todos los productos
                         </button>
 
-                        @foreach (var item in ProductosFiltrados)
-                        {
-                            var esSeleccionado = seleccionadoId == item.Id && seleccionadaVariante == null;
-                            <div class="ap-prod-item @(esSeleccionado ? "selected" : "")"
+                        <Virtualize Items="productosFiltrados" Context="item" ItemSize="64">
+                            <button type="button" class="ap-prod-item @(seleccionadoId == item.Id && seleccionadaVariante == null ? "selected" : "")"
+                                 aria-pressed="@(seleccionadoId == item.Id && seleccionadaVariante == null)"
                                  @onclick="() => SeleccionarProductoAsync(item)">
                                 <p class="ap-prod-name">@item.Nombre</p>
                                 <div style="display:flex; gap:var(--space-1); flex-wrap:wrap; margin-top:2px;">
@@ -187,32 +188,29 @@
                                         <span class="ap-prod-meta">@item.CodigoSku</span>
                                     }
                                 </div>
-                            </div>
+                            </button>
+                        </Virtualize>
 
-                            @if (seleccionadoId == item.Id && VariantesActivas(item).Any())
-                            {
-                                @foreach (var v in VariantesActivas(item))
-                                {
-                                    var esVar = seleccionadaVariante == v.Id;
-                                    <div class="ap-prod-item @(esVar ? "selected" : "")" style="margin-left:var(--space-3);"
-                                         @onclick="() => SeleccionarVarianteAsync(item, v)">
-                                        <p class="ap-prod-name" style="font-size:var(--font-size-xs);">@v.Nombre</p>
-                                        <div style="display:flex; gap:var(--space-1); flex-wrap:wrap; margin-top:2px;">
-                                            @if (!string.IsNullOrEmpty(v.Color))
-                                            {
-                                                <span class="ap-prod-badge ap-prod-badge-color">@v.Color</span>
-                                            }
-                                            @if (!string.IsNullOrEmpty(v.Talla))
-                                            {
-                                                <span class="ap-prod-badge ap-prod-badge-talla">@v.Talla</span>
-                                            }
-                                        </div>
-                                    </div>
-                                }
-                            }
+                        @foreach (var variante in variantesProductoSeleccionado)
+                        {
+                            <button type="button" class="ap-prod-item @(seleccionadaVariante == variante.Id ? "selected" : "")" style="margin-left:var(--space-3); width:calc(100% - var(--space-3));"
+                                 aria-pressed="@(seleccionadaVariante == variante.Id)"
+                                 @onclick="() => SeleccionarVarianteAsync(productoSeleccionado!, variante)">
+                                <p class="ap-prod-name" style="font-size:var(--font-size-xs);">@variante.Nombre</p>
+                                <div style="display:flex; gap:var(--space-1); flex-wrap:wrap; margin-top:2px;">
+                                    @if (!string.IsNullOrEmpty(variante.Color))
+                                    {
+                                        <span class="ap-prod-badge ap-prod-badge-color">@variante.Color</span>
+                                    }
+                                    @if (!string.IsNullOrEmpty(variante.Talla))
+                                    {
+                                        <span class="ap-prod-badge ap-prod-badge-talla">@variante.Talla</span>
+                                    }
+                                </div>
+                            </button>
                         }
 
-                        @if (!ProductosFiltrados.Any())
+                        @if (productosFiltrados.Count == 0)
                         {
                             <EmptyState Mensaje="Sin productos para los filtros aplicados." />
                         }
@@ -237,38 +235,29 @@
     private int? seleccionadaVariante = null;
     private int chartKey = 0;
 
-    private IEnumerable<VarianteProducto> VariantesActivas(Producto p) =>
-        p.Variantes?.Where(v => v.Estado == Estado.Activo) ?? Enumerable.Empty<VarianteProducto>();
+    private readonly System.Timers.Timer filtroTimer = new(300) { AutoReset = false };
+    private List<string> coloresDisponibles = new();
+    private List<string> tallasDisponibles = new();
+    private List<Producto> productosFiltrados = new();
+    private Producto? productoSeleccionado;
+    private VarianteProducto? varianteSeleccionada;
+    private List<VarianteProducto> variantesProductoSeleccionado = new();
+    private string nombreSeleccionado = "Todos los productos";
 
-    private IEnumerable<string> ColoresDisponibles =>
-        productos.SelectMany(p => VariantesActivas(p))
-            .Select(v => v.Color).Where(c => !string.IsNullOrEmpty(c))
-            .Distinct().OrderBy(c => c)!;
+    private IEnumerable<string> ColoresDisponibles => coloresDisponibles;
 
-    private IEnumerable<string> TallasDisponibles =>
-        productos.SelectMany(p => VariantesActivas(p))
-            .Select(v => v.Talla).Where(t => !string.IsNullOrEmpty(t))
-            .Distinct().OrderBy(t => t)!;
+    private IEnumerable<string> TallasDisponibles => tallasDisponibles;
 
-    private IEnumerable<Producto> ProductosFiltrados =>
-        productos.Where(p =>
-            (string.IsNullOrWhiteSpace(filtroNombre) ||
-             p.Nombre.Contains(filtroNombre, StringComparison.OrdinalIgnoreCase) ||
-             (p.CodigoSku?.Contains(filtroNombre, StringComparison.OrdinalIgnoreCase) ?? false)) &&
-            (string.IsNullOrWhiteSpace(filtroColor) ||
-             VariantesActivas(p).Any(v => v.Color == filtroColor)) &&
-            (string.IsNullOrWhiteSpace(filtroTalla) ||
-             VariantesActivas(p).Any(v => v.Talla == filtroTalla)));
 
     private string NombreSeleccionado
     {
         get
         {
             if (seleccionadoId == null) return "Todos los productos";
-            var p = productos.FirstOrDefault(x => x.Id == seleccionadoId);
+            var p = productoSeleccionado;
             if (p == null) return "Producto";
             if (seleccionadaVariante == null) return p.Nombre;
-            var v = p.Variantes?.FirstOrDefault(x => x.Id == seleccionadaVariante);
+            var v = varianteSeleccionada;
             return v != null ? $"{p.Nombre} — {v.Nombre}" : p.Nombre;
         }
     }
@@ -276,9 +265,91 @@
     protected override async Task OnInitializedAsync()
     {
         if (GlobalState.UsuarioActual == null) { Nav.NavigateTo("/login"); return; }
+        filtroTimer.Elapsed += FiltroTimerElapsed;
         productos = await ProductoService.ObtenerActivosConVariantesAsync();
+        RecalcularFiltros();
         await CargarSerieAsync();
         cargando = false;
+    }
+
+    private void OnFiltroNombreInput(ChangeEventArgs args)
+    {
+        filtroNombre = args.Value?.ToString() ?? string.Empty;
+        filtroTimer.Stop();
+        filtroTimer.Start();
+    }
+
+    private void OnFiltroColorChanged(ChangeEventArgs args)
+    {
+        filtroColor = args.Value?.ToString() ?? string.Empty;
+        RecalcularFiltros();
+    }
+
+    private void OnFiltroTallaChanged(ChangeEventArgs args)
+    {
+        filtroTalla = args.Value?.ToString() ?? string.Empty;
+        RecalcularFiltros();
+    }
+
+    private async void FiltroTimerElapsed(object? sender, System.Timers.ElapsedEventArgs args)
+    {
+        try
+        {
+            await InvokeAsync(() =>
+            {
+                RecalcularFiltros();
+                StateHasChanged();
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[AnalisisProductos] FiltroTimer: {ex}");
+        }
+    }
+
+    private void RecalcularFiltros()
+    {
+        var variantesActivas = productos
+            .SelectMany(p => p.Variantes ?? Enumerable.Empty<VarianteProducto>())
+            .Where(v => v.Estado == Estado.Activo)
+            .ToList();
+
+        coloresDisponibles = variantesActivas
+            .Select(v => v.Color)
+            .Where(c => !string.IsNullOrEmpty(c))
+            .Select(c => c!)
+            .Distinct()
+            .OrderBy(c => c)
+            .ToList();
+        tallasDisponibles = variantesActivas
+            .Select(v => v.Talla)
+            .Where(t => !string.IsNullOrEmpty(t))
+            .Select(t => t!)
+            .Distinct()
+            .OrderBy(t => t)
+            .ToList();
+
+        productosFiltrados = productos.Where(p =>
+        {
+            var variantes = p.Variantes?.Where(v => v.Estado == Estado.Activo).ToList() ?? new List<VarianteProducto>();
+            return (string.IsNullOrWhiteSpace(filtroNombre)
+                    || p.Nombre.Contains(filtroNombre, StringComparison.OrdinalIgnoreCase)
+                    || (p.CodigoSku?.Contains(filtroNombre, StringComparison.OrdinalIgnoreCase) ?? false))
+                && (string.IsNullOrWhiteSpace(filtroColor) || variantes.Any(v => v.Color == filtroColor))
+                && (string.IsNullOrWhiteSpace(filtroTalla) || variantes.Any(v => v.Talla == filtroTalla));
+        }).ToList();
+    }
+
+    private void ActualizarSeleccion()
+    {
+        productoSeleccionado = productos.FirstOrDefault(p => p.Id == seleccionadoId);
+        variantesProductoSeleccionado = productoSeleccionado?.Variantes?
+            .Where(v => v.Estado == Estado.Activo)
+            .ToList() ?? new List<VarianteProducto>();
+        varianteSeleccionada = variantesProductoSeleccionado.FirstOrDefault(v => v.Id == seleccionadaVariante);
+        nombreSeleccionado = productoSeleccionado is null
+            ? "Todos los productos"
+            : varianteSeleccionada is null ? productoSeleccionado.Nombre : $"{productoSeleccionado.Nombre} - {varianteSeleccionada.Nombre}";
     }
 
     private async Task CargarSerieAsync()
@@ -293,19 +364,28 @@
     private async Task SeleccionarTodosAsync()
     {
         seleccionadoId = null; seleccionadaVariante = null;
+        ActualizarSeleccion();
         await CargarSerieAsync();
     }
 
     private async Task SeleccionarProductoAsync(Producto p)
     {
         seleccionadoId = p.Id; seleccionadaVariante = null;
+        ActualizarSeleccion();
         await CargarSerieAsync();
     }
 
     private async Task SeleccionarVarianteAsync(Producto p, VarianteProducto v)
     {
         seleccionadoId = p.Id; seleccionadaVariante = v.Id;
+        ActualizarSeleccion();
         await CargarSerieAsync();
+    }
+
+    public void Dispose()
+    {
+        filtroTimer.Elapsed -= FiltroTimerElapsed;
+        filtroTimer.Dispose();
     }
 
     private static string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);

@@ -108,7 +108,7 @@ namespace AccesoDatos.Contexto
                 .HasOne(m => m.Existencia)
                 .WithMany(e => e.MovimientosInventario)
                 .HasForeignKey(m => m.ExistenciaId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<MovimientoInventario>()
                 .HasOne(m => m.Usuario)
@@ -235,6 +235,27 @@ namespace AccesoDatos.Contexto
             // Índice único (RolId, Seccion)
             modelBuilder.Entity<PermisoRol>()
                 .HasIndex(p => new { p.RolId, p.Seccion })
+                .IsUnique();
+
+            // Índices únicos para claves de negocio
+            modelBuilder.Entity<Usuario>()
+                .HasIndex(u => u.Correo)
+                .IsUnique();
+
+            modelBuilder.Entity<Producto>()
+                .HasIndex(p => p.CodigoSku)
+                .IsUnique();
+
+            modelBuilder.Entity<VarianteProducto>()
+                .HasIndex(v => v.CodigoVariante)
+                .IsUnique();
+
+            modelBuilder.Entity<OrdenTrabajo>()
+                .HasIndex(o => o.Numero)
+                .IsUnique();
+
+            modelBuilder.Entity<OrdenCompra>()
+                .HasIndex(o => o.Numero)
                 .IsUnique();
 
             // ─── Seed: Catálogo tallas ───

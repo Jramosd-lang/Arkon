@@ -7,11 +7,11 @@ namespace LogicaNegocio.Servicios
 {
     public class AutorizacionService : IAutorizacionService
     {
-        private readonly SistemaGestionContext _context;
+        private readonly IDbContextFactory<SistemaGestionContext> _contextFactory;
 
-        public AutorizacionService(SistemaGestionContext context)
+        public AutorizacionService(IDbContextFactory<SistemaGestionContext> contextFactory)
         {
-            _context = context;
+            _contextFactory = contextFactory;
         }
 
         public async Task<bool> PuedeVerSeccionAsync(int usuarioId, string seccion)
@@ -28,7 +28,8 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<string>> ObtenerSeccionesDisponiblesAsync(int usuarioId)
         {
-            var usuario = await _context.Usuarios
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var usuario = await context.Usuarios
                 .AsNoTracking()
                 .Include(u => u.Rol)
                 .ThenInclude(r => r.Permisos)
@@ -44,7 +45,8 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<Rol>> ObtenerRolesAsync()
         {
-            return await _context.Roles
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.Roles
                 .AsNoTracking()
                 .Where(r => r.Activo)
                 .OrderBy(r => r.Id)
@@ -53,7 +55,8 @@ namespace LogicaNegocio.Servicios
 
         private async Task<bool> TienePermisoAsync(int usuarioId, string seccion, Func<PermisoRol, bool> selector)
         {
-            var usuario = await _context.Usuarios
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var usuario = await context.Usuarios
                 .AsNoTracking()
                 .Include(u => u.Rol)
                 .ThenInclude(r => r.Permisos)

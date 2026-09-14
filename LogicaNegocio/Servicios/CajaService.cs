@@ -7,17 +7,18 @@ namespace LogicaNegocio.Servicios
 {
     public class CajaService : ICajaService
     {
-        private readonly SistemaGestionContext _context;
+        private readonly IDbContextFactory<SistemaGestionContext> _contextFactory;
 
-        public CajaService(SistemaGestionContext context)
+        public CajaService(IDbContextFactory<SistemaGestionContext> contextFactory)
         {
-            _context = context;
+            _contextFactory = contextFactory;
         }
 
         public async Task<decimal> ObtenerTotalDiarioAsync(DateTime fecha)
         {
+            await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            var totales = await _context.OrdenesTrabajo
+            var totales = await context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= dia && o.FechaCreacion < sig
                          && o.TotalMonto.HasValue
                          && (o.Estado == EstadoOrden.Entregado || o.Estado == EstadoOrden.Completado))
@@ -28,8 +29,9 @@ namespace LogicaNegocio.Servicios
 
         public async Task<decimal> ObtenerTotalEfectivoAsync(DateTime fecha)
         {
+            await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            var totales = await _context.OrdenesTrabajo
+            var totales = await context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= dia && o.FechaCreacion < sig
                          && o.MetodoPago == MetodoPago.Efectivo
                          && o.TotalMonto.HasValue
@@ -41,8 +43,9 @@ namespace LogicaNegocio.Servicios
 
         public async Task<decimal> ObtenerTotalTarjetaAsync(DateTime fecha)
         {
+            await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            var totales = await _context.OrdenesTrabajo
+            var totales = await context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= dia && o.FechaCreacion < sig
                          && o.MetodoPago == MetodoPago.Tarjeta
                          && o.TotalMonto.HasValue
@@ -54,16 +57,18 @@ namespace LogicaNegocio.Servicios
 
         public async Task<int> ObtenerCantidadOrdenesAsync(DateTime fecha)
         {
+            await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            return await _context.OrdenesTrabajo
+            return await context.OrdenesTrabajo
                 .CountAsync(o => o.FechaCreacion >= dia && o.FechaCreacion < sig
                               && (o.Estado == EstadoOrden.Entregado || o.Estado == EstadoOrden.Completado));
         }
 
         public async Task<Dictionary<string, decimal>> ObtenerDesglosePorMetodoPagoAsync(DateTime fecha)
         {
+            await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            var datos = await _context.OrdenesTrabajo
+            var datos = await context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= dia && o.FechaCreacion < sig
                          && o.MetodoPago != null
                          && o.TotalMonto.HasValue

@@ -46,7 +46,7 @@
     /* Top Clientes */
     .top-cli-tbl       { width:100%; border-collapse:collapse; font-size:var(--font-size-sm); }
     .top-cli-tbl thead tr { background:var(--color-bg); }
-    .top-cli-tbl th    { padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--color-text-secondary); white-space:nowrap; }
+    .top-cli-tbl th    { padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--color-text-secondary); white-space:Nowrap; }
     .top-cli-tbl td    { padding:var(--space-3); border-top:1px solid var(--color-border); vertical-align:middle; }
     .top-cli-tbl tr:hover td { background:var(--color-bg); }
     .cli-rank          { width:2rem; height:2rem; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:var(--font-size-xs); font-weight:800; flex-shrink:0; }
@@ -71,7 +71,7 @@
     .met-tbl-wrap   { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-sm); }
     .met-tbl        { width: 100%; text-align: left; border-collapse: collapse; font-size: var(--font-size-sm); }
     .met-tbl thead tr { background: var(--color-bg); }
-    .met-tbl th     { padding: var(--space-3) var(--space-4); font-size: var(--font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-secondary); white-space: nowrap; }
+    .met-tbl th     { padding: var(--space-3) var(--space-4); font-size: var(--font-size-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-secondary); white-space: Nowrap; }
     .met-tbl td     { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); vertical-align: middle; }
     .met-tbl tbody tr:hover td { background: var(--color-bg); }
     .met-tbl-foot   { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border); background: var(--color-surface); }
@@ -89,7 +89,7 @@
     /* Barras de productos */
     .met-bar-row    { margin-bottom: var(--space-3); }
     .met-bar-info   { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
-    .met-bar-name   { font-size: var(--font-size-sm); font-weight: 700; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%; }
+    .met-bar-name   { font-size: var(--font-size-sm); font-weight: 700; color: var(--color-text); white-space: Nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 65%; }
     .met-bar-value  { font-size: var(--font-size-sm); font-weight: 800; color: var(--color-primary); }
     .met-bar-track  { height: 8px; background: var(--color-border); border-radius: 999px; overflow: hidden; }
     .met-bar-fill   { height: 100%; background: var(--color-primary); border-radius: 999px; }
@@ -524,15 +524,10 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var t1 = DashboardService.ObtenerResumenAsync();
-        var t2 = DashboardService.ObtenerGraficasAsync();
-        var t3 = OrdenService.ObtenerTodosAsync();
-        var t4 = DashboardService.ObtenerTopClientesAsync(10);
-        await Task.WhenAll(t1, t2, t3, t4);
-        resumen      = t1.Result;
-        graficas     = t2.Result;
-        todasOrdenes = t3.Result;
-        topClientes  = t4.Result;
+        resumen      = await DashboardService.ObtenerResumenAsync();
+        graficas     = await DashboardService.ObtenerGraficasAsync();
+        todasOrdenes = await OrdenService.ObtenerTodosAsync();
+        topClientes  = await DashboardService.ObtenerTopClientesAsync(10);
         await RecargarAnalisisAsync();
         AplicarFiltro();
         cargando = false;
@@ -565,7 +560,7 @@
 
     private async Task RecargarAnalisisAsync()
     {
-        DateTime? desde = rangoProducto > 0 ? DateTime.UtcNow.Date.AddDays(-rangoProducto) : null;
+        DateTime? desde = rangoProducto > 0 ? DateTime.Now.Date.AddDays(-rangoProducto) : null;
         ventasPorProducto = await DashboardService.ObtenerVentasPorProductoAsync(desde, null);
     }
 
@@ -596,15 +591,10 @@
     private async Task RefrescarAsync()
     {
         cargando = true;
-        var t1 = DashboardService.ObtenerResumenAsync();
-        var t2 = DashboardService.ObtenerGraficasAsync();
-        var t3 = OrdenService.ObtenerTodosAsync();
-        var t4 = DashboardService.ObtenerTopClientesAsync(10);
-        await Task.WhenAll(t1, t2, t3, t4);
-        resumen      = t1.Result;
-        graficas     = t2.Result;
-        todasOrdenes = t3.Result;
-        topClientes  = t4.Result;
+        resumen      = await DashboardService.ObtenerResumenAsync();
+        graficas     = await DashboardService.ObtenerGraficasAsync();
+        todasOrdenes = await OrdenService.ObtenerTodosAsync();
+        topClientes  = await DashboardService.ObtenerTopClientesAsync(10);
         if (rangoDias != 30) graficas.IngresosUltimos30Dias = await DashboardService.ObtenerIngresosUltimosDiasAsync(rangoDias);
         await RecargarAnalisisAsync();
         AplicarFiltro();
@@ -650,8 +640,12 @@
         mensajeToast = msg;
         StateHasChanged();
         await Task.Delay(3000);
-        mensajeToast = "";
-        StateHasChanged();
+        try
+        {
+            mensajeToast = "";
+            StateHasChanged();
+        }
+        catch (ObjectDisposedException) { }
     }
 
     // ------- SVG Chart helpers -------

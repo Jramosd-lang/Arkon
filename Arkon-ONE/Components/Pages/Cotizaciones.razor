@@ -9,7 +9,7 @@
 @inject GlobalState GlobalState
 @inject IJSRuntime JS
 @inject NavigationManager Nav
-@inject SistemaGestionContext Db
+@inject IDbContextFactory<SistemaGestionContext> DbFactory
 
 <style>
     .cot-body { min-height:100vh; background:var(--color-bg); padding-top:5rem; }
@@ -51,7 +51,7 @@
     .cot-list-title { font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:0; }
     .cot-tbl { width:100%; text-align:left; border-collapse:collapse; font-size:var(--font-size-sm); }
     .cot-tbl thead tr { background:var(--color-bg); }
-    .cot-tbl th { padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs); font-weight:800; color:var(--color-text-secondary); text-transform:uppercase; white-space:nowrap; }
+    .cot-tbl th { padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs); font-weight:800; color:var(--color-text-secondary); text-transform:uppercase; white-space:Nowrap; }
     .cot-tbl td { padding:var(--space-2) var(--space-3); border-top:1px solid var(--color-border); }
 
 
@@ -196,7 +196,7 @@
 
                                     <div class="item-row">
                                         <div style="flex:1; min-width:0;">
-                                            <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@it.Nombre</p>
+                                            <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0; overflow:hidden; text-overflow:ellipsis; white-space:Nowrap;">@it.Nombre</p>
                                             @if (!string.IsNullOrEmpty(vlabel))
                                             {
                                                 <span class="sv-vbadge">@vlabel</span>
@@ -570,15 +570,10 @@
     {
         try { var emp = await EmpresaService.ObtenerAsync(); _ivaTasa = emp.IvaPorcentaje / 100m; } catch { }
 
-        var tProductos = ProductoService.ObtenerTodosAsync();
-        var tClientes  = ClienteService.ObtenerTodosAsync();
-        var tExs       = InventarioService.ObtenerExistenciasAsync();
-        var tCarga     = CargarAsync();
-        await Task.WhenAll(tProductos, tClientes, tExs, tCarga);
-
-        productos = tProductos.Result;
-        clientes  = tClientes.Result;
-        var exs   = tExs.Result;
+        productos = await ProductoService.ObtenerTodosAsync();
+        clientes  = await ClienteService.ObtenerTodosAsync();
+        var exs   = await InventarioService.ObtenerExistenciasAsync();
+        await CargarAsync();
 
         stockPorVariante = exs
             .Where(e => e.Variante is not null)
@@ -603,7 +598,7 @@
         cotizaciones = todas.Where(o => o.TipoOrden == TipoOrden.Cotizacion).ToList();
 
         // Auto-expirar cotizaciones vencidas
-        var hoy = DateTime.UtcNow.Date;
+        var hoy = DateTime.Now.Date;
         var vencidas = cotizaciones
             .Where(c => c.Estado == EstadoOrden.Cotizacion
                      && c.FechaCompromisoEntrega.HasValue
@@ -737,7 +732,7 @@
             mensajeExito = $"Cotización {creada.Numero} guardada.";
             CerrarForm();
             await CargarAsync();
-            _ = OcultarToastAsync();
+            await OcultarToastAsync();
         }
         catch (Exception ex) { mensajeError = "Error: " + ex.Message; }
         finally { procesando = false; }
@@ -755,7 +750,8 @@
         cotizacionVista = await OrdenTrabajoService.ObtenerPorIdAsync(id);
         try {
             empresaData = await EmpresaService.ObtenerAsync();
-            sedeData = await Db.Ubicaciones.Include(u => u.Direccion).ThenInclude(d => d.Ciudad).AsNoTracking().FirstOrDefaultAsync();
+            await using var db = await DbFactory.CreateDbContextAsync();
+            sedeData = await db.Ubicaciones.Include(u => u.Direccion).ThenInclude(d => d.Ciudad).AsNoTracking().FirstOrDefaultAsync();
         }
         catch {
             empresaData = null;
@@ -822,7 +818,7 @@
             await OrdenTrabajoService.ActualizarAsync(orig);
             mensajeExito = $"Convertida a orden {creada.Numero}";
             await CargarAsync();
-            _ = OcultarToastAsync();
+            await OcultarToastAsync();
         }
         catch (Exception ex)
         {

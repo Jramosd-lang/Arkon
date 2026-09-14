@@ -8,16 +8,17 @@ namespace LogicaNegocio.Servicios
 {
     public class ClienteService : IClienteService
     {
-        private readonly SistemaGestionContext _context;
+        private readonly IDbContextFactory<SistemaGestionContext> _contextFactory;
 
-        public ClienteService(SistemaGestionContext context)
+        public ClienteService(IDbContextFactory<SistemaGestionContext> contextFactory)
         {
-            _context = context;
+            _contextFactory = contextFactory;
         }
 
         public async Task<List<Cliente>> ObtenerTodosAsync()
         {
-            return await _context.Clientes
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.Clientes
                 .AsNoTracking()
                 .OrderBy(c => c.PrimerApellido)
                 .ThenBy(c => c.PrimerNombre)
@@ -26,7 +27,8 @@ namespace LogicaNegocio.Servicios
 
         public async Task<Cliente?> ObtenerPorIdAsync(int id)
         {
-            return await _context.Clientes
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.Clientes
                 .AsNoTracking()
                 .Include(c => c.OrdenesTrabajo)
                 .FirstOrDefaultAsync(c => c.Id == id);
@@ -34,8 +36,9 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<Cliente>> BuscarAsync(string termino)
         {
+            await using var context = await _contextFactory.CreateDbContextAsync();
             termino = termino.ToLower();
-            return await _context.Clientes
+            return await context.Clientes
                 .AsNoTracking()
                 .Where(c => c.PrimerNombre.ToLower().Contains(termino)
                          || c.PrimerApellido.ToLower().Contains(termino)
@@ -48,7 +51,8 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<Cliente>> ObtenerActivosAsync()
         {
-            return await _context.Clientes
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.Clientes
                 .AsNoTracking()
                 .Where(c => c.Estado == Estado.Activo)
                 .OrderBy(c => c.PrimerApellido)
@@ -58,29 +62,32 @@ namespace LogicaNegocio.Servicios
 
         public async Task<Cliente> CrearAsync(Cliente cliente)
         {
-            cliente.FechaAfiliacion = DateTime.UtcNow;
-            _context.Clientes.Add(cliente);
-            await _context.SaveChangesAsync();
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            cliente.FechaAfiliacion = DateTime.Now;
+            context.Clientes.Add(cliente);
+            await context.SaveChangesAsync();
             return cliente;
         }
 
         public async Task<Cliente> ActualizarAsync(Cliente cliente)
         {
-            var tracked = _context.ChangeTracker.Entries<Cliente>()
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var tracked = context.ChangeTracker.Entries<Cliente>()
                 .FirstOrDefault(e => e.Entity.Id == cliente.Id);
             if (tracked != null) tracked.State = EntityState.Detached;
 
-            _context.Clientes.Update(cliente);
-            await _context.SaveChangesAsync();
+            context.Clientes.Update(cliente);
+            await context.SaveChangesAsync();
             return cliente;
         }
 
         public async Task EliminarAsync(int id)
         {
-            var cliente = await _context.Clientes.FindAsync(id);
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var cliente = await context.Clientes.FindAsync(id);
             if (cliente is null) return;
             cliente.Estado = Estado.Inactivo;
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync();
         }
     }
 }

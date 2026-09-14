@@ -10,7 +10,7 @@
 @inject IInventarioService InventarioService
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
 @inject IJSRuntime JS
-@inject SistemaGestionContext Db
+@inject IDbContextFactory<SistemaGestionContext> DbFactory
 
 <style>
     /* Layout POS */
@@ -54,7 +54,7 @@
     .prod-card:hover { box-shadow:var(--shadow-md); transform:translateY(-1px); }
     .prod-img { aspect-ratio:1/1; border-radius:var(--radius-sm); background:var(--color-bg); border:1px solid var(--color-border); display:flex; align-items:center; justify-content:center; color:var(--color-text-tertiary); overflow:hidden; }
     .prod-img img { width:100%; height:100%; object-fit:cover; }
-    .prod-name { font-weight:700; color:var(--color-text); margin:0 0 2px; font-size:var(--font-size-sm); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .prod-name { font-weight:700; color:var(--color-text); margin:0 0 2px; font-size:var(--font-size-sm); overflow:hidden; text-overflow:ellipsis; white-space:Nowrap; }
     .prod-meta { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0 0 var(--space-1); text-transform:uppercase; }
     .prod-price { font-weight:800; color:var(--color-primary); margin:0; font-size:var(--font-size-lg); }
     .prod-add-btn { width:100%; padding:0.5rem 0; background:var(--color-primary); color:#fff; border-radius:var(--radius-sm); border:none; display:flex; align-items:center; justify-content:center; gap:var(--space-2); cursor:pointer; font-size:var(--font-size-sm); font-weight:700; transition:background .15s; }
@@ -135,7 +135,7 @@
     }
 
     /* ─── Constructor prenda personalizada ─── */
-    .btn-constr { padding:0 var(--space-3); height:var(--height-input); background:var(--color-success); color:#fff; border:none; border-radius:var(--radius-sm); font-weight:700; font-size:var(--font-size-sm); cursor:pointer; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+    .btn-constr { padding:0 var(--space-3); height:var(--height-input); background:var(--color-success); color:#fff; border:none; border-radius:var(--radius-sm); font-weight:700; font-size:var(--font-size-sm); cursor:pointer; display:flex; align-items:center; gap:6px; white-space:Nowrap; }
     .btn-constr:hover { opacity:.88; }
     .cnstr-overlay { position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; z-index:400; padding:var(--space-4); }
     .cnstr-modal { background:var(--color-surface); border-radius:var(--radius-lg); width:100%; max-width:860px; max-height:92vh; overflow:hidden; display:flex; flex-direction:column; box-shadow:var(--shadow-lg); }
@@ -370,7 +370,7 @@
                     <div class="cart-item">
                         <div class="cart-item-row">
                             <div style="flex:1; min-width:0;">
-                                <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@item.Producto.Nombre</p>
+                                <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0; overflow:hidden; text-overflow:ellipsis; white-space:Nowrap;">@item.Producto.Nombre</p>
                                 @if (!string.IsNullOrEmpty(item.VariantLabel))
                                 {
                                     <p style="font-size:var(--font-size-xs); color:var(--color-primary); margin:0; font-weight:600;">@item.VariantLabel</p>
@@ -410,7 +410,7 @@
                                         {
                                             <div style="display:flex; gap:var(--space-2); align-items:center; margin-top:6px;">
                                                 <button class="cart-qty-btn" title="Quitar imagen" @onclick="() => item.UrlImagenBordado = null">✕</button>
-                                                <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                                <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:Nowrap;">
                                                     Imagen cargada
                                                 </span>
                                             </div>
@@ -965,13 +965,15 @@
         // Build stock dict
         var existencias = await InventarioService.ObtenerExistenciasAsync();
         stockPorProducto = existencias
-            .GroupBy(e => e.Variante.ProductoId)
+            .Where(e => e.Variante is not null)
+            .GroupBy(e => e.Variante!.ProductoId)
             .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
         stockPorVariante = existencias
             .GroupBy(e => e.VarianteId)
             .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
         existenciasPorProducto = existencias
-            .GroupBy(e => e.Variante.ProductoId)
+            .Where(e => e.Variante is not null)
+            .GroupBy(e => e.Variante!.ProductoId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
         categoriasOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Todas las categorías") };
@@ -1243,7 +1245,7 @@
                 AnticipoPagado = tipoOrden == TipoOrden.Encargo ? anticipo : Total,
                 TotalMonto = Total,
                 FechaCompromisoEntrega = tipoOrden == TipoOrden.Encargo ? fechaCompromiso : null,
-                FechaEntrega = tipoOrden == TipoOrden.Venta ? DateTime.UtcNow : null,
+                FechaEntrega = tipoOrden == TipoOrden.Venta ? DateTime.Now : null,
                 Descripcion = $"{(tipoOrden == TipoOrden.Encargo ? "Encargo" : "Venta")} con {carrito.Sum(i => i.Cantidad)} producto(s)",
                 ItemsOrdenTrabajo = carrito.Select(i => new ItemOrdenTrabajo
                 {
@@ -1295,7 +1297,8 @@
             }).ToList();
             try {
                 facturaEmpresa = await EmpresaService.ObtenerAsync();
-                facturaSede = await Db.Ubicaciones.Include(u => u.Direccion).ThenInclude(d => d.Ciudad).AsNoTracking().FirstOrDefaultAsync();
+                await using var db = await DbFactory.CreateDbContextAsync();
+                facturaSede = await db.Ubicaciones.Include(u => u.Direccion).ThenInclude(d => d.Ciudad).AsNoTracking().FirstOrDefaultAsync();
             }
             catch {
                 facturaEmpresa = null;
@@ -1487,7 +1490,7 @@
             var dir = Path.Combine(FileSystem.AppDataDirectory, "bordados");
             Directory.CreateDirectory(dir);
             var ext  = Path.GetExtension(file.Name).TrimStart('.').ToLower();
-            var nombre = $"brd_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{slot.Numero}.{ext}";
+            var nombre = $"brd_{DateTime.Now:yyyyMMddHHmmssfff}_{slot.Numero}.{ext}";
             var ruta = Path.Combine(dir, nombre);
             await File.WriteAllBytesAsync(ruta, bytes);
             slot.RutaArchivo = ruta;
@@ -1513,7 +1516,7 @@
             Directory.CreateDirectory(dir);
             var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
             if (string.IsNullOrEmpty(ext)) ext = "png";
-            var nombre = $"brd_item_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
+            var nombre = $"brd_item_{DateTime.Now:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
             var ruta = Path.Combine(dir, nombre);
             await File.WriteAllBytesAsync(ruta, bytes);
             item.UrlImagenBordado = ruta;

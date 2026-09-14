@@ -8,23 +8,24 @@ namespace LogicaNegocio.Servicios
 {
     public class DashboardService : IDashboardService
     {
-        private readonly SistemaGestionContext _context;
+        private readonly IDbContextFactory<SistemaGestionContext> _contextFactory;
 
         private static readonly string[] EstadosVendidos = new[] { EstadoOrden.Entregado, EstadoOrden.Completado };
         private static readonly string[] TiposVenta      = new[] { TipoOrden.Venta, TipoOrden.Encargo };
 
-        public DashboardService(SistemaGestionContext context)
+        public DashboardService(IDbContextFactory<SistemaGestionContext> contextFactory)
         {
-            _context = context;
+            _contextFactory = contextFactory;
         }
 
         public async Task<ResumenDashboard> ObtenerResumenAsync()
         {
-            var hoy = DateTime.UtcNow.Date;
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var hoy = DateTime.Now.Date;
             var manana = hoy.AddDays(1);
             var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
 
-            var totalesHoy = await _context.OrdenesTrabajo
+            var totalesHoy = await context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= hoy
                          && o.FechaCreacion < manana
                          && o.TotalMonto.HasValue
@@ -35,7 +36,7 @@ namespace LogicaNegocio.Servicios
             var ingresosHoy = totalesHoy.Sum();
             var ordenesHoy = totalesHoy.Count;
 
-            var totalesMes = await _context.OrdenesTrabajo
+            var totalesMes = await context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= inicioMes
                          && o.TotalMonto.HasValue
                          && TiposVenta.Contains(o.TipoOrden)
@@ -47,7 +48,7 @@ namespace LogicaNegocio.Servicios
             var ticketMes   = ordenesMes > 0 ? ingresosMes / ordenesMes : 0m;
 
             var inicioMesAnt = inicioMes.AddMonths(-1);
-            var totalesMesAnt = await _context.OrdenesTrabajo
+            var totalesMesAnt = await context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= inicioMesAnt
                          && o.FechaCreacion <  inicioMes
                          && o.TotalMonto.HasValue
@@ -57,23 +58,23 @@ namespace LogicaNegocio.Servicios
                 .ToListAsync();
             var ingresosMesAnt = totalesMesAnt.Sum();
 
-            var clientesActivos = await _context.Clientes
+            var clientesActivos = await context.Clientes
                 .CountAsync(c => c.Estado == Estado.Activo);
 
-            var productosActivos = await _context.Productos
+            var productosActivos = await context.Productos
                 .CountAsync(p => p.Estado == Estado.Activo && p.FechaEliminacion == null);
 
-            var productosBajoStock = await _context.ExistenciasInventario
+            var productosBajoStock = await context.ExistenciasInventario
                 .CountAsync(e => e.StockMinimo.HasValue
                               && e.CantidadDisponible <= e.StockMinimo.Value);
 
-            var ordenesPendientes = await _context.OrdenesTrabajo
+            var ordenesPendientes = await context.OrdenesTrabajo
                 .CountAsync(o => o.Estado == EstadoOrden.Pendiente && TiposVenta.Contains(o.TipoOrden));
 
-            var ordenesEnProceso = await _context.OrdenesTrabajo
+            var ordenesEnProceso = await context.OrdenesTrabajo
                 .CountAsync(o => o.Estado == EstadoOrden.EnProceso && TiposVenta.Contains(o.TipoOrden));
 
-            var ordenesCompletadas = await _context.OrdenesTrabajo
+            var ordenesCompletadas = await context.OrdenesTrabajo
                 .CountAsync(o => EstadosVendidos.Contains(o.Estado) && TiposVenta.Contains(o.TipoOrden));
 
             return new ResumenDashboard
@@ -95,13 +96,14 @@ namespace LogicaNegocio.Servicios
 
         public async Task<GraficasDashboard> ObtenerGraficasAsync()
         {
-            var ingresos30 = await ObtenerIngresosUltimosDiasAsync(30);
-            var ingresos12m = await ObtenerIngresosUltimosMesesAsync(12);
-            var topProds = await ObtenerTopProductosAsync(5);
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var ingresos30 = await ObtenerIngresosUltimosDiasAsync(context, 30);
+            var ingresos12m = await ObtenerIngresosUltimosMesesAsync(context, 12);
+            var topProds = await ObtenerTopProductosAsync(context, 5, null);
 
-            var inicioMes = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+            var inicioMes = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
 
-            var ordenesMes = await _context.OrdenesTrabajo
+            var ordenesMes = await context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= inicioMes
                          && TiposVenta.Contains(o.TipoOrden)
                          && o.Estado != EstadoOrden.Cancelado)
@@ -130,10 +132,16 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<PuntoSerie>> ObtenerIngresosUltimosDiasAsync(int dias = 30)
         {
-            var hoy = DateTime.UtcNow.Date;
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await ObtenerIngresosUltimosDiasAsync(context, dias);
+        }
+
+        private static async Task<List<PuntoSerie>> ObtenerIngresosUltimosDiasAsync(SistemaGestionContext context, int dias)
+        {
+            var hoy = DateTime.Now.Date;
             var desde = hoy.AddDays(-(dias - 1));
 
-            var datos = await _context.OrdenesTrabajo
+            var datos = await context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= desde
                          && o.TotalMonto.HasValue
                          && TiposVenta.Contains(o.TipoOrden)
@@ -160,10 +168,16 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<PuntoSerie>> ObtenerIngresosUltimosMesesAsync(int meses = 12)
         {
-            var hoy = DateTime.UtcNow.Date;
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await ObtenerIngresosUltimosMesesAsync(context, meses);
+        }
+
+        private static async Task<List<PuntoSerie>> ObtenerIngresosUltimosMesesAsync(SistemaGestionContext context, int meses)
+        {
+            var hoy = DateTime.Now.Date;
             var inicio = new DateTime(hoy.Year, hoy.Month, 1).AddMonths(-(meses - 1));
 
-            var datos = await _context.OrdenesTrabajo
+            var datos = await context.OrdenesTrabajo
                 .Where(o => o.FechaCreacion >= inicio
                          && o.TotalMonto.HasValue
                          && TiposVenta.Contains(o.TipoOrden)
@@ -190,13 +204,25 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<VentaProducto>> ObtenerTopProductosAsync(int top = 10, DateTime? desde = null)
         {
-            var items = await ObtenerVentasPorProductoAsync(desde, null);
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await ObtenerTopProductosAsync(context, top, desde);
+        }
+
+        private static async Task<List<VentaProducto>> ObtenerTopProductosAsync(SistemaGestionContext context, int top, DateTime? desde)
+        {
+            var items = await ObtenerVentasPorProductoAsync(context, desde, null);
             return items.OrderByDescending(x => x.IngresoTotal).Take(top).ToList();
         }
 
         public async Task<List<VentaProducto>> ObtenerVentasPorProductoAsync(DateTime? desde = null, DateTime? hasta = null)
         {
-            var query = _context.ItemsOrdenTrabajo
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await ObtenerVentasPorProductoAsync(context, desde, hasta);
+        }
+
+        private static async Task<List<VentaProducto>> ObtenerVentasPorProductoAsync(SistemaGestionContext context, DateTime? desde, DateTime? hasta)
+        {
+            var query = context.ItemsOrdenTrabajo
                 .Include(i => i.OrdenTrabajo)
                 .Where(i => TiposVenta.Contains(i.OrdenTrabajo.TipoOrden)
                          && EstadosVendidos.Contains(i.OrdenTrabajo.Estado));
@@ -262,7 +288,8 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<TopCliente>> ObtenerTopClientesAsync(int top = 10, DateTime? desde = null)
         {
-            var query = _context.OrdenesTrabajo
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var query = context.OrdenesTrabajo
                 .Include(o => o.Cliente)
                 .Where(o => TiposVenta.Contains(o.TipoOrden)
                          && EstadosVendidos.Contains(o.Estado)
@@ -298,10 +325,11 @@ namespace LogicaNegocio.Servicios
         public async Task<List<PuntoSerieProducto>> ObtenerSerieTemporalProductoAsync(
             int? productoId, int? varianteId, int dias = 30)
         {
-            var hoy   = DateTime.UtcNow.Date;
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var hoy   = DateTime.Now.Date;
             var desde = hoy.AddDays(-(dias - 1));
 
-            var query = _context.ItemsOrdenTrabajo
+            var query = context.ItemsOrdenTrabajo
                 .Include(i => i.OrdenTrabajo)
                 .Where(i => i.OrdenTrabajo.FechaCreacion >= desde
                          && TiposVenta.Contains(i.OrdenTrabajo.TipoOrden)

@@ -8,16 +8,17 @@ namespace LogicaNegocio.Servicios
 {
     public class OrdenTrabajoService : IOrdenTrabajoService
     {
-        private readonly SistemaGestionContext _context;
+        private readonly IDbContextFactory<SistemaGestionContext> _contextFactory;
 
-        public OrdenTrabajoService(SistemaGestionContext context)
+        public OrdenTrabajoService(IDbContextFactory<SistemaGestionContext> contextFactory)
         {
-            _context = context;
+            _contextFactory = contextFactory;
         }
 
         public async Task<List<OrdenTrabajo>> ObtenerTodosAsync()
         {
-            return await _context.OrdenesTrabajo
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.OrdenesTrabajo
                 .AsNoTracking()
                 .Include(o => o.Cliente)
                 .Include(o => o.Usuario)
@@ -29,7 +30,8 @@ namespace LogicaNegocio.Servicios
 
         public async Task<OrdenTrabajo?> ObtenerPorIdAsync(int id)
         {
-            return await _context.OrdenesTrabajo
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.OrdenesTrabajo
                 .AsNoTracking()
                 .Include(o => o.Cliente)
                 .Include(o => o.Usuario)
@@ -39,7 +41,8 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<OrdenTrabajo>> ObtenerPorClienteAsync(int clienteId)
         {
-            return await _context.OrdenesTrabajo
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.OrdenesTrabajo
                 .AsNoTracking()
                 .Include(o => o.ItemsOrdenTrabajo)
                 .Where(o => o.ClienteId == clienteId && o.Estado != EstadoOrden.Cancelado)
@@ -49,7 +52,8 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<OrdenTrabajo>> ObtenerPorEstadoAsync(string estado)
         {
-            return await _context.OrdenesTrabajo
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.OrdenesTrabajo
                 .AsNoTracking()
                 .Include(o => o.Cliente)
                 .Include(o => o.Usuario)
@@ -60,9 +64,10 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<OrdenTrabajo>> ObtenerHoyAsync()
         {
-            var hoy = DateTime.UtcNow.Date;
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var hoy = DateTime.Now.Date;
             var manana = hoy.AddDays(1);
-            return await _context.OrdenesTrabajo
+            return await context.OrdenesTrabajo
                 .AsNoTracking()
                 .Include(o => o.Cliente)
                 .Include(o => o.ItemsOrdenTrabajo)
@@ -73,21 +78,22 @@ namespace LogicaNegocio.Servicios
 
         public async Task<OrdenTrabajo> CrearAsync(OrdenTrabajo orden)
         {
+            await using var context = await _contextFactory.CreateDbContextAsync();
             if (orden.TipoOrden != TipoOrden.Cotizacion)
-                await ValidarStockAsync(orden);
+                await ValidarStockAsync(context, orden);
 
-            orden.FechaCreacion = DateTime.UtcNow;
-            orden.Numero = await GenerarNumeroOrdenAsync();
-            _context.OrdenesTrabajo.Add(orden);
-            await _context.SaveChangesAsync();
+            orden.FechaCreacion = DateTime.Now;
+            orden.Numero = await GenerarNumeroOrdenAsync(context);
+            context.OrdenesTrabajo.Add(orden);
+            await context.SaveChangesAsync();
 
             if (orden.TipoOrden != TipoOrden.Cotizacion)
-                await DescontarStockAsync(orden);
+                await DescontarStockAsync(context, orden);
 
             return orden;
         }
 
-        private async Task ValidarStockAsync(OrdenTrabajo orden)
+        private static async Task ValidarStockAsync(SistemaGestionContext context, OrdenTrabajo orden)
         {
             var insuficientes = new List<string>();
 
@@ -97,17 +103,17 @@ namespace LogicaNegocio.Servicios
 
                 VarianteProducto? variante = null;
                 if (item.VarianteProductoId.HasValue)
-                    variante = await _context.VariantesProductos
+                    variante = await context.VariantesProductos
                         .FirstOrDefaultAsync(v => v.Id == item.VarianteProductoId.Value);
 
                 if (variante is null)
-                    variante = await _context.VariantesProductos
+                    variante = await context.VariantesProductos
                         .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
                         .FirstOrDefaultAsync();
 
                 if (variante is null) continue;
 
-                var existencia = await _context.ExistenciasInventario
+                var existencia = await context.ExistenciasInventario
                     .FirstOrDefaultAsync(e => e.VarianteId == variante.Id);
 
                 if (existencia is null) continue;
@@ -122,7 +128,7 @@ namespace LogicaNegocio.Servicios
                     "Stock insuficiente para: " + string.Join("; ", insuficientes));
         }
 
-        private async Task DescontarStockAsync(OrdenTrabajo orden)
+        private static async Task DescontarStockAsync(SistemaGestionContext context, OrdenTrabajo orden)
         {
             foreach (var item in orden.ItemsOrdenTrabajo)
             {
@@ -130,22 +136,22 @@ namespace LogicaNegocio.Servicios
 
                 VarianteProducto? variante = null;
                 if (item.VarianteProductoId.HasValue)
-                    variante = await _context.VariantesProductos
+                    variante = await context.VariantesProductos
                         .FirstOrDefaultAsync(v => v.Id == item.VarianteProductoId.Value);
 
                 if (variante is null)
-                    variante = await _context.VariantesProductos
+                    variante = await context.VariantesProductos
                         .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
                         .FirstOrDefaultAsync();
 
                 if (variante is null) continue;
 
-                var existencia = await _context.ExistenciasInventario
+                var existencia = await context.ExistenciasInventario
                     .FirstOrDefaultAsync(e => e.VarianteId == variante.Id);
 
                 if (existencia is null) continue;
 
-                _context.MovimientosInventario.Add(new MovimientoInventario
+                context.MovimientosInventario.Add(new MovimientoInventario
                 {
                     ExistenciaId    = existencia.Id,
                     Cantidad        = item.Cantidad,
@@ -153,16 +159,16 @@ namespace LogicaNegocio.Servicios
                     TipoReferencia  = "orden_trabajo",
                     Observaciones   = $"Venta {orden.Numero} - {item.Descripcion}",
                     UsuarioId       = orden.UsuarioId,
-                    FechaMovimiento = DateTime.UtcNow
+                    FechaMovimiento = DateTime.Now
                 });
 
                 existencia.CantidadDisponible -= item.Cantidad;
-                existencia.FechaActualizacion  = DateTime.UtcNow;
+                existencia.FechaActualizacion  = DateTime.Now;
             }
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync();
         }
 
-        private async Task RestaurarStockAsync(OrdenTrabajo orden)
+        private static async Task RestaurarStockAsync(SistemaGestionContext context, OrdenTrabajo orden)
         {
             foreach (var item in orden.ItemsOrdenTrabajo)
             {
@@ -170,22 +176,22 @@ namespace LogicaNegocio.Servicios
 
                 VarianteProducto? variante = null;
                 if (item.VarianteProductoId.HasValue)
-                    variante = await _context.VariantesProductos
+                    variante = await context.VariantesProductos
                         .FirstOrDefaultAsync(v => v.Id == item.VarianteProductoId.Value);
 
                 if (variante is null)
-                    variante = await _context.VariantesProductos
+                    variante = await context.VariantesProductos
                         .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
                         .FirstOrDefaultAsync();
 
                 if (variante is null) continue;
 
-                var existencia = await _context.ExistenciasInventario
+                var existencia = await context.ExistenciasInventario
                     .FirstOrDefaultAsync(e => e.VarianteId == variante.Id);
 
                 if (existencia is null) continue;
 
-                _context.MovimientosInventario.Add(new MovimientoInventario
+                context.MovimientosInventario.Add(new MovimientoInventario
                 {
                     ExistenciaId    = existencia.Id,
                     Cantidad        = item.Cantidad,
@@ -193,33 +199,34 @@ namespace LogicaNegocio.Servicios
                     TipoReferencia  = "cancelacion",
                     Observaciones   = $"Cancelación {orden.Numero} - {item.Descripcion}",
                     UsuarioId       = orden.UsuarioId,
-                    FechaMovimiento = DateTime.UtcNow
+                    FechaMovimiento = DateTime.Now
                 });
 
                 existencia.CantidadDisponible += item.Cantidad;
-                existencia.FechaActualizacion  = DateTime.UtcNow;
+                existencia.FechaActualizacion  = DateTime.Now;
             }
         }
 
         public async Task<OrdenTrabajo> ActualizarAsync(OrdenTrabajo orden)
         {
+            await using var context = await _contextFactory.CreateDbContextAsync();
             // Detach any cached version
-            var tracked = _context.ChangeTracker.Entries<OrdenTrabajo>()
+            var tracked = context.ChangeTracker.Entries<OrdenTrabajo>()
                 .FirstOrDefault(e => e.Entity.Id == orden.Id);
             if (tracked != null) tracked.State = EntityState.Detached;
 
             // Replace items: delete old, insert new
-            var itemsViejos = await _context.ItemsOrdenTrabajo
+            var itemsViejos = await context.ItemsOrdenTrabajo
                 .Where(i => i.OrdenTrabajoId == orden.Id)
                 .ToListAsync();
-            _context.ItemsOrdenTrabajo.RemoveRange(itemsViejos);
+            context.ItemsOrdenTrabajo.RemoveRange(itemsViejos);
 
             // Ensure new items have no stale IDs
             foreach (var item in orden.ItemsOrdenTrabajo)
                 item.Id = 0;
 
-            _context.OrdenesTrabajo.Update(orden);
-            await _context.SaveChangesAsync();
+            context.OrdenesTrabajo.Update(orden);
+            await context.SaveChangesAsync();
             return orden;
         }
 
@@ -237,7 +244,8 @@ namespace LogicaNegocio.Servicios
 
         public async Task CambiarEstadoAsync(int id, string nuevoEstado)
         {
-            var orden = await _context.OrdenesTrabajo.FindAsync(id);
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var orden = await context.OrdenesTrabajo.FindAsync(id);
             if (orden is null) return;
 
             if (_transicionesValidas.TryGetValue(orden.Estado ?? "", out var permitidos)
@@ -247,13 +255,14 @@ namespace LogicaNegocio.Servicios
 
             orden.Estado = nuevoEstado;
             if (nuevoEstado == EstadoOrden.Entregado)
-                orden.FechaEntrega = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
+                orden.FechaEntrega = DateTime.Now;
+            await context.SaveChangesAsync();
         }
 
         public async Task EliminarAsync(int id)
         {
-            var orden = await _context.OrdenesTrabajo
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var orden = await context.OrdenesTrabajo
                 .Include(o => o.ItemsOrdenTrabajo)
                 .FirstOrDefaultAsync(o => o.Id == id);
             if (orden is null) return;
@@ -262,14 +271,14 @@ namespace LogicaNegocio.Servicios
             orden.Estado = EstadoOrden.Cancelado;
 
             if (!yaEstabaCancelada && orden.TipoOrden != TipoOrden.Cotizacion)
-                await RestaurarStockAsync(orden);
+                await RestaurarStockAsync(context, orden);
 
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync();
         }
 
-        private async Task<string> GenerarNumeroOrdenAsync()
+        private static async Task<string> GenerarNumeroOrdenAsync(SistemaGestionContext context)
         {
-            var ultimo = await _context.OrdenesTrabajo
+            var ultimo = await context.OrdenesTrabajo
                 .OrderByDescending(o => o.Id)
                 .Select(o => o.Id)
                 .FirstOrDefaultAsync();

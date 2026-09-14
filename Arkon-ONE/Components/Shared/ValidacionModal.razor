@@ -1,0 +1,153 @@
+@using Arkon_ONE.Services
+@inject ServicioValidacion Validacion
+@inject IJSRuntime JS
+@implements IDisposable
+
+@if (Validacion.EstaVisible)
+{
+    <div class="vmod-overlay" @onclick="Cerrar">
+        <div class="vmod-box" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-labelledby="vmod-titulo">
+            <div class="vmod-hdr">
+                <span class="vmod-icono">⚠</span>
+                <h3 class="vmod-titulo" id="vmod-titulo">
+                    @(Validacion.Errores.Count == 1 ? "Error de validación" : $"Errores de validación ({Validacion.Errores.Count})")
+                </h3>
+            </div>
+
+            <div class="vmod-cuerpo">
+                @if (Validacion.Errores.Count == 1)
+                {
+                    <p class="vmod-mensaje-unico">@Validacion.Errores[0].Mensaje</p>
+                }
+                else
+                {
+                    <ul class="vmod-lista">
+                        @foreach (var err in Validacion.Errores)
+                        {
+                            <li class="vmod-item">
+                                @if (!string.IsNullOrEmpty(err.NombreCampo))
+                                {
+                                    <strong class="vmod-campo">@err.NombreCampo:</strong>
+                                }
+                                <span>@err.Mensaje</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+
+            <div class="vmod-pie">
+                <button class="vmod-btn-ok" @onclick="CerrarYFocar">Entendido</button>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .vmod-overlay {
+        position: fixed; inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        display: flex; align-items: center; justify-content: center;
+        z-index: 9000;
+        animation: vmod-fade-in 0.15s ease;
+    }
+    .vmod-box {
+        background: var(--color-surface);
+        border-radius: var(--radius-md);
+        box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+        width: 100%; max-width: 420px;
+        margin: var(--space-4);
+        border-top: 4px solid var(--color-danger, #e74c3c);
+        animation: vmod-slide-up 0.2s ease;
+    }
+    .vmod-hdr {
+        display: flex; align-items: center; gap: var(--space-3);
+        padding: var(--space-4) var(--space-5);
+        border-bottom: 1px solid var(--color-border);
+    }
+    .vmod-icono {
+        font-size: 1.4rem; color: var(--color-danger, #e74c3c);
+        line-height: 1;
+    }
+    .vmod-titulo {
+        margin: 0;
+        font-size: var(--font-size-lg);
+        font-weight: 700;
+        color: var(--color-text);
+    }
+    .vmod-cuerpo { padding: var(--space-4) var(--space-5); }
+    .vmod-mensaje-unico {
+        margin: 0;
+        font-size: var(--font-size-md);
+        color: var(--color-text);
+        line-height: 1.5;
+    }
+    .vmod-lista {
+        margin: 0; padding: 0;
+        list-style: none;
+        display: flex; flex-direction: column; gap: var(--space-2);
+    }
+    .vmod-item {
+        display: flex; align-items: flex-start; gap: var(--space-2);
+        padding: var(--space-2) var(--space-3);
+        background: var(--color-danger-muted, #fef2f2);
+        border-radius: var(--radius-sm);
+        font-size: var(--font-size-sm);
+        color: var(--color-text);
+        border-left: 3px solid var(--color-danger, #e74c3c);
+    }
+    .vmod-campo {
+        color: var(--color-danger, #e74c3c);
+        white-space: Nowrap;
+        min-width: 0;
+    }
+    .vmod-pie {
+        display: flex; justify-content: flex-end;
+        padding: var(--space-3) var(--space-5);
+        border-top: 1px solid var(--color-border);
+    }
+    .vmod-btn-ok {
+        background: var(--color-danger, #e74c3c);
+        color: #fff;
+        border: none;
+        border-radius: var(--radius-sm);
+        padding: var(--space-2) var(--space-5);
+        font-size: var(--font-size-sm);
+        font-weight: 700;
+        cursor: pointer;
+        transition: opacity 0.15s;
+    }
+    .vmod-btn-ok:hover { opacity: 0.88; }
+    @@keyframes vmod-fade-in { from { opacity: 0; } to { opacity: 1; } }
+    @@keyframes vmod-slide-up { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+</style>
+
+@code {
+    protected override void OnInitialized()
+        => Validacion.OnCambio += ActualizarEstado;
+
+    private void ActualizarEstado()
+        => InvokeAsync(StateHasChanged);
+
+    private async Task CerrarYFocar()
+    {
+        var primerElementoId = Validacion.Errores
+            .FirstOrDefault(e => !string.IsNullOrEmpty(e.ElementoId))?.ElementoId;
+
+        Validacion.Cerrar();
+
+        if (!string.IsNullOrEmpty(primerElementoId))
+        {
+            await Task.Delay(80);
+            try
+            {
+                await JS.InvokeVoidAsync("arkonFocusElemento", primerElementoId);
+            }
+            catch { }
+        }
+    }
+
+    private void Cerrar() => Validacion.Cerrar();
+
+    public void Dispose() => Validacion.OnCambio -= ActualizarEstado;
+}

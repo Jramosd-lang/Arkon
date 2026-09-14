@@ -851,6 +851,9 @@ namespace AccesoDatos.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Numero")
+                        .IsUnique();
+
                     b.HasIndex("ProveedorId");
 
                     b.HasIndex("UbicacionDestinoId");
@@ -947,6 +950,9 @@ namespace AccesoDatos.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ClienteId");
+
+                    b.HasIndex("Numero")
+                        .IsUnique();
 
                     b.HasIndex("UsuarioId");
 
@@ -1107,10 +1113,10 @@ namespace AccesoDatos.Migrations
                             Id = 10,
                             PuedeCrear = true,
                             PuedeEditar = true,
-                            PuedeEliminar = false,
+                            PuedeEliminar = true,
                             PuedeVer = true,
-                            RolId = 2,
-                            Seccion = "home"
+                            RolId = 1,
+                            Seccion = "compras"
                         },
                         new
                         {
@@ -1170,7 +1176,7 @@ namespace AccesoDatos.Migrations
                             PuedeEliminar = false,
                             PuedeVer = true,
                             RolId = 3,
-                            Seccion = "home"
+                            Seccion = "inventario"
                         },
                         new
                         {
@@ -1180,7 +1186,7 @@ namespace AccesoDatos.Migrations
                             PuedeEliminar = false,
                             PuedeVer = true,
                             RolId = 3,
-                            Seccion = "inventario"
+                            Seccion = "compras"
                         },
                         new
                         {
@@ -1190,7 +1196,7 @@ namespace AccesoDatos.Migrations
                             PuedeEliminar = false,
                             PuedeVer = true,
                             RolId = 4,
-                            Seccion = "home"
+                            Seccion = "pedidos"
                         },
                         new
                         {
@@ -1200,7 +1206,7 @@ namespace AccesoDatos.Migrations
                             PuedeEliminar = false,
                             PuedeVer = true,
                             RolId = 4,
-                            Seccion = "pedidos"
+                            Seccion = "ventas"
                         },
                         new
                         {
@@ -1210,7 +1216,7 @@ namespace AccesoDatos.Migrations
                             PuedeEliminar = false,
                             PuedeVer = true,
                             RolId = 4,
-                            Seccion = "ventas"
+                            Seccion = "cotizaciones"
                         },
                         new
                         {
@@ -1220,7 +1226,7 @@ namespace AccesoDatos.Migrations
                             PuedeEliminar = false,
                             PuedeVer = true,
                             RolId = 4,
-                            Seccion = "cotizaciones"
+                            Seccion = "inventario"
                         },
                         new
                         {
@@ -1230,7 +1236,7 @@ namespace AccesoDatos.Migrations
                             PuedeEliminar = false,
                             PuedeVer = true,
                             RolId = 4,
-                            Seccion = "inventario"
+                            Seccion = "clientes"
                         },
                         new
                         {
@@ -1240,7 +1246,7 @@ namespace AccesoDatos.Migrations
                             PuedeEliminar = false,
                             PuedeVer = true,
                             RolId = 4,
-                            Seccion = "clientes"
+                            Seccion = "metricas"
                         },
                         new
                         {
@@ -1250,7 +1256,7 @@ namespace AccesoDatos.Migrations
                             PuedeEliminar = false,
                             PuedeVer = true,
                             RolId = 4,
-                            Seccion = "metricas"
+                            Seccion = "caja"
                         },
                         new
                         {
@@ -1260,7 +1266,7 @@ namespace AccesoDatos.Migrations
                             PuedeEliminar = false,
                             PuedeVer = true,
                             RolId = 4,
-                            Seccion = "caja"
+                            Seccion = "compras"
                         });
                 });
 
@@ -1338,6 +1344,9 @@ namespace AccesoDatos.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CategoriaId");
+
+                    b.HasIndex("CodigoSku")
+                        .IsUnique();
 
                     b.ToTable("productos");
                 });
@@ -1714,6 +1723,9 @@ namespace AccesoDatos.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Correo")
+                        .IsUnique();
+
                     b.HasIndex("RolId");
 
                     b.HasIndex("UbicacionAsignadaId");
@@ -1769,6 +1781,9 @@ namespace AccesoDatos.Migrations
                         .HasColumnName("url_imagen");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CodigoVariante")
+                        .IsUnique();
 
                     b.HasIndex("ProductoId");
 
@@ -1918,7 +1933,7 @@ namespace AccesoDatos.Migrations
                     b.HasOne("Entidades.ExistenciaInventario", "Existencia")
                         .WithMany("MovimientosInventario")
                         .HasForeignKey("ExistenciaId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("Entidades.Usuario", "Usuario")

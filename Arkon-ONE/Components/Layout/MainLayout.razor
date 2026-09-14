@@ -4,41 +4,64 @@
 @using Microsoft.EntityFrameworkCore
 @inject GlobalState GlobalState
 @inject NavigationManager NavigationManager
-@inject SistemaGestionContext Db
+@inject IDbContextFactory<SistemaGestionContext> DbFactory
 @implements IDisposable
+
+<AppNotificacionBanner />
+<ValidacionModal />
 
 @if (esRutaAuth)
 {
     <main>
-        @Body
+        <ErrorBoundary @ref="_boundaryAuth" Context="ex">
+            <ChildContent>@Body</ChildContent>
+            <ErrorContent>
+                <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:80vh;gap:14px;padding:24px;">
+                    <h2 style="margin:0;font-size:1.4rem;">Algo salió mal</h2>
+                    <p style="margin:0;color:#94a3b8;max-width:560px;text-align:center;">@ex.Message</p>
+                    <button @onclick="Recuperar" style="padding:10px 24px;border:none;border-radius:8px;background:var(--color-primary,#4f46e5);color:#fff;cursor:pointer;">Reintentar</button>
+                </div>
+            </ErrorContent>
+        </ErrorBoundary>
     </main>
 }
 else if (GlobalState.UsuarioActual != null)
 {
-    @if (esMovil)
-    {
-        <!-- Layout móvil: sin sidebar ni header de escritorio -->
-        <div class="layout-movil">
-            @Body
-        </div>
-        <BottomNavMovil />
-    }
-    else
-    {
-        <div class="page">
-            <div style="position: fixed; left: 0; top: 0; z-index: 100;">
-                <NavMenu />
-            </div>
-            <div style="position: fixed; top: 0; left: var(--sidebar-w, 50px); right: 0; z-index: 100;">
-                <Header_/>
-            </div>
-            <main>
-                <article class="content" style="padding-left: var(--sidebar-w, 50px); padding-top: 10px;">
+    <ErrorBoundary @ref="_boundaryPrincipal" Context="ex">
+        <ChildContent>
+            @if (esMovil)
+            {
+                <!-- Layout móvil: sin sidebar ni header de escritorio -->
+                <div class="layout-movil">
                     @Body
-                </article>
-            </main>
-        </div>
-    }
+                </div>
+                <BottomNavMovil />
+            }
+            else
+            {
+                <div class="page">
+                    <div style="position: fixed; left: 0; top: 0; z-index: 100;">
+                        <NavMenu />
+                    </div>
+                    <div style="position: fixed; top: 0; left: var(--sidebar-w, 50px); right: 0; z-index: 100;">
+                        <Header_/>
+                    </div>
+                    <main>
+                        <article class="content" style="padding-left: var(--sidebar-w, 50px); padding-top: 10px;">
+                            @Body
+                        </article>
+                    </main>
+                </div>
+            }
+        </ChildContent>
+        <ErrorContent>
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:80vh;gap:14px;padding:24px;">
+                <h2 style="margin:0;font-size:1.4rem;">Algo salió mal</h2>
+                <p style="margin:0;color:#94a3b8;max-width:560px;text-align:center;">@ex.Message</p>
+                <button @onclick="Recuperar" style="padding:10px 24px;border:none;border-radius:8px;background:var(--color-primary,#4f46e5);color:#fff;cursor:pointer;">Reintentar</button>
+            </div>
+        </ErrorContent>
+    </ErrorBoundary>
 
     <style>
         .layout-movil {
@@ -57,6 +80,9 @@ else
 }
 
 @code {
+    private ErrorBoundary? _boundaryAuth;
+    private ErrorBoundary? _boundaryPrincipal;
+
     private bool esMovil => DeviceInfo.Current.Idiom == DeviceIdiom.Phone;
 
     private bool esRutaAuth =>
@@ -70,24 +96,46 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        GlobalState.OnChange += StateHasChanged;
+        GlobalState.OnChange += OnGlobalStateChanged;
         NavigationManager.LocationChanged += OnLocationChanged;
 
         await CheckAuthAsync();
     }
 
-    private async void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    private void OnGlobalStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void Recuperar()
     {
-        await CheckAuthAsync();
-        StateHasChanged();
+        _boundaryAuth?.Recover();
+        _boundaryPrincipal?.Recover();
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                _boundaryPrincipal?.Recover();
+
+                await CheckAuthAsync();
+                StateHasChanged();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[MainLayout] CheckAuthAsync falló: {ex}");
+            }
+        });
     }
 
     private async Task CheckAuthAsync()
     {
+        await using var db = await DbFactory.CreateDbContextAsync();
+
         // 1) Sede obligatoria ANTES de cualquier otra cosa
         if (!esRutaSedeSetup)
         {
-            var haySede = await Db.Ubicaciones.AsNoTracking().AnyAsync();
+            var haySede = await db.Ubicaciones.AsNoTracking().AnyAsync();
             if (!haySede)
             {
                 NavigationManager.NavigateTo("/sede-setup");
@@ -113,7 +161,7 @@ else
 
     public void Dispose()
     {
-        GlobalState.OnChange -= StateHasChanged;
+        GlobalState.OnChange -= OnGlobalStateChanged;
         NavigationManager.LocationChanged -= OnLocationChanged;
     }
 }

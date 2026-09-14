@@ -162,7 +162,7 @@
                                 <h3 class="chart-title" style="margin:0;">Cola activa</h3>
                                 <p class="chart-sub" style="margin:4px 0 0;">Pendientes + en proceso</p>
                             </div>
-                            <button @onclick='() => Nav.NavigateTo("/ventas")' style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-primary); background:none; border:none; cursor:pointer; text-transform:uppercase; white-space:nowrap;">Ver todas →</button>
+                            <button @onclick='() => Nav.NavigateTo("/ventas")' style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-primary); background:none; border:none; cursor:pointer; text-transform:uppercase; white-space:Nowrap;">Ver todas →</button>
                         </div>
                         @if (!ordenesActivas.Any())
                         {
@@ -188,7 +188,7 @@
                                                     <span style="font-size:10px; font-weight:800; color:var(--color-danger); background:rgba(232,108,110,.12); padding:1px 6px; border-radius:999px; text-transform:uppercase;">URGENTE</span>
                                                 }
                                             </div>
-                                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@(o.Cliente?.PrimerNombre ?? "Sin cliente") @(o.Cliente?.PrimerApellido ?? "") • @o.FechaCreacion.ToString("dd MMM")</p>
+                                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0; overflow:hidden; text-overflow:ellipsis; white-space:Nowrap;">@(o.Cliente?.PrimerNombre ?? "Sin cliente") @(o.Cliente?.PrimerApellido ?? "") • @o.FechaCreacion.ToString("dd MMM")</p>
                                         </div>
                                         <div style="text-align:right; flex-shrink:0;">
                                             <p style="font-size:var(--font-size-sm); font-weight:800; color:var(--color-primary); margin:0;">$ @(o.TotalMonto?.ToString("N0") ?? "—")</p>
@@ -322,23 +322,27 @@
 
     private async void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
-        if (new Uri(e.Location).AbsolutePath == "/")
+        try
         {
-            await CargarAsync();
-            await InvokeAsync(StateHasChanged);
+            if (new Uri(e.Location).AbsolutePath == "/")
+            {
+                await CargarAsync();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Home] Carga al navegar falló: {ex}");
         }
     }
 
     private async Task CargarAsync()
     {
-        var t1 = DashboardService.ObtenerResumenAsync();
-        var t2 = DashboardService.ObtenerIngresosUltimosDiasAsync(14);
-        var t3 = OrdenTrabajoService.ObtenerTodosAsync();
-        var t4 = InventarioService.ObtenerBajoStockAsync();
-        await Task.WhenAll(t1, t2, t3, t4);
-        resumen       = t1.Result;
-        ingresos14Dias = t2.Result;
-        var todas     = t3.Result.Where(o => o.TipoOrden != TipoOrden.Cotizacion).ToList();
+        resumen        = await DashboardService.ObtenerResumenAsync();
+        ingresos14Dias = await DashboardService.ObtenerIngresosUltimosDiasAsync(14);
+        var todasCargadas = await OrdenTrabajoService.ObtenerTodosAsync();
+        productosBajoStock = await InventarioService.ObtenerBajoStockAsync();
+        var todas     = todasCargadas.Where(o => o.TipoOrden != TipoOrden.Cotizacion).ToList();
         // Cola activa: pendientes + en proceso (más recientes primero, urgentes al tope)
         ordenesActivas  = todas
             .Where(o => o.Estado == EstadoOrden.Pendiente || o.Estado == EstadoOrden.EnProceso)
@@ -352,7 +356,6 @@
             .OrderByDescending(o => o.FechaCreacion)
             .Take(6)
             .ToList();
-        productosBajoStock = t4.Result;
         cargando = false;
     }
 

@@ -52,9 +52,8 @@ namespace Arkon_ONE
 
             // Base de datos SQLite
             var dbPath = Path.Combine(FileSystem.AppDataDirectory, "arkon_one.db");
-            builder.Services.AddDbContext<SistemaGestionContext>(options =>
-                options.UseSqlite($"Data Source={dbPath}"),
-                ServiceLifetime.Transient);
+            builder.Services.AddDbContextFactory<SistemaGestionContext>(options =>
+                options.UseSqlite($"Data Source={dbPath}"));
 
             // Servicios de negocio
             builder.Services.AddTransient<IProductoService, ProductoService>();
@@ -71,6 +70,8 @@ namespace Arkon_ONE
             builder.Services.AddTransient<ICatalogoVarianteService, CatalogoVarianteService>();
             builder.Services.AddTransient<IOrdenCompraService, OrdenCompraService>();
             builder.Services.AddSingleton<GlobalState>();
+            builder.Services.AddSingleton<ServicioValidacion>();
+            builder.Services.AddSingleton<ServicioNotificacion>();
             builder.Services.AddTransient<PdfService>();
 
             var app = builder.Build();

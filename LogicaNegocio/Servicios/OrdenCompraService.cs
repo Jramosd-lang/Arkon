@@ -7,16 +7,17 @@ namespace LogicaNegocio.Servicios
 {
     public class OrdenCompraService : IOrdenCompraService
     {
-        private readonly SistemaGestionContext _context;
+        private readonly IDbContextFactory<SistemaGestionContext> _contextFactory;
 
-        public OrdenCompraService(SistemaGestionContext context)
+        public OrdenCompraService(IDbContextFactory<SistemaGestionContext> contextFactory)
         {
-            _context = context;
+            _contextFactory = contextFactory;
         }
 
         public async Task<List<OrdenCompra>> ObtenerTodasAsync()
         {
-            return await _context.OrdenesCompra
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.OrdenesCompra
                 .AsNoTracking()
                 .Include(o => o.Proveedor)
                 .Include(o => o.Usuario)
@@ -29,7 +30,8 @@ namespace LogicaNegocio.Servicios
 
         public async Task<OrdenCompra?> ObtenerPorIdAsync(int id)
         {
-            return await _context.OrdenesCompra
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.OrdenesCompra
                 .AsNoTracking()
                 .Include(o => o.Proveedor)
                 .Include(o => o.Usuario)
@@ -42,35 +44,39 @@ namespace LogicaNegocio.Servicios
 
         public async Task<OrdenCompra> CrearAsync(OrdenCompra orden)
         {
-            orden.FechaCreacion = DateTime.UtcNow;
-            orden.Numero = await GenerarNumeroAsync();
-            _context.OrdenesCompra.Add(orden);
-            await _context.SaveChangesAsync();
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            orden.FechaCreacion = DateTime.Now;
+            orden.Numero = await GenerarNumeroAsync(context);
+            context.OrdenesCompra.Add(orden);
+            await context.SaveChangesAsync();
             return orden;
         }
 
         public async Task<OrdenCompra> ActualizarAsync(OrdenCompra orden)
         {
-            var viejos = await _context.ItemsOrdenCompra
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var viejos = await context.ItemsOrdenCompra
                 .Where(i => i.OrdenCompraId == orden.Id).ToListAsync();
-            _context.ItemsOrdenCompra.RemoveRange(viejos);
+            context.ItemsOrdenCompra.RemoveRange(viejos);
             foreach (var item in orden.ItemsOrdenCompra) item.Id = 0;
-            _context.OrdenesCompra.Update(orden);
-            await _context.SaveChangesAsync();
+            context.OrdenesCompra.Update(orden);
+            await context.SaveChangesAsync();
             return orden;
         }
 
         public async Task CambiarEstadoAsync(int id, string estado)
         {
-            var orden = await _context.OrdenesCompra.FindAsync(id);
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var orden = await context.OrdenesCompra.FindAsync(id);
             if (orden is null) return;
             orden.Estado = estado;
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync();
         }
 
         public async Task<List<Proveedor>> ObtenerProveedoresAsync()
         {
-            return await _context.Proveedores
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.Proveedores
                 .AsNoTracking()
                 .OrderBy(p => p.PrimerNombre)
                 .ToListAsync();
@@ -78,22 +84,23 @@ namespace LogicaNegocio.Servicios
 
         public async Task<Proveedor> CrearProveedorAsync(Proveedor proveedor)
         {
-            proveedor.FechaRegistro = DateTime.UtcNow;
-            proveedor.Codigo = await GenerarCodigoProveedorAsync();
-            _context.Proveedores.Add(proveedor);
-            await _context.SaveChangesAsync();
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            proveedor.FechaRegistro = DateTime.Now;
+            proveedor.Codigo = await GenerarCodigoProveedorAsync(context);
+            context.Proveedores.Add(proveedor);
+            await context.SaveChangesAsync();
             return proveedor;
         }
 
-        private async Task<string> GenerarNumeroAsync()
+        private static async Task<string> GenerarNumeroAsync(SistemaGestionContext context)
         {
-            var max = await _context.OrdenesCompra.MaxAsync(o => (int?)o.Id) ?? 0;
+            var max = await context.OrdenesCompra.MaxAsync(o => (int?)o.Id) ?? 0;
             return $"OC-{(max + 1):D4}";
         }
 
-        private async Task<string> GenerarCodigoProveedorAsync()
+        private static async Task<string> GenerarCodigoProveedorAsync(SistemaGestionContext context)
         {
-            var max = await _context.Proveedores.MaxAsync(p => (int?)p.Id) ?? 0;
+            var max = await context.Proveedores.MaxAsync(p => (int?)p.Id) ?? 0;
             return $"PRV-{(max + 1):D3}";
         }
     }

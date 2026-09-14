@@ -7,16 +7,17 @@ namespace LogicaNegocio.Servicios
 {
     public class EmpresaService : IEmpresaService
     {
-        private readonly SistemaGestionContext _context;
+        private readonly IDbContextFactory<SistemaGestionContext> _contextFactory;
 
-        public EmpresaService(SistemaGestionContext context)
+        public EmpresaService(IDbContextFactory<SistemaGestionContext> contextFactory)
         {
-            _context = context;
+            _contextFactory = contextFactory;
         }
 
         public async Task<ConfiguracionEmpresa> ObtenerAsync()
         {
-            var config = await _context.ConfiguracionEmpresa.FirstOrDefaultAsync();
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var config = await context.ConfiguracionEmpresa.FirstOrDefaultAsync();
             if (config is null)
             {
                 config = new ConfiguracionEmpresa
@@ -26,18 +27,19 @@ namespace LogicaNegocio.Servicios
                     Ciudad = "Colombia",
                     PieFactura = "Gracias por su compra."
                 };
-                _context.ConfiguracionEmpresa.Add(config);
-                await _context.SaveChangesAsync();
+                context.ConfiguracionEmpresa.Add(config);
+                await context.SaveChangesAsync();
             }
             return config;
         }
 
         public async Task<ConfiguracionEmpresa> GuardarAsync(ConfiguracionEmpresa config)
         {
-            var existente = await _context.ConfiguracionEmpresa.FirstOrDefaultAsync();
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var existente = await context.ConfiguracionEmpresa.FirstOrDefaultAsync();
             if (existente is null)
             {
-                _context.ConfiguracionEmpresa.Add(config);
+                context.ConfiguracionEmpresa.Add(config);
             }
             else
             {
@@ -53,13 +55,14 @@ namespace LogicaNegocio.Servicios
                 existente.PrefijoFactura = config.PrefijoFactura;
                 existente.PieFactura = config.PieFactura;
             }
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync();
             return existente ?? config;
         }
 
         public async Task<string> GenerarBackupAsync()
         {
-            var connStr = _context.Database.GetConnectionString() ?? "";
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var connStr = context.Database.GetConnectionString() ?? "";
             // Extract path from "Data Source=..."
             var dbPath = connStr
                 .Split(';')
@@ -80,7 +83,7 @@ namespace LogicaNegocio.Servicios
             var backupPath = Path.Combine(backupDir, backupName);
 
             // Ensure all changes are flushed
-            await _context.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(FULL)");
+            await context.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(FULL)");
             File.Copy(dbPath, backupPath, true);
 
             return backupPath;

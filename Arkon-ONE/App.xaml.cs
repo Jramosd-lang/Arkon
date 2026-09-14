@@ -1,6 +1,4 @@
-﻿using AccesoDatos.Contexto;
-
-namespace Arkon_ONE
+﻿namespace Arkon_ONE
 {
     public partial class App : Application
     {
@@ -11,12 +9,6 @@ namespace Arkon_ONE
             InitializeComponent();
 
             Services = serviceProvider;
-
-            // 🔥 Crear la base de datos
-            using var scope = Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<SistemaGestionContext>();
-
-            db.Database.EnsureCreated();
         }
 
         protected override Window CreateWindow(IActivationState? activationState)

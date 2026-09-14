@@ -59,7 +59,7 @@ nav a {
     opacity: 0;
     pointer-events: none;
     transition: opacity .2s, left .2s;
-    white-space: nowrap;
+    white-space: Nowrap;
     height: auto;
     border-radius: var(--radius-sm);
     padding: 5px 12px;

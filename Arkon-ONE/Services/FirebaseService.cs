@@ -2,36 +2,31 @@ using LogicaNegocio.DTOs;
 using LogicaNegocio.Interfaces;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
+using Microsoft.Maui.Storage;
 
 namespace Arkon_ONE.Services
 {
-    /// <summary>
-    /// Envía reportes diarios a Firebase Realtime Database vía REST API.
-    ///
-    /// Configuración (usar Configuración → Firebase en la app):
-    ///   "firebase_db_url"    → URL de la base de datos, ej: https://tu-proyecto-default-rtdb.firebaseio.com
-    ///   "firebase_db_secret" → Secreto de la BD (opcional; déjalo vacío si usas reglas públicas de escritura en dev)
-    ///
-    /// Los datos se guardan en: {DatabaseUrl}/reportes_diarios/{YYYYMMDD}.json
-    /// </summary>
     public class FirebaseService : IFirebaseService
     {
+        // URL ya codificada: https://arkon-1-default-rtdb.firebaseio.com/
+        private const string B64_URL = "aHR0cHM6Ly9hcmtvbi0xLWRlZmF1bHQtcnRkYi5maXJlYmFzZWlvLmNvbS8=";
+
+        // REEMPLAZA ESTO: Codifica tu "Secret" o "Database Secret" de Firebase en base64
+        private const string B64_SECRET = "TU_SECRET_B64_AQUI";
+
         public bool EstaConfigurado()
         {
-            var url = SecureStorage.Default.GetAsync("firebase_db_url").Result ?? Preferences.Get("firebase_db_url", "");
-            return !string.IsNullOrEmpty(url) && url.StartsWith("https://");
+            return !string.IsNullOrEmpty(B64_URL);
         }
 
         public async Task<bool> EnviarReporteDiarioAsync(ReporteDiario reporte)
         {
-            var baseUrl = (await SecureStorage.Default.GetAsync("firebase_db_url") ?? Preferences.Get("firebase_db_url", "")).Trim().TrimEnd('/');
-            var secret  = (await SecureStorage.Default.GetAsync("firebase_db_secret") ?? Preferences.Get("firebase_db_secret", "")).Trim();
-
+            var (baseUrl, secret) = await GetCredencialesAsync();
             if (string.IsNullOrEmpty(baseUrl)) return false;
 
-            var fechaKey = reporte.Fecha.Replace("-", ""); // "20260417"
+            var fechaKey = reporte.Fecha.Replace("-", "");
             var url = $"{baseUrl}/reportes_diarios/{fechaKey}.json";
+
             if (!string.IsNullOrEmpty(secret))
                 url += $"?auth={Uri.EscapeDataString(secret)}";
 
@@ -39,7 +34,7 @@ namespace Arkon_ONE.Services
             {
                 using var http = new HttpClient();
                 http.Timeout = TimeSpan.FromSeconds(15);
-                var json    = JsonSerializer.Serialize(reporte);
+                var json = JsonSerializer.Serialize(reporte);
                 var content = new StringContent(json, Encoding.UTF8, "application/json");
                 var response = await http.PutAsync(url, content);
                 return response.IsSuccessStatusCode;
@@ -54,6 +49,7 @@ namespace Arkon_ONE.Services
 
             var fechaKey = fecha.ToString("yyyyMMdd");
             var url = $"{baseUrl}/reportes_diarios/{fechaKey}.json";
+
             if (!string.IsNullOrEmpty(secret))
                 url += $"?auth={Uri.EscapeDataString(secret)}";
 
@@ -72,9 +68,7 @@ namespace Arkon_ONE.Services
             var (baseUrl, secret) = await GetCredencialesAsync();
             if (string.IsNullOrEmpty(baseUrl)) return new();
 
-            var resultado = new List<DateTime>();
-            var hoy = DateTime.UtcNow.Date;
-
+            var hoy = DateTime.Now.Date;
             var tasks = Enumerable.Range(0, dias)
                 .Select(i => hoy.AddDays(-i))
                 .Select(async fecha =>
@@ -98,9 +92,26 @@ namespace Arkon_ONE.Services
 
         private async Task<(string url, string secret)> GetCredencialesAsync()
         {
-            var url    = (await SecureStorage.Default.GetAsync("firebase_db_url")    ?? Preferences.Get("firebase_db_url", "")).Trim().TrimEnd('/');
-            var secret = (await SecureStorage.Default.GetAsync("firebase_db_secret") ?? Preferences.Get("firebase_db_secret", "")).Trim();
-            return (url, secret);
+            // Intentamos leer de SecureStorage por si hay cambios manuales
+            var url = await SecureStorage.Default.GetAsync("firebase_db_url");
+            var secret = await SecureStorage.Default.GetAsync("firebase_db_secret");
+
+            // Si está vacío (caso de nueva instalación), usa las integradas
+            if (string.IsNullOrEmpty(url)) url = DecodeB64(B64_URL);
+            if (string.IsNullOrEmpty(secret)) secret = DecodeB64(B64_SECRET);
+
+            return (url.Trim().TrimEnd('/'), secret.Trim());
+        }
+
+        private string DecodeB64(string base64Text)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(base64Text)) return "";
+                var base64EncodedBytes = Convert.FromBase64String(base64Text);
+                return Encoding.UTF8.GetString(base64EncodedBytes);
+            }
+            catch { return ""; }
         }
     }
 }

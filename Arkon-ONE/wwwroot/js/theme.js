@@ -19,3 +19,14 @@ function toggleArkonTheme() {
     setArkonTheme(next);
     return next;
 }
+
+function arkonFocusElemento(elementoId) {
+    var el = document.getElementById(elementoId)
+          || document.querySelector('[name="' + elementoId + '"]')
+          || document.querySelector('[data-campo="' + elementoId + '"]');
+    if (el) {
+        el.focus();
+        if (el.select) el.select();
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+}

@@ -2,7 +2,7 @@
 @using AccesoDatos.Contexto
 @using Entidades
 @using Microsoft.EntityFrameworkCore
-@inject SistemaGestionContext Db
+@inject IDbContextFactory<SistemaGestionContext> DbFactory
 @inject NavigationManager Nav
 
 <style>
@@ -139,31 +139,33 @@
         guardando = true;
         try
         {
-            var zona = await Db.ZonasHorarias.FirstOrDefaultAsync(z => z.NombreIana == zonaIana)
+            await using var db = await DbFactory.CreateDbContextAsync();
+
+            var zona = await db.ZonasHorarias.FirstOrDefaultAsync(z => z.NombreIana == zonaIana)
                        ?? new ZonaHoraria { NombreIana = zonaIana };
-            if (zona.Id == 0) { Db.ZonasHorarias.Add(zona); await Db.SaveChangesAsync(); }
+            if (zona.Id == 0) { db.ZonasHorarias.Add(zona); await db.SaveChangesAsync(); }
 
-            var pa = await Db.Paises.FirstOrDefaultAsync(p => p.Nombre == pais)
+            var pa = await db.Paises.FirstOrDefaultAsync(p => p.Nombre == pais)
                      ?? new Pais { Nombre = pais };
-            if (pa.Id == 0) { Db.Paises.Add(pa); await Db.SaveChangesAsync(); }
+            if (pa.Id == 0) { db.Paises.Add(pa); await db.SaveChangesAsync(); }
 
-            var dep = await Db.Departamentos.FirstOrDefaultAsync(d => d.Nombre == departamento && d.PaisId == pa.Id)
+            var dep = await db.Departamentos.FirstOrDefaultAsync(d => d.Nombre == departamento && d.PaisId == pa.Id)
                       ?? new Departamento { Nombre = departamento, PaisId = pa.Id };
-            if (dep.Id == 0) { Db.Departamentos.Add(dep); await Db.SaveChangesAsync(); }
+            if (dep.Id == 0) { db.Departamentos.Add(dep); await db.SaveChangesAsync(); }
 
-            var ciu = await Db.Ciudades.FirstOrDefaultAsync(c => c.Nombre == ciudad && c.DepartamentoId == dep.Id)
+            var ciu = await db.Ciudades.FirstOrDefaultAsync(c => c.Nombre == ciudad && c.DepartamentoId == dep.Id)
                       ?? new Ciudad { Nombre = ciudad, DepartamentoId = dep.Id, ZonaHorariaId = zona.Id };
-            if (ciu.Id == 0) { Db.Ciudades.Add(ciu); await Db.SaveChangesAsync(); }
+            if (ciu.Id == 0) { db.Ciudades.Add(ciu); await db.SaveChangesAsync(); }
 
             var dir = new Direccion
             {
                 Linea1 = linea1, Linea2 = linea2, Barrio = barrio,
                 Indicaciones = indicaciones, CiudadId = ciu.Id
             };
-            Db.Direcciones.Add(dir);
-            await Db.SaveChangesAsync();
+            db.Direcciones.Add(dir);
+            await db.SaveChangesAsync();
 
-            Db.Ubicaciones.Add(new Ubicacion
+            db.Ubicaciones.Add(new Ubicacion
             {
                 Nombre = nombreSede,
                 TipoUbicacion = tipo,
@@ -171,7 +173,7 @@
                 EsPrincipal = esPrincipal,
                 DireccionId = dir.Id
             });
-            await Db.SaveChangesAsync();
+            await db.SaveChangesAsync();
 
             Nav.NavigateTo("/", forceLoad: false);
         }

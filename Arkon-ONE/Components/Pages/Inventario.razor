@@ -14,7 +14,7 @@
 
     /* Toolbar */
     .inv-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); padding:var(--space-4); background:var(--color-surface); border:1px solid var(--color-border); border-bottom:none; border-radius:var(--radius-md) var(--radius-md) 0 0; }
-    .inv-toolbar-label { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); white-space:nowrap; }
+    .inv-toolbar-label { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); white-space:Nowrap; }
     .inv-search { flex:1; min-width:200px; }
 
     /* Table */
@@ -588,7 +588,7 @@
             Directory.CreateDirectory(dir);
             var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
             if (string.IsNullOrEmpty(ext)) ext = "png";
-            var nombre = $"prod_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
+            var nombre = $"prod_{DateTime.Now:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
             var ruta = Path.Combine(dir, nombre);
             await File.WriteAllBytesAsync(ruta, bytes);
             productoEditar.UrlImagen = ruta;
@@ -686,10 +686,12 @@
     {
         var existencias = await InventarioService.ObtenerExistenciasAsync();
         stockPorProducto = existencias
-            .GroupBy(e => e.Variante.ProductoId)
+            .Where(e => e.Variante is not null)
+            .GroupBy(e => e.Variante!.ProductoId)
             .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
         existenciasPorProducto = existencias
-            .GroupBy(e => e.Variante.ProductoId)
+            .Where(e => e.Variante is not null)
+            .GroupBy(e => e.Variante!.ProductoId)
             .ToDictionary(g => g.Key, g => g.ToList());
     }
 
