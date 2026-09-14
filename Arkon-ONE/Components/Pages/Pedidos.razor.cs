@@ -325,6 +325,7 @@ public partial class Pedidos
 
     private async Task ProcesarOrdenAsync()
     {
+        if (procesando) return;
         mensajeError = "";
         mensajeExito = "";
 
@@ -336,6 +337,11 @@ public partial class Pedidos
         if (tipoOrden == TipoOrden.Encargo && clienteSeleccionadoId == 0)
         {
             mensajeError = "El encargo requiere seleccionar un cliente.";
+            return;
+        }
+        if (tipoOrden == TipoOrden.Encargo && anticipo > Total)
+        {
+            mensajeError = $"El anticipo (${anticipo:N0}) no puede ser mayor al total (${Total:N0}).";
             return;
         }
 

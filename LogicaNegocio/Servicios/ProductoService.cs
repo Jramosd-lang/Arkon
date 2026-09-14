@@ -113,8 +113,10 @@ namespace LogicaNegocio.Servicios
         public async Task<Producto> CrearConVariantesAsync(Producto producto, List<string> tallas, List<string> colores)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
+            // Contar TODAS las productos de la categoría (incluidos soft-deleted):
+            // el índice único de codigo_sku cubre también las filas eliminadas.
             var numSecuencial = await context.Productos
-                .Where(p => p.CategoriaId == producto.CategoriaId && p.FechaEliminacion == null)
+                .Where(p => p.CategoriaId == producto.CategoriaId)
                 .CountAsync() + 1;
 
             producto.CodigoSku = $"CAT-{numSecuencial:D3}";

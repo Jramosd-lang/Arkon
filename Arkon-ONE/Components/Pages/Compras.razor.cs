@@ -302,48 +302,30 @@ public partial class Compras
 
     private async Task ConfirmarRecepcionAsync()
     {
+        if (guardandoRecepcion) return;
         mensajeRecepcion = "";
         guardandoRecepcion = true;
         try
         {
             var userId = GlobalState.UsuarioActual?.Id ?? 1;
-            foreach (var it in recepcionItems.Where(i => i.CantidadAhora > 0))
-            {
-                // Entrada de inventario
-                await InventarioService.AjustarStockAsync(
-                    existenciaId: await ObtenerExistenciaIdAsync(it.VarianteId),
-                    cantidad: it.CantidadAhora,
-                    tipoMovimiento: TipoMovimiento.Entrada,
-                    usuarioId: userId,
-                    observaciones: $"Recepción OC {ordenRecepcion!.Numero}" + (string.IsNullOrEmpty(observacionesRecepcion) ? "" : $" · {observacionesRecepcion}")
-                );
 
-                // Actualizar CantidadRecibida en item
-                var item = ordenRecepcion!.ItemsOrdenCompra.First(i => i.Id == it.ItemId);
-                item.CantidadRecibida += it.CantidadAhora;
-            }
+            var ordenActualizada = await OrdenCompraService.RegistrarRecepcionAsync(
+                ordenRecepcion!.Id,
+                recepcionItems.Where(i => i.CantidadAhora > 0).Select(i => (i.ItemId, i.CantidadAhora)),
+                userId,
+                observacionesRecepcion);
 
-            // Recalcular estado
-            var todosCompletos = ordenRecepcion!.ItemsOrdenCompra.All(i => i.CantidadRecibida >= i.CantidadOrdenada);
-            var algunoRecibido = ordenRecepcion.ItemsOrdenCompra.Any(i => i.CantidadRecibida > 0);
-            ordenRecepcion.Estado = todosCompletos ? EstadoCompra.Recibida
-                                  : algunoRecibido ? EstadoCompra.Parcial
-                                  : EstadoCompra.Pendiente;
-            await OrdenCompraService.ActualizarAsync(ordenRecepcion);
+            ordenRecepcion = ordenActualizada;
+            foreach (var it in recepcionItems)
+                it.CantidadAhora = 0;
 
             todasOrdenes = await OrdenCompraService.ObtenerTodasAsync();
             Filtrar();
             exitoRecepcion   = true;
-            mensajeRecepcion = $"Recepción registrada. Estado: {ordenRecepcion.Estado}.";
+            mensajeRecepcion = $"Recepción registrada. Estado: {ordenActualizada.Estado}.";
         }
         catch (Exception ex) { exitoRecepcion = false; mensajeRecepcion = $"Error: {ex.Message}"; }
         finally { guardandoRecepcion = false; }
-    }
-
-    private async Task<int> ObtenerExistenciaIdAsync(int varianteId)
-    {
-        var existencias = await InventarioService.ObtenerExistenciasAsync();
-        return existencias.FirstOrDefault(e => e.VarianteId == varianteId)?.Id ?? 0;
     }
 
     private async Task ExportarOcPdfAsync(OrdenCompra? orden)

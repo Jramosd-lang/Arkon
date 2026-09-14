@@ -219,7 +219,11 @@ namespace LogicaNegocio.Servicios
             var itemsViejos = await context.ItemsOrdenTrabajo
                 .Where(i => i.OrdenTrabajoId == orden.Id)
                 .ToListAsync();
-            context.ItemsOrdenTrabajo.RemoveRange(itemsViejos);
+
+            // Ajuste de stock por delta (solo órdenes que descontaron stock al crearse):
+            // la edición debe compensar la diferencia entre ítems viejos y nuevos.
+            if (orden.TipoOrden != TipoOrden.Cotizacion && orden.TipoOrden != null)
+                await AjustarStockEdicionAsync(context, orden, itemsViejos);
 
             // Ensure new items have no stale IDs
             foreach (var item in orden.ItemsOrdenTrabajo)
@@ -228,6 +232,88 @@ namespace LogicaNegocio.Servicios
             context.OrdenesTrabajo.Update(orden);
             await context.SaveChangesAsync();
             return orden;
+        }
+
+        private static async Task<ExistenciaInventario?> ResolverExistenciaAsync(
+            SistemaGestionContext context, ItemOrdenTrabajo item)
+        {
+            if (item.ProductoId is null) return null;
+
+            VarianteProducto? variante = null;
+            if (item.VarianteProductoId.HasValue)
+                variante = await context.VariantesProductos
+                    .FirstOrDefaultAsync(v => v.Id == item.VarianteProductoId.Value);
+
+            if (variante is null)
+                variante = await context.VariantesProductos
+                    .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
+                    .FirstOrDefaultAsync();
+
+            if (variante is null) return null;
+
+            return await context.ExistenciasInventario
+                .FirstOrDefaultAsync(e => e.VarianteId == variante.Id);
+        }
+
+        private static async Task AjustarStockEdicionAsync(
+            SistemaGestionContext context, OrdenTrabajo orden, List<ItemOrdenTrabajo> itemsViejos)
+        {
+            var cantidadesViejas = new Dictionary<int, int>();
+            foreach (var item in itemsViejos)
+            {
+                var existencia = await ResolverExistenciaAsync(context, item);
+                if (existencia is null) continue;
+                cantidadesViejas.TryGetValue(existencia.Id, out var qty);
+                cantidadesViejas[existencia.Id] = qty + item.Cantidad;
+            }
+
+            var cantidadesNuevas = new Dictionary<int, (int qty, string desc, int? usuarioId)>();
+            foreach (var item in orden.ItemsOrdenTrabajo)
+            {
+                var existencia = await ResolverExistenciaAsync(context, item);
+                if (existencia is null) continue;
+                var (qty, _, _) = cantidadesNuevas.TryGetValue(existencia.Id, out var prev) ? prev : (0, "", null);
+                cantidadesNuevas[existencia.Id] = (qty + item.Cantidad, item.Descripcion ?? "", orden.UsuarioId);
+            }
+
+            var ajustes = new List<(ExistenciaInventario existencia, int delta, string desc)>();
+            foreach (var existenciaId in cantidadesViejas.Keys.Union(cantidadesNuevas.Keys))
+            {
+                cantidadesViejas.TryGetValue(existenciaId, out var viejo);
+                var nuevo = cantidadesNuevas.TryGetValue(existenciaId, out var n) ? n.qty : 0;
+                var delta = nuevo - viejo;
+                if (delta == 0) continue;
+                var existencia = await context.ExistenciasInventario.FindAsync(existenciaId);
+                if (existencia is null) continue;
+                ajustes.Add((existencia, delta, cantidadesNuevas.TryGetValue(existenciaId, out var info) ? info.desc : ""));
+            }
+
+            if (ajustes.Count == 0) return;
+
+            var faltantes = ajustes
+                .Where(a => a.delta > 0 && a.existencia.CantidadDisponible < a.delta)
+                .Select(a => $"{a.desc}: disponible {a.existencia.CantidadDisponible}, requerido {a.delta}")
+                .ToList();
+            if (faltantes.Count > 0)
+                throw new InvalidOperationException(
+                    "Stock insuficiente para editar la orden: " + string.Join("; ", faltantes));
+
+            foreach (var (existencia, delta, desc) in ajustes)
+            {
+                context.MovimientosInventario.Add(new MovimientoInventario
+                {
+                    ExistenciaId    = existencia.Id,
+                    Cantidad        = Math.Abs(delta),
+                    TipoMovimiento  = delta < 0 ? "entrada" : "salida",
+                    TipoReferencia  = "edicion_orden",
+                    Observaciones   = $"Edición {orden.Numero} - {desc}",
+                    UsuarioId       = orden.UsuarioId,
+                    FechaMovimiento = DateTime.Now
+                });
+
+                existencia.CantidadDisponible -= delta;
+                existencia.FechaActualizacion  = DateTime.Now;
+            }
         }
 
         private static readonly Dictionary<string, HashSet<string>> _transicionesValidas = new()
@@ -245,7 +331,9 @@ namespace LogicaNegocio.Servicios
         public async Task CambiarEstadoAsync(int id, string nuevoEstado)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
-            var orden = await context.OrdenesTrabajo.FindAsync(id);
+            var orden = await context.OrdenesTrabajo
+                .Include(o => o.ItemsOrdenTrabajo)
+                .FirstOrDefaultAsync(o => o.Id == id);
             if (orden is null) return;
 
             if (_transicionesValidas.TryGetValue(orden.Estado ?? "", out var permitidos)
@@ -253,9 +341,17 @@ namespace LogicaNegocio.Servicios
                 throw new InvalidOperationException(
                     $"Transición inválida: {orden.Estado} → {nuevoEstado}.");
 
+            var estadoAnterior = orden.Estado;
             orden.Estado = nuevoEstado;
             if (nuevoEstado == EstadoOrden.Entregado)
                 orden.FechaEntrega = DateTime.Now;
+
+            // Cancelar una orden que descontó stock debe devolverlo
+            if (nuevoEstado == EstadoOrden.Cancelado
+                && estadoAnterior != EstadoOrden.Cancelado
+                && orden.TipoOrden != TipoOrden.Cotizacion)
+                await RestaurarStockAsync(context, orden);
+
             await context.SaveChangesAsync();
         }
 

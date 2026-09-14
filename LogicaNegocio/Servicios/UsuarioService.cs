@@ -72,9 +72,24 @@ namespace LogicaNegocio.Servicios
         public async Task<Usuario> ActualizarAsync(Usuario usuario)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
-            context.Usuarios.Update(usuario);
+            var existente = await context.Usuarios.FirstOrDefaultAsync(u => u.Id == usuario.Id);
+            if (existente is null)
+            {
+                context.Usuarios.Add(usuario);
+                await context.SaveChangesAsync();
+                return usuario;
+            }
+
+            // Copia solo los campos editables: nunca pisa ContrasenaHash ni FechaCreacion
+            existente.PrimerNombre = usuario.PrimerNombre;
+            existente.PrimerApellido = usuario.PrimerApellido;
+            existente.Correo = usuario.Correo;
+            existente.Telefono = usuario.Telefono;
+            existente.RolId = usuario.RolId;
+            existente.Estado = usuario.Estado;
+            existente.UbicacionAsignadaId = usuario.UbicacionAsignadaId;
             await context.SaveChangesAsync();
-            return usuario;
+            return existente;
         }
 
         public async Task CambiarContrasenaAsync(int id, string nuevaContrasena)

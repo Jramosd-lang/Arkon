@@ -235,6 +235,7 @@ public partial class Cotizaciones
 
     private async Task GuardarCotizacionAsync()
     {
+        if (procesando) return;
         mensajeError = "";
         if (!items.Any()) { mensajeError = "Agrega al menos un producto."; return; }
         procesando = true;
@@ -311,18 +312,32 @@ public partial class Cotizaciones
 
     private async Task ConvertirEnVentaAsync(int id)
     {
+        if (procesando) return;
         mensajeError = "";
         procesando = true;
         try
         {
             var orig = await OrdenTrabajoService.ObtenerPorIdAsync(id);
             if (orig is null) return;
+            if (orig.Estado != EstadoOrden.Cotizacion)
+            {
+                mensajeError = "La cotización ya no está abierta.";
+                return;
+            }
 
-            decimal ivaTasa = Impuestos.IvaTasaPredeterminada;
-            try { var emp = await EmpresaService.ObtenerAsync(); ivaTasa = emp.IvaPorcentaje / 100m; } catch { }
-
-            var subtotal = orig.SubtotalMonto ?? orig.ItemsOrdenTrabajo.Sum(i => i.PrecioUnitario * i.Cantidad);
-            var ivaMonto = Math.Round(subtotal * ivaTasa, 2);
+            // Usar los datos congelados de la cotización: el total convertido debe
+            // coincidir con lo que el cliente vio impreso (no re-precio con la tasa actual).
+            var subtotal  = orig.SubtotalMonto ?? orig.ItemsOrdenTrabajo.Sum(i => i.PrecioUnitario * i.Cantidad);
+            var descuento = orig.DescuentoMonto ?? 0;
+            decimal ivaTasa;
+            if (orig.IvaPorcentaje.HasValue)
+                ivaTasa = orig.IvaPorcentaje.Value / 100m;
+            else
+            {
+                ivaTasa = Impuestos.IvaTasaPredeterminada;
+                try { var emp = await EmpresaService.ObtenerAsync(); ivaTasa = emp.IvaPorcentaje / 100m; } catch { }
+            }
+            var ivaMonto = Math.Round((subtotal - descuento) * ivaTasa, 2, MidpointRounding.AwayFromZero);
 
             var nueva = new OrdenTrabajo
             {
@@ -333,11 +348,11 @@ public partial class Cotizaciones
                 Prioridad              = orig.Prioridad,
                 MetodoPago             = null,
                 SubtotalMonto          = subtotal,
-                DescuentoMonto         = orig.DescuentoMonto ?? 0,
+                DescuentoMonto         = descuento,
                 IvaPorcentaje          = ivaTasa * 100m,
                 IvaMonto               = ivaMonto,
                 AnticipoPagado         = 0,
-                TotalMonto             = subtotal + ivaMonto,
+                TotalMonto             = subtotal - descuento + ivaMonto,
                 FechaCompromisoEntrega = orig.FechaCompromisoEntrega,
                 Descripcion            = $"Convertida desde cotización {orig.Numero}",
                 ItemsOrdenTrabajo      = orig.ItemsOrdenTrabajo.Select(i => new ItemOrdenTrabajo
