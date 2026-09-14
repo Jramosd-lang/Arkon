@@ -182,9 +182,16 @@ public partial class Configuracion
 
     private async Task QuitarImagenVarianteAsync(VarianteProducto v)
     {
-        await ProductoService.ActualizarImagenVarianteAsync(v.Id, null);
-        v.UrlImagen = null;
-        await InvokeAsync(StateHasChanged);
+        try
+        {
+            await ProductoService.ActualizarImagenVarianteAsync(v.Id, null);
+            v.UrlImagen = null;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al quitar la imagen de la variante: " + ex.Message;
+        }
     }
 
     // ─── Fin Firebase config ───
@@ -317,19 +324,33 @@ public partial class Configuracion
 
     private async Task AgregarCategoriaAsync()
     {
-        if (string.IsNullOrWhiteSpace(nuevaCategoriaNombre)) return;
-        await CategoriaService.CrearAsync(new CategoriaProducto { Nombre = nuevaCategoriaNombre.Trim() });
-        nuevaCategoriaNombre = "";
-        categorias = await CategoriaService.ObtenerTodasAsync();
-        categoriasProductoOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Seleccionar categoría...") };
-        categoriasProductoOpciones.AddRange(categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)));
-        logEntradas.Insert(0, new() { Titulo = "Categoría creada", Descripcion = "Se agregó nueva categoría" });
+        try
+        {
+            if (string.IsNullOrWhiteSpace(nuevaCategoriaNombre)) return;
+            await CategoriaService.CrearAsync(new CategoriaProducto { Nombre = nuevaCategoriaNombre.Trim() });
+            nuevaCategoriaNombre = "";
+            categorias = await CategoriaService.ObtenerTodasAsync();
+            categoriasProductoOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Seleccionar categoría...") };
+            categoriasProductoOpciones.AddRange(categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)));
+            logEntradas.Insert(0, new() { Titulo = "Categoría creada", Descripcion = "Se agregó nueva categoría" });
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al agregar la categoría: " + ex.Message;
+        }
     }
 
     private async Task EliminarCategoriaAsync(int id)
     {
-        await CategoriaService.EliminarAsync(id);
-        categorias = await CategoriaService.ObtenerTodasAsync();
+        try
+        {
+            await CategoriaService.EliminarAsync(id);
+            categorias = await CategoriaService.ObtenerTodasAsync();
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al eliminar la categoría: " + ex.Message;
+        }
     }
 
     private void CancelarFormUsuario()
@@ -360,48 +381,69 @@ public partial class Configuracion
 
     private async Task GuardarUsuarioAsync()
     {
-        mensajeError = "";
-        if (string.IsNullOrWhiteSpace(nuevoUsuario.PrimerNombre) || string.IsNullOrWhiteSpace(nuevoUsuario.PrimerApellido) || string.IsNullOrWhiteSpace(nuevoUsuario.Correo))
+        try
         {
-            mensajeError = "Nombre, apellido y correo son obligatorios.";
-            return;
+            mensajeError = "";
+            if (string.IsNullOrWhiteSpace(nuevoUsuario.PrimerNombre) || string.IsNullOrWhiteSpace(nuevoUsuario.PrimerApellido) || string.IsNullOrWhiteSpace(nuevoUsuario.Correo))
+            {
+                mensajeError = "Nombre, apellido y correo son obligatorios.";
+                return;
+            }
+            if (editandoUsuarioId == 0 && string.IsNullOrWhiteSpace(contrasenaUsuario))
+            {
+                mensajeError = "La contraseña es obligatoria para usuarios nuevos.";
+                return;
+            }
+            if (editandoUsuarioId > 0)
+            {
+                await UsuarioService.ActualizarAsync(nuevoUsuario);
+                if (!string.IsNullOrWhiteSpace(contrasenaUsuario))
+                    await UsuarioService.CambiarContrasenaAsync(editandoUsuarioId, contrasenaUsuario);
+                logEntradas.Insert(0, new() { Titulo = "Usuario actualizado", Descripcion = $"Se editaron los datos del usuario #{editandoUsuarioId}" });
+            }
+            else
+            {
+                await UsuarioService.CrearAsync(nuevoUsuario, contrasenaUsuario);
+                logEntradas.Insert(0, new() { Titulo = "Usuario creado", Descripcion = "Nuevo usuario registrado" });
+            }
+            nuevoUsuario = new() { Estado = "activo", RolId = 2, Telefono = "" };
+            contrasenaUsuario = "";
+            editandoUsuarioId = 0;
+            mostrarFormUsuario = false;
+            usuarios = await UsuarioService.ObtenerTodosAsync();
         }
-        if (editandoUsuarioId == 0 && string.IsNullOrWhiteSpace(contrasenaUsuario))
+        catch (Exception ex)
         {
-            mensajeError = "La contraseña es obligatoria para usuarios nuevos.";
-            return;
+            mensajeError = "Error al guardar el usuario: " + ex.Message;
         }
-        if (editandoUsuarioId > 0)
-        {
-            await UsuarioService.ActualizarAsync(nuevoUsuario);
-            if (!string.IsNullOrWhiteSpace(contrasenaUsuario))
-                await UsuarioService.CambiarContrasenaAsync(editandoUsuarioId, contrasenaUsuario);
-            logEntradas.Insert(0, new() { Titulo = "Usuario actualizado", Descripcion = $"Se editaron los datos del usuario #{editandoUsuarioId}" });
-        }
-        else
-        {
-            await UsuarioService.CrearAsync(nuevoUsuario, contrasenaUsuario);
-            logEntradas.Insert(0, new() { Titulo = "Usuario creado", Descripcion = "Nuevo usuario registrado" });
-        }
-        nuevoUsuario = new() { Estado = "activo", RolId = 2, Telefono = "" };
-        contrasenaUsuario = "";
-        editandoUsuarioId = 0;
-        mostrarFormUsuario = false;
-        usuarios = await UsuarioService.ObtenerTodosAsync();
     }
 
     private async Task EliminarUsuarioAsync(int id)
     {
-        await UsuarioService.EliminarAsync(id);
-        usuarios = await UsuarioService.ObtenerTodosAsync();
-        logEntradas.Insert(0, new() { Titulo = "Usuario eliminado", Descripcion = $"Se desactivó el usuario #{id}" });
+        try
+        {
+            await UsuarioService.EliminarAsync(id);
+            usuarios = await UsuarioService.ObtenerTodosAsync();
+            logEntradas.Insert(0, new() { Titulo = "Usuario eliminado", Descripcion = $"Se desactivó el usuario #{id}" });
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al eliminar el usuario: " + ex.Message;
+        }
     }
 
     private async Task EliminarProductoAsync(int id)
     {
-        await ProductoService.EliminarAsync(id);
-        productos = await ProductoService.ObtenerActivosAsync();
-        logEntradas.Insert(0, new() { Titulo = "Producto desactivado", Descripcion = $"Producto #{id} eliminado del catálogo" });
+        try
+        {
+            await ProductoService.EliminarAsync(id);
+            productos = await ProductoService.ObtenerActivosAsync();
+            logEntradas.Insert(0, new() { Titulo = "Producto desactivado", Descripcion = $"Producto #{id} eliminado del catálogo" });
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorProducto = "Error al eliminar el producto: " + ex.Message;
+        }
     }
 
     private void CancelarFormProducto()
@@ -418,58 +460,93 @@ public partial class Configuracion
 
     private async Task GuardarProductoAsync()
     {
-        mensajeErrorProducto = "";
-        mensajeExitoProducto = "";
-        if (string.IsNullOrWhiteSpace(nuevoProducto.Nombre)) { mensajeErrorProducto = "El nombre del producto es obligatorio."; return; }
-        if (nuevoProducto.CategoriaId == 0) { mensajeErrorProducto = "Selecciona una categoría."; return; }
-        if (nuevoProducto.PrecioBase <= 0) { mensajeErrorProducto = "El precio base debe ser mayor a 0."; return; }
+        try
+        {
+            mensajeErrorProducto = "";
+            mensajeExitoProducto = "";
+            if (string.IsNullOrWhiteSpace(nuevoProducto.Nombre)) { mensajeErrorProducto = "El nombre del producto es obligatorio."; return; }
+            if (nuevoProducto.CategoriaId == 0) { mensajeErrorProducto = "Selecciona una categoría."; return; }
+            if (nuevoProducto.PrecioBase <= 0) { mensajeErrorProducto = "El precio base debe ser mayor a 0."; return; }
 
-        var tallas  = prodTallasSeleccionadas.Select(t => t.Nombre).ToList();
-        var colores = prodColoresSeleccionados.Select(c => c.Nombre).ToList();
-        await ProductoService.CrearConVariantesAsync(nuevoProducto, tallas, colores);
-        var nombreGuardado = nuevoProducto.Nombre;
-        var variantesMsg   = tallas.Any() && colores.Any()
-            ? $" con {tallas.Count}×{colores.Count} variantes"
-            : "";
-        nuevoProducto = new() { Estado = "activo", UnidadMedida = "unidad" };
-        prodTallasSeleccionadas.Clear();
-        prodColoresSeleccionados.Clear();
-        prodTallaDropdownId = 0;
-        prodColorDropdownId = 0;
-        productos = await ProductoService.ObtenerActivosAsync();
-        mensajeExitoProducto = $"Producto \"{nombreGuardado}\" creado{variantesMsg}.";
-        logEntradas.Insert(0, new() { Titulo = "Producto creado", Descripcion = $"Se agregó \"{nombreGuardado}\" al catálogo{variantesMsg}" });
+            var tallas  = prodTallasSeleccionadas.Select(t => t.Nombre).ToList();
+            var colores = prodColoresSeleccionados.Select(c => c.Nombre).ToList();
+            await ProductoService.CrearConVariantesAsync(nuevoProducto, tallas, colores);
+            var nombreGuardado = nuevoProducto.Nombre;
+            var variantesMsg   = tallas.Any() && colores.Any()
+                ? $" con {tallas.Count}×{colores.Count} variantes"
+                : "";
+            nuevoProducto = new() { Estado = "activo", UnidadMedida = "unidad" };
+            prodTallasSeleccionadas.Clear();
+            prodColoresSeleccionados.Clear();
+            prodTallaDropdownId = 0;
+            prodColorDropdownId = 0;
+            productos = await ProductoService.ObtenerActivosAsync();
+            mensajeExitoProducto = $"Producto \"{nombreGuardado}\" creado{variantesMsg}.";
+            logEntradas.Insert(0, new() { Titulo = "Producto creado", Descripcion = $"Se agregó \"{nombreGuardado}\" al catálogo{variantesMsg}" });
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorProducto = "Error al guardar el producto: " + ex.Message;
+        }
     }
 
     // ─── Catálogo variantes ───
     private async Task AgregarTallaCatalogoAsync()
     {
-        if (string.IsNullOrWhiteSpace(nuevaTallaCatalogo)) return;
-        await CatalogoVarianteService.CrearTallaAsync(nuevaTallaCatalogo.Trim());
-        nuevaTallaCatalogo = "";
-        catTallas = await CatalogoVarianteService.ObtenerTallasAsync();
-        logEntradas.Insert(0, new() { Titulo = "Talla agregada", Descripcion = "Nueva talla en catálogo global" });
+        try
+        {
+            if (string.IsNullOrWhiteSpace(nuevaTallaCatalogo)) return;
+            await CatalogoVarianteService.CrearTallaAsync(nuevaTallaCatalogo.Trim());
+            nuevaTallaCatalogo = "";
+            catTallas = await CatalogoVarianteService.ObtenerTallasAsync();
+            logEntradas.Insert(0, new() { Titulo = "Talla agregada", Descripcion = "Nueva talla en catálogo global" });
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al agregar la talla: " + ex.Message;
+        }
     }
 
     private async Task EliminarTallaCatalogoAsync(int id)
     {
-        await CatalogoVarianteService.EliminarTallaAsync(id);
-        catTallas = await CatalogoVarianteService.ObtenerTallasAsync();
+        try
+        {
+            await CatalogoVarianteService.EliminarTallaAsync(id);
+            catTallas = await CatalogoVarianteService.ObtenerTallasAsync();
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al eliminar la talla: " + ex.Message;
+        }
     }
 
     private async Task AgregarColorCatalogoAsync()
     {
-        if (string.IsNullOrWhiteSpace(nuevoColorCatalogo)) return;
-        await CatalogoVarianteService.CrearColorAsync(nuevoColorCatalogo.Trim());
-        nuevoColorCatalogo = "";
-        catColores = await CatalogoVarianteService.ObtenerColoresAsync();
-        logEntradas.Insert(0, new() { Titulo = "Color agregado", Descripcion = "Nuevo color en catálogo global" });
+        try
+        {
+            if (string.IsNullOrWhiteSpace(nuevoColorCatalogo)) return;
+            await CatalogoVarianteService.CrearColorAsync(nuevoColorCatalogo.Trim());
+            nuevoColorCatalogo = "";
+            catColores = await CatalogoVarianteService.ObtenerColoresAsync();
+            logEntradas.Insert(0, new() { Titulo = "Color agregado", Descripcion = "Nuevo color en catálogo global" });
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al agregar el color: " + ex.Message;
+        }
     }
 
     private async Task EliminarColorCatalogoAsync(int id)
     {
-        await CatalogoVarianteService.EliminarColorAsync(id);
-        catColores = await CatalogoVarianteService.ObtenerColoresAsync();
+        try
+        {
+            await CatalogoVarianteService.EliminarColorAsync(id);
+            catColores = await CatalogoVarianteService.ObtenerColoresAsync();
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al eliminar el color: " + ex.Message;
+        }
     }
 
     private async Task OnTallaCatalogoKeyDown(KeyboardEventArgs e)
@@ -533,14 +610,25 @@ public partial class Configuracion
             productoEditando = await ProductoService.ObtenerPorIdAsync(productoEditando.Id);
             logEntradas.Insert(0, new() { Titulo = "Variantes agregadas", Descripcion = $"+{n} variantes en \"{productoEditando?.Nombre}\"" });
         }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al agregar las variantes: " + ex.Message;
+        }
         finally { guardandoVariantes = false; }
     }
 
     private async Task EliminarVarianteEditAsync(int varianteId)
     {
-        await ProductoService.EliminarVarianteAsync(varianteId);
-        if (productoEditando != null)
-            productoEditando = await ProductoService.ObtenerPorIdAsync(productoEditando.Id);
+        try
+        {
+            await ProductoService.EliminarVarianteAsync(varianteId);
+            if (productoEditando != null)
+                productoEditando = await ProductoService.ObtenerPorIdAsync(productoEditando.Id);
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al eliminar la variante: " + ex.Message;
+        }
     }
 
     private async Task OnEnterCategoria(KeyboardEventArgs e)
@@ -551,9 +639,16 @@ public partial class Configuracion
     // ─── Editar producto ───
     private async Task AbrirEditarProductoAsync(int productoId)
     {
-        productoEditando = await ProductoService.ObtenerPorIdAsync(productoId);
-        mensajeErrorEditarProducto = "";
-        mostrarEditarProducto = true;
+        try
+        {
+            productoEditando = await ProductoService.ObtenerPorIdAsync(productoId);
+            mensajeErrorEditarProducto = "";
+            mostrarEditarProducto = true;
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al cargar el producto: " + ex.Message;
+        }
     }
 
     private void CancelarEditarProducto()
@@ -596,6 +691,10 @@ public partial class Configuracion
             logEntradas.Insert(0, new() { Titulo = "Producto actualizado", Descripcion = $"Se editó \"{productoEditando.Nombre}\"" });
             mostrarEditarProducto = false;
             productoEditando = null;
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al guardar el producto: " + ex.Message;
         }
         finally
         {

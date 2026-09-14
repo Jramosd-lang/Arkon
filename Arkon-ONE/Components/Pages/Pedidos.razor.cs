@@ -544,7 +544,14 @@ public partial class Pedidos
 
     private async Task ImprimirFactura()
     {
-        await JS.InvokeVoidAsync("window.print");
+        try
+        {
+            await JS.InvokeVoidAsync("window.print");
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al imprimir: " + ex.Message;
+        }
     }
 
     private MarkupString RenderSvgMarkers(
