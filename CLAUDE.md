@@ -9,17 +9,9 @@ Arkon-ONE: ERP de escritorio/móvil para una empresa colombiana de bordado. Apli
 ## Build / Run
 
 ```bash
-# Restore en orden correcto (evita contaminación de assets entre TFMs)
-dotnet restore Arkon-ONE/GUI.csproj -p:TargetFrameworks=net10.0-windows10.0.19041.0
-dotnet restore LogicaNegocio/LogicaNegocio.csproj
-dotnet restore Entidades/Entidades.csproj
-dotnet restore AccesoDatos/AccesoDatos.csproj
-
-# Build Windows (si NO tienes workload android/ios instalado, override TargetFrameworks + --no-restore)
-dotnet build Arkon-ONE/GUI.csproj -p:TargetFrameworks=net10.0-windows10.0.19041.0 --no-restore
-
-# Run (Windows)
-dotnet run --project Arkon-ONE/GUI.csproj -f net10.0-windows10.0.19041.0
+# Build / Run (Windows)
+dotnet build Arkon-ONE/GUI.csproj
+dotnet run --project Arkon-ONE/GUI.csproj
 
 # Libs (net10.0)
 dotnet build AccesoDatos/AccesoDatos.csproj
@@ -27,11 +19,9 @@ dotnet build LogicaNegocio/LogicaNegocio.csproj
 dotnet build Entidades/Entidades.csproj
 ```
 
-**Gotcha de restore**: `dotnet build` hace restore implícito que propaga el TFM override del GUI a las libs y regenera sus `obj/project.assets.json` solo-windows → error `NETSDK1005: project.assets.json no tiene un destino para net10.0`. Si ocurre, re-restaura las libs en orden (GUI primero, luego las 3 libs) y compila con `--no-restore`. El restore de la solución completa falla si no tienes el workload android instalado (`NETSDK1147`).
-
-**Gotcha NU1012**: en el restore del GUI el override debe pasarse como `-p:TargetFrameworks=...` (forma corta). Con `-property:TargetFrameworks=...` el override NO se aplica y el assets queda con los 4 TFMs → error `NU1012: plataforma no está presente para net10.0-android...` al compilar. Si Visual Studio muestra esa pared de errores (`Entidades no referenciado`, `AspNetCore no existe`, componentes Radzen/NavLink no encontrados), es obj contaminado: borra los `obj/`+`bin/` de los 4 proyectos y repite la secuencia de restore de arriba.
-
 Solución: `Arkon-ONE.slnx` (formato slnx, no sln). Visual Studio 2022 17.14+ requerido.
+
+**Target frameworks**: el GUI declara SOLO `net10.0-windows10.0.19041.0` (decisión 2026-09-14: el restore multi-TFM rompía VS/CLI sin workloads móviles). La lista completa para volver a Android/iOS está en el comentario de `GUI.csproj` — al re-habilitarla se reinstalan los gotchas de restore/NU1012 que estaban documentados aquí.
 
 No hay test project. No hay linter configurado.
 
