@@ -81,8 +81,10 @@ namespace Arkon_ONE
             {
                 var db = scope.ServiceProvider.GetRequiredService<SistemaGestionContext>();
 
-                // Si la DB existe pero fue creada con EnsureCreated() (sin historial de migraciones),
-                // registrar la migración inicial como ya aplicada para evitar "table already exists".
+                // Bootstrap del historial para DBs legacy creadas con EnsureCreated():
+                // tienen tablas pero no __EFMigrationsHistory. Solo en ese caso se
+                // registra Initial como ya aplicada; en una DB fresca Migrate() la
+                // ejecuta de verdad.
                 if (db.Database.CanConnect())
                 {
                     db.Database.ExecuteSqlRaw(
@@ -90,10 +92,30 @@ namespace Arkon_ONE
                         "(\"MigrationId\" TEXT NOT NULL CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY, " +
                         "\"ProductVersion\" TEXT NOT NULL)");
 
-                    db.Database.ExecuteSqlRaw(
-                        "INSERT OR IGNORE INTO \"__EFMigrationsHistory\" VALUES " +
-                        "('20260417170430_Initial', '8.0.25')");
+                    var connection = db.Database.GetDbConnection();
+                    connection.Open();
+                    try
+                    {
+                        using (var cmd = connection.CreateCommand())
+                        {
+                            cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' " +
+                                              "AND name NOT LIKE 'sqlite_%' AND name <> '__EFMigrationsHistory'";
+                            var tablas = Convert.ToInt32(cmd.ExecuteScalar());
+
+                            if (tablas > 0)
+                            {
+                                db.Database.ExecuteSqlRaw(
+                                    "INSERT OR IGNORE INTO \"__EFMigrationsHistory\" VALUES " +
+                                    "('20260417170430_Initial', '8.0.25')");
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        connection.Close();
+                    }
                 }
+
                 db.Database.Migrate();
             }
 

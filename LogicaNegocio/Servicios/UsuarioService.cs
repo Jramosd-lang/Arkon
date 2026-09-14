@@ -41,17 +41,20 @@ namespace LogicaNegocio.Servicios
         public async Task<Usuario?> AutenticarAsync(string correo, string contrasena)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
-            var hash = HashContrasena(contrasena);
             var usuario = await context.Usuarios
                 .Include(u => u.Rol)
                 .ThenInclude(r => r.Permisos)
-                .FirstOrDefaultAsync(u => u.Correo == correo && u.ContrasenaHash == hash && u.Estado == Estado.Activo);
+                .FirstOrDefaultAsync(u => u.Correo == correo && u.Estado == Estado.Activo);
 
-            if (usuario is not null)
-            {
-                usuario.UltimoAcceso = DateTime.Now;
-                await context.SaveChangesAsync();
-            }
+            if (usuario is null || !VerificarContrasena(contrasena, usuario.ContrasenaHash))
+                return null;
+
+            // Upgrade transparente: hashes legacy SHA256 se reemplazan por PBKDF2 al iniciar sesión
+            if (!usuario.ContrasenaHash.StartsWith(HashPrefix, StringComparison.Ordinal))
+                usuario.ContrasenaHash = HashContrasena(contrasena);
+
+            usuario.UltimoAcceso = DateTime.Now;
+            await context.SaveChangesAsync();
 
             return usuario;
         }
@@ -92,10 +95,33 @@ namespace LogicaNegocio.Servicios
             await context.SaveChangesAsync();
         }
 
+        private const string HashPrefix = "pbkdf2";
+        private const int IteracionesPbkdf2 = 100_000;
+
         private static string HashContrasena(string contrasena)
         {
-            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(contrasena));
-            return Convert.ToHexString(bytes).ToLower();
+            var salt = RandomNumberGenerator.GetBytes(16);
+            var hash = Rfc2898DeriveBytes.Pbkdf2(contrasena, salt, IteracionesPbkdf2, HashAlgorithmName.SHA256, 32);
+            return $"{HashPrefix}${IteracionesPbkdf2}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+        }
+
+        private static bool VerificarContrasena(string contrasena, string hashAlmacenado)
+        {
+            var partes = hashAlmacenado.Split('$');
+            if (partes.Length == 4 && partes[0] == HashPrefix
+                && int.TryParse(partes[1], out var iteraciones) && iteraciones > 0)
+            {
+                var hashEsperado = Convert.FromBase64String(partes[3]);
+                var hashCalculado = Rfc2898DeriveBytes.Pbkdf2(
+                    contrasena, Convert.FromBase64String(partes[2]), iteraciones, HashAlgorithmName.SHA256, hashEsperado.Length);
+                return CryptographicOperations.FixedTimeEquals(hashCalculado, hashEsperado);
+            }
+
+            // Legacy: SHA256 hex sin salt (se migra a PBKDF2 en el próximo login)
+            var legacy = SHA256.HashData(Encoding.UTF8.GetBytes(contrasena));
+            var legacyHex = Convert.ToHexString(legacy).ToLower();
+            return CryptographicOperations.FixedTimeEquals(
+                Encoding.UTF8.GetBytes(legacyHex), Encoding.UTF8.GetBytes(hashAlmacenado));
         }
     }
 }
