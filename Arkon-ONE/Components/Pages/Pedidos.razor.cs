@@ -106,6 +106,7 @@ public partial class Pedidos
     private decimal Iva => Math.Round(Subtotal * _ivaTasa, 2);
     private decimal Total => Subtotal + Iva;
     private decimal SaldoFinal => tipoOrden == TipoOrden.Encargo ? Total - anticipo : Total;
+    private string IvaPct => (_ivaTasa * 100m).ToString("0");
 
     protected override async Task OnInitializedAsync()
     {

@@ -64,14 +64,19 @@ namespace LogicaNegocio.Servicios
 
         public async Task<List<OrdenTrabajo>> ObtenerHoyAsync()
         {
+            return await ObtenerPorFechaAsync(DateTime.Today);
+        }
+
+        public async Task<List<OrdenTrabajo>> ObtenerPorFechaAsync(DateTime fecha)
+        {
             await using var context = await _contextFactory.CreateDbContextAsync();
-            var hoy = DateTime.Now.Date;
-            var manana = hoy.AddDays(1);
+            var desde = fecha.Date;
+            var hasta = desde.AddDays(1);
             return await context.OrdenesTrabajo
                 .AsNoTracking()
                 .Include(o => o.Cliente)
                 .Include(o => o.ItemsOrdenTrabajo)
-                .Where(o => o.FechaCreacion >= hoy && o.FechaCreacion < manana && o.Estado != EstadoOrden.Cancelado)
+                .Where(o => o.FechaCreacion >= desde && o.FechaCreacion < hasta && o.Estado != EstadoOrden.Cancelado)
                 .OrderByDescending(o => o.FechaCreacion)
                 .ToListAsync();
         }

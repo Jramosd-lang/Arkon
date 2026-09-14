@@ -290,7 +290,7 @@
                 <span style="font-weight:600;">$ @Subtotal.ToString("N2")</span>
             </div>
             <div class="total-row">
-                <span>IVA (19%)</span>
+                <span>IVA (@IvaPct%)</span>
                 <span style="font-weight:600;">$ @Iva.ToString("N2")</span>
             </div>
             @if (tipoOrden == "encargo" && anticipo > 0)
@@ -423,7 +423,7 @@
                     <span>$ @(facturaOrden.SubtotalMonto?.ToString("N2") ?? "0.00")</span>
                 </div>
                 <div class="fac-trow">
-                    <span>IVA (@((facturaOrden.IvaPorcentaje ?? 12m).ToString("0"))%)</span>
+                    <span>IVA (@((facturaOrden.IvaPorcentaje ?? 0m).ToString("0"))%)</span>
                     <span>$ @(facturaOrden.IvaMonto?.ToString("N2") ?? "0.00")</span>
                 </div>
                 @if (facturaOrden.TipoOrden == "encargo" && (facturaOrden.AnticipoPagado ?? 0) > 0)

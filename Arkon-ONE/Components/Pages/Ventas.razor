@@ -290,15 +290,23 @@
                                     <span>Descuento</span><span>- $ @facturaOrden.DescuentoMonto!.Value.ToString("N2")</span>
                                 </div>
                             }
+                            <div style="display:flex; justify-content:space-between; padding:8px 0; color:#64748b;">
+                                <span>IVA (@((facturaOrden.IvaPorcentaje ?? 0m).ToString("0"))%)</span>
+                                <span>$ @(facturaOrden.IvaMonto?.ToString("N2") ?? "0.00")</span>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; padding:16px 0; margin-top:8px; border-top:2px solid #0f172a; font-weight:800; color:#0f172a; font-size:1.25rem;">
+                                <span>TOTAL</span><span>$ @(facturaOrden.TotalMonto?.ToString("N2") ?? "0.00")</span>
+                            </div>
                             @if ((facturaOrden.AnticipoPagado ?? 0) > 0)
                             {
                                 <div style="display:flex; justify-content:space-between; padding:8px 0; color:#16a34a;">
                                     <span>Anticipo pagado</span><span>- $ @facturaOrden.AnticipoPagado!.Value.ToString("N2")</span>
                                 </div>
+                                <div style="display:flex; justify-content:space-between; padding:8px 0; font-weight:700; color:#0f172a;">
+                                    <span>SALDO PENDIENTE</span>
+                                    <span>$ @((facturaOrden.TotalMonto ?? 0m) - facturaOrden.AnticipoPagado!.Value).ToString("N2")</span>
+                                </div>
                             }
-                            <div style="display:flex; justify-content:space-between; padding:16px 0; margin-top:8px; border-top:2px solid #0f172a; font-weight:800; color:#0f172a; font-size:1.25rem;">
-                                <span>TOTAL</span><span>$ @(facturaOrden.TotalMonto?.ToString("N2") ?? "0.00")</span>
-                            </div>
                         </div>
                     </div>
 

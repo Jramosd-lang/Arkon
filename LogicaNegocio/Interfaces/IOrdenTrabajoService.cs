@@ -9,6 +9,7 @@ namespace LogicaNegocio.Interfaces
         Task<List<OrdenTrabajo>> ObtenerPorClienteAsync(int clienteId);
         Task<List<OrdenTrabajo>> ObtenerPorEstadoAsync(string estado);
         Task<List<OrdenTrabajo>> ObtenerHoyAsync();
+        Task<List<OrdenTrabajo>> ObtenerPorFechaAsync(DateTime fecha);
         Task<OrdenTrabajo> CrearAsync(OrdenTrabajo orden);
         Task<OrdenTrabajo> ActualizarAsync(OrdenTrabajo orden);
         Task CambiarEstadoAsync(int id, string nuevoEstado);

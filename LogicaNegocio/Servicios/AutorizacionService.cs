@@ -1,5 +1,6 @@
 using AccesoDatos.Contexto;
 using Entidades;
+using LogicaNegocio.Constantes;
 using LogicaNegocio.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,7 +34,7 @@ namespace LogicaNegocio.Servicios
                 .AsNoTracking()
                 .Include(u => u.Rol)
                 .ThenInclude(r => r.Permisos)
-                .FirstOrDefaultAsync(u => u.Id == usuarioId);
+                .FirstOrDefaultAsync(u => u.Id == usuarioId && u.Estado == Estado.Activo);
 
             if (usuario?.Rol?.Permisos is null) return new List<string>();
 
@@ -60,7 +61,7 @@ namespace LogicaNegocio.Servicios
                 .AsNoTracking()
                 .Include(u => u.Rol)
                 .ThenInclude(r => r.Permisos)
-                .FirstOrDefaultAsync(u => u.Id == usuarioId);
+                .FirstOrDefaultAsync(u => u.Id == usuarioId && u.Estado == Estado.Activo);
 
             if (usuario?.Rol?.Permisos is null) return false;
 

@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @using LogicaNegocio.Servicios
+@using LogicaNegocio.Constantes
 @using AccesoDatos.Contexto
 @using Microsoft.EntityFrameworkCore
 @inject GlobalState GlobalState
@@ -151,6 +152,18 @@ else
         if (GlobalState.UsuarioActual != null && !esRutaAuth)
         {
             var userId = GlobalState.UsuarioActual.Id;
+
+            // Revalidar la sesión contra la DB: un usuario desactivado a mitad de
+            // sesión debe perder acceso inmediatamente, no solo al reiniciar.
+            var activo = await db.Usuarios.AsNoTracking()
+                .AnyAsync(u => u.Id == userId && u.Estado == Estado.Activo);
+            if (!activo)
+            {
+                GlobalState.SetUsuario(null);
+                NavigationManager.NavigateTo("/login");
+                return;
+            }
+
             var pin = await SecureStorage.Default.GetAsync($"pin_caja_{userId}") ?? "";
             if (string.IsNullOrEmpty(pin))
             {

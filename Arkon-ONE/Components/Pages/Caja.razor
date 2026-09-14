@@ -384,6 +384,7 @@
     private bool mostrarPinModal      = false;
     private bool cerrando             = false;
     private bool cajaYaCerrada        = false;
+    private DateTime fechaDia         = DateTime.Today;
     private bool exitoCierre          = false;
     private bool firebaseConfigurado;
     private string mensajeCierre       = "";
@@ -405,15 +406,16 @@
     protected override async Task OnInitializedAsync()
     {
         firebaseConfigurado = FirebaseService.EstaConfigurado();
-        var hoy = DateTime.Today;
-        totalDiario     = await CajaService.ObtenerTotalDiarioAsync(hoy);
-        totalEfectivo   = await CajaService.ObtenerTotalEfectivoAsync(hoy);
-        totalTarjeta    = await CajaService.ObtenerTotalTarjetaAsync(hoy);
+        fechaDia = DateTime.Today;
+        cajaYaCerrada = Preferences.Get($"cierre_caja_{fechaDia:yyyy-MM-dd}", false);
+        totalDiario     = await CajaService.ObtenerTotalDiarioAsync(fechaDia);
+        totalEfectivo   = await CajaService.ObtenerTotalEfectivoAsync(fechaDia);
+        totalTarjeta    = await CajaService.ObtenerTotalTarjetaAsync(fechaDia);
         totalOtros      = totalDiario - totalEfectivo - totalTarjeta;
         if (totalOtros < 0) totalOtros = 0;
-        cantidadOrdenes = await CajaService.ObtenerCantidadOrdenesAsync(hoy);
-        desglose        = await CajaService.ObtenerDesglosePorMetodoPagoAsync(hoy);
-        ordenesHoy      = await OrdenTrabajoService.ObtenerHoyAsync();
+        cantidadOrdenes = await CajaService.ObtenerCantidadOrdenesAsync(fechaDia);
+        desglose        = await CajaService.ObtenerDesglosePorMetodoPagoAsync(fechaDia);
+        ordenesHoy      = await OrdenTrabajoService.ObtenerPorFechaAsync(fechaDia);
         cargando        = false;
     }
 
@@ -463,8 +465,22 @@
             try { var e = await EmpresaService.ObtenerAsync(); nombreEmpresa = e.Nombre; }
             catch { /* default */ }
 
-            // Productos vendidos: agrupar por descripción + talla + color (variantes)
+            // Re-consultar TODO al momento del cierre (los totales de la pantalla
+            // quedaron obsoletos: ventas posteriores a la carga se perderían).
+            totalDiario     = await CajaService.ObtenerTotalDiarioAsync(fechaDia);
+            totalEfectivo   = await CajaService.ObtenerTotalEfectivoAsync(fechaDia);
+            totalTarjeta    = await CajaService.ObtenerTotalTarjetaAsync(fechaDia);
+            totalOtros      = totalDiario - totalEfectivo - totalTarjeta;
+            if (totalOtros < 0) totalOtros = 0;
+            cantidadOrdenes = await CajaService.ObtenerCantidadOrdenesAsync(fechaDia);
+            desglose        = await CajaService.ObtenerDesglosePorMetodoPagoAsync(fechaDia);
+            ordenesHoy      = await OrdenTrabajoService.ObtenerPorFechaAsync(fechaDia);
+
+            // Productos vendidos: solo ventas reales completadas/entregadas del día
+            // (excluye cotizaciones y encargos pendientes que no generaron ingreso).
             var productosVendidos = ordenesHoy
+                .Where(o => o.TipoOrden != TipoOrden.Cotizacion
+                         && (o.Estado == EstadoOrden.Completado || o.Estado == EstadoOrden.Entregado))
                 .SelectMany(o => o.ItemsOrdenTrabajo)
                 .GroupBy(i => new {
                     Desc  = i.Descripcion ?? "—",
@@ -489,7 +505,7 @@
 
             var reporte = new ReporteDiario
             {
-                Fecha                    = DateTime.Today.ToString("yyyy-MM-dd"),
+                Fecha                    = fechaDia.ToString("yyyy-MM-dd"),
                 NombreEmpresa            = nombreEmpresa,
                 TotalDiario              = totalDiario,
                 TotalEfectivo            = totalEfectivo,
@@ -512,6 +528,9 @@
             if (firebaseConfigurado)
                 firebaseOk = await FirebaseService.EnviarReporteDiarioAsync(reporte);
 
+            // Marcar el día como cerrado: evita cierres duplicados aunque se
+            // navegue fuera y vuelva a la página.
+            Preferences.Set($"cierre_caja_{fechaDia:yyyy-MM-dd}", true);
             cajaYaCerrada = true;
             exitoCierre   = true;
             mensajeCierre = firebaseConfigurado

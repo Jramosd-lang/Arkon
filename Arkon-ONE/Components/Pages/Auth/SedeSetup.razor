@@ -4,6 +4,7 @@
 @using Microsoft.EntityFrameworkCore
 @inject IDbContextFactory<SistemaGestionContext> DbFactory
 @inject NavigationManager Nav
+@inject LogicaNegocio.Servicios.GlobalState GlobalState
 
 <div class="setup-root">
     <div class="setup-card">
@@ -101,6 +102,17 @@
     bool guardando;
     string error = "";
 
+    protected override async Task OnInitializedAsync()
+    {
+        // Si la sede ya existe, esta pantalla solo es accesible por URL directa:
+        // redirigir según sesión.
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (await db.Ubicaciones.AsNoTracking().AnyAsync())
+        {
+            Nav.NavigateTo(GlobalState.UsuarioActual == null ? "/login" : "/", forceLoad: false);
+        }
+    }
+
     async Task GuardarAsync()
     {
         error = "";
@@ -116,6 +128,16 @@
         try
         {
             await using var db = await DbFactory.CreateDbContextAsync();
+
+            // Doble verificación: si ya existe una sede configurada, esta pantalla
+            // no debe poder crear otra (evita sedes principales duplicadas).
+            if (await db.Ubicaciones.AnyAsync())
+            {
+                error = "Ya existe una sede configurada.";
+                guardando = false;
+                Nav.NavigateTo(GlobalState.UsuarioActual == null ? "/login" : "/", forceLoad: false);
+                return;
+            }
 
             var zona = await db.ZonasHorarias.FirstOrDefaultAsync(z => z.NombreIana == zonaIana)
                        ?? new ZonaHoraria { NombreIana = zonaIana };
