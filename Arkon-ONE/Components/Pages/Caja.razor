@@ -5,59 +5,6 @@
 @inject IFirebaseService FirebaseService
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
 
-<style>
-    .caja-body { padding: var(--space-6); padding-top: 5rem; min-height: 100vh; background: var(--color-bg); }
-    .caja-inner { max-width: 80rem; margin: 0 auto; }
-    .caja-header { margin-bottom: var(--space-6); }
-    .caja-breadcrumb { font-size: var(--font-size-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-secondary); }
-    .caja-title { font-size: var(--font-size-2xl); font-weight: 800; color: var(--color-primary); margin: var(--space-1) 0 0; }
-    .caja-subtitle { font-size: var(--font-size-sm); color: var(--color-text-secondary); margin: var(--space-1) 0 0; }
-
-    .caja-layout { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-6); margin-top: var(--space-6); }
-    @@media (max-width: 900px) { .caja-layout { grid-template-columns: 1fr; } }
-
-    /* Panel principal */
-    .caja-main-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-6); box-shadow: var(--shadow-sm); }
-    .caja-main-total { font-size: 2.75rem; font-weight: 800; color: var(--color-primary); line-height: 1; margin: var(--space-2) 0; }
-    .caja-main-sub { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
-    .caja-split { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3); margin-top: var(--space-4); }
-    .caja-mini { background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-3); }
-    .caja-mini-label { font-size: var(--font-size-xs); font-weight: 700; color: var(--color-text-secondary); text-transform: uppercase; margin: 0 0 var(--space-1); }
-    .caja-mini-value { font-size: var(--font-size-lg); font-weight: 800; color: var(--color-primary); margin: 0; }
-
-    /* Panel desglose */
-    .caja-desglose-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-6); box-shadow: var(--shadow-sm); }
-    .caja-desglose-title { font-size: var(--font-size-sm); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-secondary); margin: 0 0 var(--space-4); }
-    .caja-bar-label { display: flex; justify-content: space-between; font-size: var(--font-size-sm); margin-bottom: var(--space-1); }
-    .caja-bar-track { height: 6px; background: var(--color-border); border-radius: 9999px; overflow: hidden; margin-bottom: var(--space-3); }
-    .caja-bar-fill { height: 100%; background: var(--color-primary); border-radius: 9999px; transition: width 0.4s ease; }
-
-    /* Tabla órdenes */
-    .caja-table-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-6); box-shadow: var(--shadow-sm); margin-top: var(--space-6); }
-    .caja-table-title { font-size: var(--font-size-lg); font-weight: 700; color: var(--color-text); margin: 0 0 var(--space-4); }
-    .caja-empty { color: var(--color-text-secondary); font-size: var(--font-size-sm); text-align: center; padding: var(--space-8) 0; margin: 0; }
-    .caja-tbl { width: 100%; text-align: left; border-collapse: collapse; font-size: var(--font-size-sm); }
-    .caja-tbl thead tr { background: var(--color-bg); }
-    .caja-tbl th { padding: var(--space-2) var(--space-3); font-size: var(--font-size-xs); font-weight: 800; color: var(--color-text-secondary); text-transform: uppercase; white-space: Nowrap; }
-    .caja-tbl td { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--color-border); color: var(--color-text); }
-    .caja-tbl td.mono { font-family: monospace; font-weight: 700; color: var(--color-primary); }
-    .caja-tbl td.right { text-align: right; font-weight: 700; color: var(--color-primary); }
-
-    /* Cerrar Caja */
-    .caja-close-bar { display:flex; justify-content:flex-end; align-items:center; gap:var(--space-3); margin-top:var(--space-6); padding:var(--space-4); background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-md); }
-    .caja-close-hint { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; }
-    .caja-closed-badge { display:inline-flex; align-items:center; gap:var(--space-2); padding:var(--space-2) var(--space-4); background:#dcfce7; color:#166534; border-radius:9999px; font-size:var(--font-size-sm); font-weight:700; }
-    .caja-overlay { position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; z-index:200; padding:var(--space-4); }
-    .caja-modal   { background:var(--color-surface); border-radius:var(--radius-md); width:100%; max-width:480px; padding:var(--space-6); box-shadow:var(--shadow-lg); }
-    .caja-modal-title { font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:0 0 var(--space-3); }
-    .caja-modal-row   { display:flex; justify-content:space-between; font-size:var(--font-size-sm); padding:var(--space-1) 0; color:var(--color-text-secondary); }
-    .caja-modal-row.main { font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); border-top:1px solid var(--color-border); padding-top:var(--space-2); margin-top:var(--space-1); }
-    .caja-modal-btns  { display:flex; gap:var(--space-3); justify-content:flex-end; margin-top:var(--space-4); }
-    .caja-firebase-note { font-size:var(--font-size-xs); padding:var(--space-2) var(--space-3); border-radius:var(--radius-sm); margin-top:var(--space-3); }
-    .caja-firebase-ok  { background:#dcfce7; color:#166534; }
-    .caja-firebase-warn { background:#fef3c7; color:#92400e; }
-</style>
-
 <AuthGuard Seccion="caja">
 <div class="caja-body">
     <div class="caja-inner">

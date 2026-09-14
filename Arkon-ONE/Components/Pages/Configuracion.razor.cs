@@ -175,8 +175,15 @@ public partial class Configuracion
             rutaFinal = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
         }
 
-        await ProductoService.ActualizarImagenVarianteAsync(v.Id, rutaFinal);
-        v.UrlImagen = rutaFinal;
+        try
+        {
+            await ProductoService.ActualizarImagenVarianteAsync(v.Id, rutaFinal);
+            v.UrlImagen = rutaFinal;
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al guardar la imagen de la variante: " + ex.Message;
+        }
         await InvokeAsync(StateHasChanged);
     }
 

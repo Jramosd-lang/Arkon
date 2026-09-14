@@ -6,57 +6,6 @@
 @inject GlobalState GlobalState
 @implements IDisposable
 
-<style>
-    .home-body { padding-top:6rem; padding-left:var(--space-6); padding-right:var(--space-6); padding-bottom:var(--space-8); min-height:100vh; background:var(--color-bg); }
-    .home-inner { max-width:80rem; margin:0 auto; }
-
-    /* Header */
-    .home-breadcrumb { display:flex; gap:var(--space-2); font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:var(--color-text-secondary); margin-bottom:var(--space-1); }
-    .home-title { font-size:1.875rem; font-weight:800; color:var(--color-text); margin:0; }
-    .home-header-row { margin-bottom:var(--space-6); display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:var(--space-4); }
-
-    /* Grids operativos */
-    .home-op-top   { display:grid; grid-template-columns:2fr 1fr; gap:var(--space-4); margin-bottom:var(--space-4); }
-    .home-split    { display:grid; grid-template-columns:2fr 1fr; gap:var(--space-4); margin-bottom:var(--space-4); }
-    @@media (max-width: 1100px) { .home-op-top, .home-split { grid-template-columns:1fr; } }
-
-    /* Sede badge */
-    .sede-badge { display:inline-flex; align-items:center; gap:var(--space-2); background:var(--color-primary-muted); border:1px solid var(--color-primary); border-radius:var(--radius-sm); padding:3px 10px; font-size:var(--font-size-xs); font-weight:700; color:var(--color-primary); }
-    .sede-dot   { width:7px; height:7px; border-radius:50%; background:var(--color-success); flex-shrink:0; }
-
-    /* Cola de órdenes */
-    .cola-item { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3); background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); border-left:3px solid var(--color-primary); transition:background .15s; }
-    .cola-item:hover { background:var(--color-surface); }
-    .cola-item-urgente { border-left-color:var(--color-danger); }
-    .cola-item-proceso { border-left-color:var(--color-warning); }
-
-    /* Resumen hoy strip */
-    .hoy-strip { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--space-3); margin-bottom:var(--space-4); }
-    .hoy-cell  { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3); text-align:center; }
-
-    .chart-card { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-4); box-shadow:var(--shadow-sm); }
-    .chart-title { font-size:var(--font-size-lg); font-weight:800; color:var(--color-text); margin:0 0 var(--space-1); }
-    .chart-sub { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0 0 var(--space-4); }
-
-    /* Top productos barra horizontal -->sin gradiente */
-    .bar-track { height:8px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:9999px; overflow:hidden; margin-top:2px; }
-    .bar-fill-primary { height:100%; background:var(--color-primary); border-radius:9999px; }
-    .bar-fill-pend { height:100%; background:#fef3c7; border-radius:9999px; }
-    .bar-fill-proc { height:100%; background:#b2ebff; border-radius:9999px; }
-    .bar-fill-done { height:100%; background:#22c55e; border-radius:9999px; }
-
-    /* Badges órdenes recientes */
-    .badge-sm { font-size:var(--font-size-xs); padding:1px 6px; border-radius:9999px; font-weight:700; text-transform:uppercase; }
-    .badge-sm-pend { background:#fef3c7; color:#92400e; }
-    .badge-sm-proc { background:#b2ebff; color:var(--color-primary); }
-    .badge-sm-done { background:#dcfce7; color:#15803d; }
-    .badge-sm-other { background:var(--color-bg); color:var(--color-text-secondary); }
-
-    /* Card Estado de Órdenes (antes gradiente, ahora flat) */
-    .estado-card { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-4); box-shadow:var(--shadow-sm); display:flex; flex-direction:column; }
-    .estado-bar-track { height:6px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:9999px; overflow:hidden; }
-</style>
-
 <div class="home-body">
     <div class="home-inner">
 

@@ -5,55 +5,6 @@
 @inject IJSRuntime JS
 @inject CacheImagenes ImagenCache
 
-<style>
-    .ven-body { min-height:100vh; background:var(--color-bg); padding-top:5rem; }
-    .ven-inner { max-width:90rem; margin:0 auto; padding:var(--space-6); }
-    .ven-breadcrumb { font-size:var(--font-size-xs); font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--color-text-secondary); margin:0; }
-    .ven-title { font-size:var(--font-size-2xl); font-weight:800; color:var(--color-primary); margin:var(--space-1) 0 0; }
-    .ven-header-row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; margin-bottom:var(--space-6); gap:var(--space-4); }
-
-    /* Filtros */
-    .ven-filtros { padding:var(--space-3) var(--space-4); background:var(--color-surface); border:1px solid var(--color-border); border-bottom:none; border-radius:var(--radius-md) var(--radius-md) 0 0; display:flex; gap:var(--space-2); flex-wrap:wrap; }
-    .ven-flt-btn { padding:var(--space-1) var(--space-4); font-size:var(--font-size-sm); font-weight:700; border-radius:var(--radius-sm); cursor:pointer; border:1px solid transparent; background:transparent; color:var(--color-text-secondary); transition:all .15s; }
-    .ven-flt-btn.active { border-color:var(--color-primary); background:var(--color-surface); color:var(--color-primary); }
-
-    /* Tabla */
-    .ven-table-wrap { background:var(--color-surface); border:1px solid var(--color-border); border-radius:0 0 var(--radius-md) var(--radius-md); overflow:hidden; }
-    .ven-tbl { width:100%; text-align:left; border-collapse:collapse; font-size:var(--font-size-sm); }
-    .ven-tbl thead tr { background:var(--color-bg); }
-    .ven-tbl th { padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs); font-weight:800; color:var(--color-text-secondary); text-transform:uppercase; white-space:Nowrap; }
-    .ven-tbl td { padding:var(--space-2) var(--space-3); border-top:1px solid var(--color-border); }
-    .ven-tbl tr:hover td { background:var(--color-bg); }
-
-    /* Badges tipo */
-    .badge-encargo { display:inline-block; padding:2px 8px; background:#fef3c7; color:#92400e; font-size:var(--font-size-xs); font-weight:700; border-radius:var(--radius-sm); text-transform:uppercase; }
-    .badge-venta { display:inline-block; padding:2px 8px; background:#dcfce7; color:#15803d; font-size:var(--font-size-xs); font-weight:700; border-radius:var(--radius-sm); text-transform:uppercase; }
-
-    /* Botones acción tabla */
-    .btn-ver { padding:2px 8px; background:#e0f2fe; color:#0284c7; border:none; border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:700; cursor:pointer; }
-    .btn-factura { padding:2px 8px; background:var(--color-primary); color:#fff; border:none; border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:700; cursor:pointer; }
-    .btn-iniciar { padding:2px 8px; background:#fef3c7; color:#92400e; border:none; border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:700; cursor:pointer; }
-    .btn-entregar { padding:2px 8px; background:#dcfce7; color:#15803d; border:none; border-radius:var(--radius-sm); font-size:var(--font-size-xs); font-weight:700; cursor:pointer; }
-
-    /* Modales */
-    .modal-overlay { position:fixed; inset:0; background:rgba(0,31,39,.65); display:flex; align-items:center; justify-content:center; z-index:100; padding:var(--space-4); }
-    .modal-box { background:var(--color-surface); border-radius:var(--radius-md); max-width:48rem; width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,.35); }
-    .modal-hdr { padding:var(--space-4) var(--space-6); border-bottom:1px solid var(--color-border); display:flex; justify-content:space-between; align-items:center; }
-    .modal-body { padding:var(--space-4) var(--space-6); }
-    .modal-close-btn { background:var(--color-bg); border:1px solid var(--color-border); width:2rem; height:2rem; border-radius:50%; cursor:pointer; font-size:var(--font-size-sm); color:var(--color-text-secondary); }
-
-    /* Detalle meta grid */
-    .detail-meta { display:grid; grid-template-columns:repeat(4,1fr); gap:var(--space-4); margin-bottom:var(--space-4); }
-    .detail-meta-label { font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; margin:0; }
-    .detail-meta-val { font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:2px 0 0; text-transform:capitalize; }
-
-    /* Factura overlay */
-    .print-overlay { position:fixed; inset:0; background:rgba(0,31,39,.75); display:flex; align-items:flex-start; justify-content:center; z-index:110; padding:var(--space-4); overflow-y:auto; }
-    .print-modal { background:#fff; border-radius:var(--radius-md); max-width:48rem; width:100%; margin:var(--space-4) auto; box-shadow:0 20px 60px rgba(0,0,0,.4); }
-    .print-modal-hdr { padding:var(--space-3) var(--space-4); border-bottom:1px solid var(--color-border); display:flex; justify-content:space-between; align-items:center; background:var(--color-bg); border-radius:var(--radius-md) var(--radius-md) 0 0; }
-    .print-content { padding:2.25rem 2.5rem; font-family:'Inter',system-ui,sans-serif; color:#0f172a; }
-</style>
-
 <AuthGuard Seccion="ventas">
 <div class="ven-body">
     <div class="ven-inner">
