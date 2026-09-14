@@ -1,6 +1,7 @@
 @page "/metricas"
 @inject IDashboardService DashboardService
 @inject IOrdenTrabajoService OrdenService
+@inject Arkon_ONE.Services.ServicioNotificacion Notificacion
 @using System.Text
 @using System.IO
 
@@ -387,12 +388,8 @@
             </div>
         }
 
-        <!-- Toast -->
-        @if (!string.IsNullOrEmpty(mensajeToast))
-        {
-            <div class="met-toast">@mensajeToast</div>
-        }
     }
+}
 
 </div>
 </div>
@@ -415,7 +412,6 @@
     private const int PorPagina = 10;
     private string filtroEstado = "";
     private OrdenTrabajo? ordenDetalle;
-    private string mensajeToast = "";
 
     protected override async Task OnInitializedAsync()
     {
@@ -461,7 +457,7 @@
 
     private async Task ExportarVentasProductoAsync()
     {
-        if (!ventasPorProducto.Any()) { await MostrarToastAsync("No hay datos para exportar"); return; }
+        if (!ventasPorProducto.Any()) { Notificacion.MostrarAdvertencia("No hay datos para exportar"); return; }
         var sb = new StringBuilder();
         sb.AppendLine("Producto,Unidades,Ordenes,IngresoTotal");
         foreach (var v in ventasPorProducto)
@@ -472,7 +468,7 @@
         var ruta = Path.Combine(FileSystem.AppDataDirectory, $"ventas_producto_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
         await File.WriteAllTextAsync(ruta, sb.ToString(), Encoding.UTF8);
         try { await Share.Default.RequestAsync(new ShareFileRequest { Title = "Análisis de ventas", File = new ShareFile(ruta) }); } catch { }
-        await MostrarToastAsync($"Exportado ({ventasPorProducto.Count} productos)");
+        Notificacion.MostrarExito($"Exportado ({ventasPorProducto.Count} productos)");
     }
 
     private void AplicarFiltro()
@@ -494,7 +490,7 @@
         await RecargarAnalisisAsync();
         AplicarFiltro();
         cargando = false;
-        await MostrarToastAsync("Datos actualizados");
+        Notificacion.MostrarInfo("Datos actualizados");
     }
 
     private void CargarPagina()
@@ -521,26 +517,13 @@
         var ruta = Path.Combine(FileSystem.AppDataDirectory, $"ordenes_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
         await File.WriteAllTextAsync(ruta, sb.ToString(), Encoding.UTF8);
         try { await Share.Default.RequestAsync(new ShareFileRequest { Title = "Exportar órdenes", File = new ShareFile(ruta) }); } catch { }
-        await MostrarToastAsync($"Exportadas {filtradas.Count} órdenes");
+        Notificacion.MostrarExito($"Exportadas {filtradas.Count} órdenes");
     }
 
     private int GetPctOrdenes(int valor)
     {
         var total = Math.Max((resumen?.OrdenesCompletadas ?? 0) + (resumen?.OrdenenesPendientes ?? 0) + (resumen?.OrdenesEnProceso ?? 0), 1);
         return (int)Math.Round(valor * 100.0 / total);
-    }
-
-    private async Task MostrarToastAsync(string msg)
-    {
-        mensajeToast = msg;
-        StateHasChanged();
-        await Task.Delay(3000);
-        try
-        {
-            mensajeToast = "";
-            StateHasChanged();
-        }
-        catch (ObjectDisposedException) { }
     }
 
     // ------- SVG Chart helpers -------

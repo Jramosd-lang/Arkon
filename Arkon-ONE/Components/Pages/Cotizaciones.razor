@@ -11,6 +11,7 @@
 @inject NavigationManager Nav
 @inject IDbContextFactory<SistemaGestionContext> DbFactory
 @inject CacheImagenes ImagenCache
+@inject ServicioConfirmacion Confirmacion
 
 
 <AuthGuard Seccion="cotizaciones">
@@ -204,8 +205,8 @@
                                         <button class="btn-ver" @onclick="() => AbrirVistaAsync(c.Id)">Ver</button>
                                         @if (c.Estado == "cotizacion")
                                         {
-                                            <button class="btn-convertir" @onclick="() => PedirConfirmConvertir(c.Id)">→ Venta</button>
-                                            <button class="btn-eliminar" @onclick="() => PedirConfirmEliminar(c.Id)">Eliminar</button>
+                                            <button class="btn-convertir" @onclick="() => ConfirmarConvertirAsync(c.Id)">→ Venta</button>
+                                            <button class="btn-eliminar" @onclick="() => ConfirmarEliminarAsync(c.Id)">Eliminar</button>
                                         }
                                     </div>
                                 </td>
@@ -377,13 +378,6 @@
                   VariantesDisponibles="variantesDisponibles"
                   OnConfirmar="OnVarianteConfirmada"
                   OnCancelar="CerrarVariante" />
-
-<ConfirmModal IsOpen="@confirmVisible"
-              Title="@confirmTitulo"
-              Message="@confirmMensaje"
-              ConfirmText="@confirmBoton"
-              OnConfirm="@ConfirmAccion"
-              OnCancel="@CancelarConfirm" />
 
 </AuthGuard>
 

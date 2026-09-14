@@ -349,6 +349,7 @@ public partial class Configuracion
 
     private async Task EliminarCategoriaAsync(int id)
     {
+        if (!await Confirmacion.Confirmar("¿Eliminar categoría?", "La categoría se eliminará permanentemente.", "Eliminar")) return;
         try
         {
             await CategoriaService.EliminarAsync(id);
@@ -427,6 +428,7 @@ public partial class Configuracion
 
     private async Task EliminarUsuarioAsync(int id)
     {
+        if (!await Confirmacion.Confirmar("¿Eliminar usuario?", "El usuario quedará inactivo y no podrá iniciar sesión.", "Eliminar")) return;
         try
         {
             await UsuarioService.EliminarAsync(id);
@@ -441,6 +443,7 @@ public partial class Configuracion
 
     private async Task EliminarProductoAsync(int id)
     {
+        if (!await Confirmacion.Confirmar("¿Eliminar producto?", "El producto quedará inactivo y dejará de venderse.", "Eliminar")) return;
         try
         {
             await ProductoService.EliminarAsync(id);
@@ -516,6 +519,7 @@ public partial class Configuracion
 
     private async Task EliminarTallaCatalogoAsync(int id)
     {
+        if (!await Confirmacion.Confirmar("¿Eliminar talla del catálogo?", "Se eliminará permanentemente.", "Eliminar")) return;
         try
         {
             await CatalogoVarianteService.EliminarTallaAsync(id);
@@ -545,6 +549,7 @@ public partial class Configuracion
 
     private async Task EliminarColorCatalogoAsync(int id)
     {
+        if (!await Confirmacion.Confirmar("¿Eliminar color del catálogo?", "Se eliminará permanentemente.", "Eliminar")) return;
         try
         {
             await CatalogoVarianteService.EliminarColorAsync(id);
@@ -626,6 +631,7 @@ public partial class Configuracion
 
     private async Task EliminarVarianteEditAsync(int varianteId)
     {
+        if (!await Confirmacion.Confirmar("¿Eliminar variante?", "La variante se eliminará junto con su inventario asociado.", "Eliminar")) return;
         try
         {
             await ProductoService.EliminarVarianteAsync(varianteId);

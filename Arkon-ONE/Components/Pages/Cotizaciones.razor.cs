@@ -40,43 +40,16 @@ public partial class Cotizaciones
                                          && stockPorProducto.ContainsKey(p.Id)
                                          && stockPorProducto[p.Id] <= 0;
 
-    // Confirm modal
-    private bool confirmVisible = false;
-    private string confirmTitulo = "";
-    private string confirmMensaje = "";
-    private string confirmBoton = "Confirmar";
-    private Func<Task>? confirmCallback;
-
-    private void PedirConfirmEliminar(int id)
+    private async Task ConfirmarEliminarAsync(int id)
     {
-        confirmTitulo   = "¿Eliminar cotización?";
-        confirmMensaje  = "La cotización quedará cancelada. Esta acción no se puede deshacer.";
-        confirmBoton    = "Eliminar";
-        confirmCallback = () => EliminarAsync(id);
-        confirmVisible  = true;
+        if (await Confirmacion.Confirmar("¿Eliminar cotización?", "La cotización quedará cancelada. Esta acción no se puede deshacer.", "Eliminar"))
+            await EliminarAsync(id);
     }
 
-    private void PedirConfirmConvertir(int id)
+    private async Task ConfirmarConvertirAsync(int id)
     {
-        confirmTitulo   = "¿Convertir en venta/encargo?";
-        confirmMensaje  = "Se creará una nueva orden a partir de esta cotización.";
-        confirmBoton    = "Convertir";
-        confirmCallback = () => ConvertirEnVentaAsync(id);
-        confirmVisible  = true;
-    }
-
-    private async Task ConfirmAccion()
-    {
-        confirmVisible = false;
-        if (confirmCallback is not null)
-            await confirmCallback();
-        confirmCallback = null;
-    }
-
-    private void CancelarConfirm()
-    {
-        confirmVisible  = false;
-        confirmCallback = null;
+        if (await Confirmacion.Confirmar("¿Convertir en venta/encargo?", "Se creará una nueva orden a partir de esta cotización.", "Convertir"))
+            await ConvertirEnVentaAsync(id);
     }
 
     private IEnumerable<Producto> ProductosFiltrados =>

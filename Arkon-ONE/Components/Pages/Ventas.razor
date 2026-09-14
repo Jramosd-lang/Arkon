@@ -4,6 +4,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject CacheImagenes ImagenCache
+@inject ServicioConfirmacion Confirmacion
 
 <AuthGuard Seccion="ventas">
 <div class="ven-body">
@@ -83,7 +84,7 @@
                                                 }
                                                 else if (o.Estado == "en_proceso")
                                                 {
-                                                    <button class="btn-entregar" @onclick="() => PedirConfirmEntregar(o.Id)">Entregar</button>
+                                                    <button class="btn-entregar" @onclick="() => PedirEntregarAsync(o.Id)">Entregar</button>
                                                 }
                                             </div>
                                         </td>
@@ -327,13 +328,6 @@
     }
 </div>
 
-<ConfirmModal IsOpen="@confirmVisible"
-              Title="¿Marcar como entregado?"
-              Message="La orden pasará a estado 'entregado' y se registrará en caja. No se puede revertir."
-              ConfirmText="Entregar"
-              OnConfirm="@EjecutarEntregar"
-              OnCancel="@(() => confirmVisible = false)" />
-
 </AuthGuard>
 
 @code {
@@ -345,15 +339,10 @@
     private OrdenTrabajo? facturaOrden;
     private ConfiguracionEmpresa empresa = new();
 
-    private bool confirmVisible = false;
-    private int confirmOrdenId  = 0;
-
-    private void PedirConfirmEntregar(int id) { confirmOrdenId = id; confirmVisible = true; }
-
-    private async Task EjecutarEntregar()
+    private async Task PedirEntregarAsync(int id)
     {
-        confirmVisible = false;
-        await CambiarEstadoAsync(confirmOrdenId, "entregado");
+        if (await Confirmacion.Confirmar("¿Confirmar entrega?", "La orden se marcará como entregada y se registrará en caja.", "Entregar"))
+            await CambiarEstadoAsync(id, "entregado");
     }
 
     protected override async Task OnInitializedAsync()
