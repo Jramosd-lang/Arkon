@@ -14,82 +14,50 @@ namespace AccesoDatos.Migrations
                 name: "FK_movimientos_inventario_existencias_inventario_existencia_id",
                 table: "movimientos_inventario");
 
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 10,
-                columns: new[] { "puede_eliminar", "rol_id", "seccion" },
-                values: new object[] { true, 1, "compras" });
+            // ─── Seed de permisos: rebuild determinista ───
+            // La DB legacy (creada con EnsureCreated y un seed anterior) tiene un
+            // layout distinto al del modelo actual; actualizar fila por fila chocaba
+            // con el índice único (rol_id, seccion). Se reconstruye la tabla completa.
+            migrationBuilder.Sql("DELETE FROM \"permisos_rol\";");
 
-            migrationBuilder.UpdateData(
+            migrationBuilder.InsertData(
                 table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 16,
-                column: "seccion",
-                value: "inventario");
+                columns: new[] { "id", "rol_id", "seccion", "puede_ver", "puede_crear", "puede_editar", "puede_eliminar" },
+                values: new object[,]
+                {
+                    { 1, 1, "home", true, true, true, true },
+                    { 2, 1, "pedidos", true, true, true, true },
+                    { 3, 1, "ventas", true, true, true, true },
+                    { 4, 1, "cotizaciones", true, true, true, true },
+                    { 5, 1, "inventario", true, true, true, true },
+                    { 6, 1, "clientes", true, true, true, true },
+                    { 7, 1, "metricas", true, true, true, true },
+                    { 8, 1, "caja", true, true, true, true },
+                    { 9, 1, "configuracion", true, true, true, true },
+                    { 10, 1, "compras", true, true, true, true },
+                    { 11, 2, "pedidos", true, true, true, false },
+                    { 12, 2, "ventas", true, true, true, false },
+                    { 13, 2, "cotizaciones", true, true, true, false },
+                    { 14, 2, "clientes", true, true, true, false },
+                    { 15, 2, "caja", true, true, true, false },
+                    { 16, 3, "inventario", true, true, true, false },
+                    { 17, 3, "compras", true, true, true, false },
+                    { 18, 4, "pedidos", true, true, true, false },
+                    { 19, 4, "ventas", true, true, true, false },
+                    { 20, 4, "cotizaciones", true, true, true, false },
+                    { 21, 4, "inventario", true, true, true, false },
+                    { 22, 4, "clientes", true, true, true, false },
+                    { 23, 4, "metricas", true, true, true, false },
+                    { 24, 4, "caja", true, true, true, false },
+                    { 25, 4, "compras", true, true, true, false }
+                });
 
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 17,
-                column: "seccion",
-                value: "compras");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 18,
-                column: "seccion",
-                value: "pedidos");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 19,
-                column: "seccion",
-                value: "ventas");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 20,
-                column: "seccion",
-                value: "cotizaciones");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 21,
-                column: "seccion",
-                value: "inventario");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 22,
-                column: "seccion",
-                value: "clientes");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 23,
-                column: "seccion",
-                value: "metricas");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 24,
-                column: "seccion",
-                value: "caja");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 25,
-                column: "seccion",
-                value: "compras");
+            // ─── Correos duplicados: renombrar los segundos antes del índice único ───
+            // El primero (menor id) conserva el correo original; los demás quedan
+            // marcados como ".duplicado.<id>" para revisión en Configuración.
+            migrationBuilder.Sql(
+                "UPDATE \"usuarios\" SET \"correo\" = \"correo\" || '.duplicado.' || \"id\" " +
+                "WHERE \"id\" NOT IN (SELECT MIN(\"id\") FROM \"usuarios\" GROUP BY \"correo\");");
 
             migrationBuilder.CreateIndex(
                 name: "IX_variantes_productos_codigo_variante",
@@ -157,82 +125,40 @@ namespace AccesoDatos.Migrations
                 name: "IX_ordenes_compra_numero",
                 table: "ordenes_compra");
 
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 10,
-                columns: new[] { "puede_eliminar", "rol_id", "seccion" },
-                values: new object[] { false, 2, "home" });
+            // Layout del seed anterior (pre-unificación de secciones)
+            migrationBuilder.Sql("DELETE FROM \"permisos_rol\";");
 
-            migrationBuilder.UpdateData(
+            migrationBuilder.InsertData(
                 table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 16,
-                column: "seccion",
-                value: "home");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 17,
-                column: "seccion",
-                value: "inventario");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 18,
-                column: "seccion",
-                value: "home");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 19,
-                column: "seccion",
-                value: "pedidos");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 20,
-                column: "seccion",
-                value: "ventas");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 21,
-                column: "seccion",
-                value: "cotizaciones");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 22,
-                column: "seccion",
-                value: "inventario");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 23,
-                column: "seccion",
-                value: "clientes");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 24,
-                column: "seccion",
-                value: "metricas");
-
-            migrationBuilder.UpdateData(
-                table: "permisos_rol",
-                keyColumn: "id",
-                keyValue: 25,
-                column: "seccion",
-                value: "caja");
+                columns: new[] { "id", "rol_id", "seccion", "puede_ver", "puede_crear", "puede_editar", "puede_eliminar" },
+                values: new object[,]
+                {
+                    { 1, 1, "home", true, true, true, true },
+                    { 2, 1, "pedidos", true, true, true, true },
+                    { 3, 1, "ventas", true, true, true, true },
+                    { 4, 1, "cotizaciones", true, true, true, true },
+                    { 5, 1, "inventario", true, true, true, true },
+                    { 6, 1, "clientes", true, true, true, true },
+                    { 7, 1, "metricas", true, true, true, true },
+                    { 8, 1, "caja", true, true, true, true },
+                    { 9, 1, "configuracion", true, true, true, true },
+                    { 10, 2, "home", true, true, true, false },
+                    { 11, 2, "pedidos", true, true, true, false },
+                    { 12, 2, "ventas", true, true, true, false },
+                    { 13, 2, "cotizaciones", true, true, true, false },
+                    { 14, 2, "clientes", true, true, true, false },
+                    { 15, 2, "caja", true, true, true, false },
+                    { 16, 3, "home", true, true, true, false },
+                    { 17, 3, "inventario", true, true, true, false },
+                    { 18, 4, "home", true, true, true, false },
+                    { 19, 4, "pedidos", true, true, true, false },
+                    { 20, 4, "ventas", true, true, true, false },
+                    { 21, 4, "cotizaciones", true, true, true, false },
+                    { 22, 4, "inventario", true, true, true, false },
+                    { 23, 4, "clientes", true, true, true, false },
+                    { 24, 4, "metricas", true, true, true, false },
+                    { 25, 4, "caja", true, true, true, false }
+                });
 
             migrationBuilder.AddForeignKey(
                 name: "FK_movimientos_inventario_existencias_inventario_existencia_id",
