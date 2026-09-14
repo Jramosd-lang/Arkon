@@ -9,15 +9,11 @@ Arkon-ONE: ERP de escritorio/móvil para una empresa colombiana de bordado. Apli
 ## Build / Run
 
 ```bash
-# Build / Run (Windows)
+# Build (Windows)
 dotnet build Arkon-ONE/GUI.csproj
-dotnet run --project Arkon-ONE/GUI.csproj
-
-# Libs (net10.0)
-dotnet build AccesoDatos/AccesoDatos.csproj
-dotnet build LogicaNegocio/LogicaNegocio.csproj
-dotnet build Entidades/Entidades.csproj
 ```
+
+**Ejecutar SIEMPRE desde Visual Studio con F5 (perfil "Windows Machine", MsixPackage)**. La app corre empaquetada (MSIX): su SQLite vive en `%LOCALAPPDATA%\Packages\com.companyname.arkonone_*\LocalState\arkon_one.db`. `dotnet run` desde CLI lanza el exe SIN identidad de paquete → `FileSystem.AppDataDirectory` apunta a otra carpeta → verías una DB vacía. No "perdiste" datos: es otra ruta.
 
 Solución: `Arkon-ONE.slnx` (formato slnx, no sln). Visual Studio 2022 17.14+ requerido.
 
