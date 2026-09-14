@@ -10,6 +10,7 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 @inject IDbContextFactory<SistemaGestionContext> DbFactory
+@inject CacheImagenes ImagenCache
 
 <style>
     .cot-body { min-height:100vh; background:var(--color-bg); padding-top:5rem; }
@@ -561,7 +562,7 @@
             .ThenBy(p => p.Nombre);
     }
 
-    private decimal _ivaTasa = 0.19m;
+    private decimal _ivaTasa = Impuestos.IvaTasaPredeterminada;
     private decimal TotalForm    => items.Sum(i => i.PrecioUnitario * i.Cantidad);
     private decimal IvaForm      => Math.Round(TotalForm * _ivaTasa, 2);
     private decimal TotalConIva  => TotalForm + IvaForm;
@@ -609,6 +610,10 @@
             await OrdenTrabajoService.CambiarEstadoAsync(c.Id, EstadoOrden.Expirada);
             c.Estado = EstadoOrden.Expirada;
         }
+
+        await ImagenCache.PrecargarAsync(cotizaciones
+            .SelectMany(c => c.ItemsOrdenTrabajo ?? new List<ItemOrdenTrabajo>())
+            .Select(i => i.UrlImagenBordado));
     }
 
     private void NuevaCotizacion()
@@ -774,7 +779,7 @@
             var orig = await OrdenTrabajoService.ObtenerPorIdAsync(id);
             if (orig is null) return;
 
-            decimal ivaTasa = 0.19m;
+            decimal ivaTasa = Impuestos.IvaTasaPredeterminada;
             try { var emp = await EmpresaService.ObtenerAsync(); ivaTasa = emp.IvaPorcentaje / 100m; } catch { }
 
             var subtotal = orig.SubtotalMonto ?? orig.ItemsOrdenTrabajo.Sum(i => i.PrecioUnitario * i.Cantidad);
@@ -838,37 +843,13 @@
         catch (Exception ex) { mensajeError = "Error al eliminar: " + ex.Message; }
     }
 
-    private static string ImagenSrc(string? url)
+    private string ImagenSrc(string? url)
     {
-        if (string.IsNullOrEmpty(url)) return "";
-        if (url.StartsWith("data:") || url.StartsWith("http")) return url;
-
-        try
-        {
-            if (File.Exists(url))
-            {
-                var bytes = File.ReadAllBytes(url);
-                var mime = MimeFromExt(Path.GetExtension(url));
-                return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
-            }
-        }
-        catch { }
+        var src = ImagenCache.Obtener(url);
+        if (src != "" || string.IsNullOrWhiteSpace(url)) return src;
 
         try { return new Uri(url).AbsoluteUri; }
         catch { return url; }
-    }
-
-    private static string MimeFromExt(string? ext)
-    {
-        ext = (ext ?? "").Trim().ToLowerInvariant();
-        return ext switch
-        {
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".png" => "image/png",
-            ".webp" => "image/webp",
-            ".gif" => "image/gif",
-            _ => "image/png"
-        };
     }
 
     private List<(string, string, string, string)> GetCotizacionesStats()

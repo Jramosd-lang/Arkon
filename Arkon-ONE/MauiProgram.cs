@@ -72,6 +72,7 @@ namespace Arkon_ONE
             builder.Services.AddSingleton<GlobalState>();
             builder.Services.AddSingleton<ServicioValidacion>();
             builder.Services.AddSingleton<ServicioNotificacion>();
+            builder.Services.AddSingleton<CacheImagenes>();
             builder.Services.AddTransient<PdfService>();
 
             var app = builder.Build();

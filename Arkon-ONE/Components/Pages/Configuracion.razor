@@ -7,6 +7,7 @@
 @inject IEmpresaService EmpresaService
 @inject NavigationManager NavigationManager
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
+@inject CacheImagenes ImagenCache
 
 
 <style>
@@ -1012,72 +1013,13 @@
 
     private void IrACambiarPin() => NavigationManager.NavigateTo("/pin-setup?esCambio=true");
 
-    private static string ImagenSrc(string? url)
+    private string ImagenSrc(string? url)
     {
-        if (string.IsNullOrEmpty(url)) 
-        {
-            Console.WriteLine("ImagenSrc: URL vacía");
-            return "";
-        }
-        
-        if (url.StartsWith("data:") || url.StartsWith("http")) 
-        {
-            Console.WriteLine($"ImagenSrc: URL es data/http: {url.Substring(0, Math.Min(50, url.Length))}...");
-            return url;
-        }
+        var src = ImagenCache.Obtener(url);
+        if (src != "" || string.IsNullOrWhiteSpace(url)) return src;
 
-        try
-        {
-            var fullPath = Path.GetFullPath(url);
-            Console.WriteLine($"ImagenSrc: Intentando cargar ruta completa: {fullPath}");
-            Console.WriteLine($"ImagenSrc: Existe archivo: {File.Exists(fullPath)}");
-            
-            if (File.Exists(fullPath))
-            {
-                var bytes = File.ReadAllBytes(fullPath);
-                var mime = MimeFromExt(Path.GetExtension(fullPath));
-                var result = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
-                Console.WriteLine($"ImagenSrc: Success - {result.Length} caracteres");
-                return result;
-            }
-            else
-            {
-                Console.WriteLine($"ImagenSrc: Archivo NO encontrado en: {fullPath}");
-                Console.WriteLine($"ImagenSrc: Directorio actual: {Directory.GetCurrentDirectory()}");
-                Console.WriteLine($"ImagenSrc: AppDataDirectory: {FileSystem.AppDataDirectory}");
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"ImagenSrc: Error al cargar imagen: {ex.Message}");
-            Console.WriteLine($"ImagenSrc: StackTrace: {ex.StackTrace}");
-        }
-
-        try 
-        { 
-            var uriResult = new Uri(url).AbsoluteUri;
-            Console.WriteLine($"ImagenSrc: Intentando como URI: {uriResult}");
-            return uriResult;
-        }
-        catch (Exception ex) 
-        { 
-            Console.WriteLine($"ImagenSrc: Error en URI: {ex.Message}");
-            return url; 
-        }
-    }
-
-    private static string MimeFromExt(string? ext)
-    {
-        ext = (ext ?? "").Trim().ToLowerInvariant();
-        return ext switch
-        {
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".png" => "image/png",
-            ".webp" => "image/webp",
-            ".gif" => "image/gif",
-            ".bmp" => "image/bmp",
-            _ => "application/octet-stream"
-        };
+        try { return new Uri(url).AbsoluteUri; }
+        catch { return url; }
     }
 
     private async Task OnProductoEditImagenChange(InputFileChangeEventArgs e)
@@ -1294,6 +1236,9 @@
     {
         usuarios = await UsuarioService.ObtenerTodosAsync();
         productos = await ProductoService.ObtenerActivosAsync();
+        await ImagenCache.PrecargarAsync(productos
+            .Select(p => p.UrlImagen)
+            .Concat(productos.SelectMany(p => p.Variantes ?? new List<VarianteProducto>()).Select(v => v.UrlImagen)));
         categorias = await CategoriaService.ObtenerTodasAsync();
         rolesOpciones = await AutorizacionService.ObtenerRolesAsync();
 

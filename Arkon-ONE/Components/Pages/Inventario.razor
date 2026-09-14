@@ -3,6 +3,7 @@
 @inject ICategoriaService CategoriaService
 @inject IInventarioService InventarioService
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
+@inject CacheImagenes ImagenCache
 
 <style>
     .inv-body   { padding:var(--space-6); padding-top:5rem; min-height:100vh; background:var(--color-bg); }
@@ -601,38 +602,13 @@
         await InvokeAsync(StateHasChanged);
     }
 
-    private static string ImagenSrc(string? url)
+    private string ImagenSrc(string? url)
     {
-        if (string.IsNullOrEmpty(url)) return "";
-        if (url.StartsWith("data:") || url.StartsWith("http")) return url;
-
-        try
-        {
-            if (File.Exists(url))
-            {
-                var bytes = File.ReadAllBytes(url);
-                var mime = MimeFromExt(Path.GetExtension(url));
-                return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
-            }
-        }
-        catch { }
+        var src = ImagenCache.Obtener(url);
+        if (src != "" || string.IsNullOrWhiteSpace(url)) return src;
 
         try { return new Uri(url).AbsoluteUri; }
         catch { return url; }
-    }
-
-    private static string MimeFromExt(string? ext)
-    {
-        ext = (ext ?? "").Trim().ToLowerInvariant();
-        return ext switch
-        {
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".png" => "image/png",
-            ".webp" => "image/webp",
-            ".gif" => "image/gif",
-            ".bmp" => "image/bmp",
-            _ => "application/octet-stream"
-        };
     }
 
     // ─── Detalle variantes modal ───
@@ -670,6 +646,7 @@
     {
         productos = await ProductoService.ObtenerActivosAsync();
         productosFiltrados = productos;
+        await ImagenCache.PrecargarAsync(productos.Select(p => p.UrlImagen));
         categorias = await CategoriaService.ObtenerTodasAsync();
         valorTotal = productos.Sum(p => p.PrecioBase);
 

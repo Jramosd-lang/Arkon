@@ -11,6 +11,7 @@
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
 @inject IJSRuntime JS
 @inject IDbContextFactory<SistemaGestionContext> DbFactory
+@inject CacheImagenes ImagenCache
 
 <style>
     /* Layout POS */
@@ -941,7 +942,7 @@
     private string nuevoClienteTelefono = "";
     private string errorClienteRapido = "";
 
-    private decimal _ivaTasa = 0.19m;
+    private decimal _ivaTasa = Impuestos.IvaTasaPredeterminada;
 
     private decimal Subtotal => carrito.Sum(i => i.Producto.PrecioBase * i.Cantidad);
     private decimal Iva => Math.Round(Subtotal * _ivaTasa, 2);
@@ -952,6 +953,7 @@
     {
         productosOriginal = await ProductoService.ObtenerActivosAsync();
         productosFiltrados = productosOriginal;
+        await ImagenCache.PrecargarAsync(productosOriginal.Select(p => p.UrlImagen));
         clientes = await ClienteService.ObtenerActivosAsync();
         categorias = await CategoriaService.ObtenerTodasAsync();
 
@@ -1016,39 +1018,13 @@
         }
     }
 
-    private static string ImagenSrc(string? url)
+    private string ImagenSrc(string? url)
     {
-        if (string.IsNullOrEmpty(url)) return "";
-        if (url.StartsWith("data:") || url.StartsWith("http")) return url;
-
-        // En BlazorWebView, file:// suele fallar. Convertimos archivo local a data URL.
-        try
-        {
-            if (File.Exists(url))
-            {
-                var bytes = File.ReadAllBytes(url);
-                var mime = MimeFromExt(Path.GetExtension(url));
-                return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
-            }
-        }
-        catch { /* fallback abajo */ }
+        var src = ImagenCache.Obtener(url);
+        if (src != "" || string.IsNullOrWhiteSpace(url)) return src;
 
         try { return new Uri(url).AbsoluteUri; }
         catch { return url; }
-    }
-
-    private static string MimeFromExt(string? ext)
-    {
-        ext = (ext ?? "").Trim().ToLowerInvariant();
-        return ext switch
-        {
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".png" => "image/png",
-            ".webp" => "image/webp",
-            ".gif" => "image/gif",
-            ".bmp" => "image/bmp",
-            _ => "application/octet-stream"
-        };
     }
 
     private void RefrescarClientesOpciones()
