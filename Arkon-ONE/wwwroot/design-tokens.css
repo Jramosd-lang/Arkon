@@ -4,7 +4,6 @@
    ═══════════════════════════════════════════════ */
 
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
-
 /* ══════════════════════════════
    LIGHT THEME (default)
    Clean forest-green palette
@@ -31,10 +30,10 @@
   --color-border:         #c6dbd1;
   --color-border-subtle:  #daeae2;
 
-  /* Text */
+  /* Text — tertiary cumple 4.5:1 sobre surface (WCAG AA) */
   --color-text:           #0b1e13;
   --color-text-secondary: #3a5c4a;
-  --color-text-tertiary:  #79a08c;
+  --color-text-tertiary:  #4e7360;
 
   /* Shadows — green-tinted */
   --shadow-sm: 0 1px 3px rgba(0,60,35,.07);
@@ -54,7 +53,18 @@
   --font-size-lg: 16px;  --font-size-xl: 20px;  --font-size-2xl: 26px;
 
   /* Component heights */
-  --height-button: 36px;  --height-input: 36px;  --height-row-table: 32px;
+  --height-button: 38px;  --height-input: 38px;  --height-row-table: 34px;
+
+  /* Interaction & motion (ui-ux layer) */
+  --ring:            0 0 0 3px var(--color-primary-muted), 0 0 0 1.5px var(--color-primary);
+  --ring-danger:     0 0 0 3px rgba(232,108,110,.25), 0 0 0 1.5px var(--color-danger);
+  --overlay-bg:      rgba(6, 22, 15, .55);
+  --trans-fast:      120ms cubic-bezier(.2,0,0,1);
+  --trans-base:      200ms cubic-bezier(.2,0,0,1);
+  --elevate-hover:   0 6px 18px rgba(0,60,35,.13);
+
+  /* Color scheme del navegador (scrollbars, autofill) */
+  color-scheme: light;
 }
 
 /* ══════════════════════════════
@@ -78,14 +88,17 @@
   --color-surface-2:      #1e2720;
   --color-border:         #2c3830;
   --color-border-subtle:  #222d27;
-
   --color-text:           #e2ede7;
-  --color-text-secondary: #7ba88e;
-  --color-text-tertiary:  #496457;
+  --color-text-secondary: #93b8a2;
+  --color-text-tertiary:  #6f9481;
 
   --shadow-sm: 0 1px 3px rgba(0,0,0,.40);
   --shadow-md: 0 4px 12px rgba(0,0,0,.50);
   --shadow-lg: 0 12px 32px rgba(0,0,0,.60);
+
+  --overlay-bg:  rgba(0, 0, 0, .62);
+  --elevate-hover: 0 6px 18px rgba(0,0,0,.45);
+  color-scheme: dark;
 }
 
 /* ══════════════════════════════
