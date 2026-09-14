@@ -29,6 +29,8 @@ dotnet build Entidades/Entidades.csproj
 
 **Gotcha de restore**: `dotnet build` hace restore implícito que propaga el TFM override del GUI a las libs y regenera sus `obj/project.assets.json` solo-windows → error `NETSDK1005: project.assets.json no tiene un destino para net10.0`. Si ocurre, re-restaura las libs en orden (GUI primero, luego las 3 libs) y compila con `--no-restore`. El restore de la solución completa falla si no tienes el workload android instalado (`NETSDK1147`).
 
+**Gotcha NU1012**: en el restore del GUI el override debe pasarse como `-p:TargetFrameworks=...` (forma corta). Con `-property:TargetFrameworks=...` el override NO se aplica y el assets queda con los 4 TFMs → error `NU1012: plataforma no está presente para net10.0-android...` al compilar. Si Visual Studio muestra esa pared de errores (`Entidades no referenciado`, `AspNetCore no existe`, componentes Radzen/NavLink no encontrados), es obj contaminado: borra los `obj/`+`bin/` de los 4 proyectos y repite la secuencia de restore de arriba.
+
 Solución: `Arkon-ONE.slnx` (formato slnx, no sln). Visual Studio 2022 17.14+ requerido.
 
 No hay test project. No hay linter configurado.
