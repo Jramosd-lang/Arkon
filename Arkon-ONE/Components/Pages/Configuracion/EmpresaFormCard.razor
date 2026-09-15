@@ -1,0 +1,115 @@
+@namespace Arkon_ONE.Components.Pages
+@inject IEmpresaService EmpresaService
+
+<div class="cfg-card" style="margin-bottom:var(--space-6);">
+    <div class="cfg-card-hdr">
+        <div>
+            <h3 class="cfg-card-title">Datos de la Empresa</h3>
+            <p class="cfg-card-sub">Información fiscal y de contacto usada en reportes y documentos.</p>
+        </div>
+        @if (guardandoEmpresa)
+        {
+            <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">Guardando…</span>
+        }
+    </div>
+
+    <div class="form-grid-3">
+        <div>
+            <label class="field-label">Nombre de la Empresa *</label>
+            <RadzenTextBox @bind-Value="empresa.Nombre" Placeholder="Ej: Bordados Arkon S.A.S." Style="width:100%; height:var(--height-input);" />
+        </div>
+        <div>
+            <label class="field-label">NIT</label>
+            <RadzenTextBox @bind-Value="empresa.Nit" Placeholder="900.123.456-7" Style="width:100%; height:var(--height-input);" />
+        </div>
+        <div>
+            <label class="field-label">Ciudad</label>
+            <RadzenTextBox @bind-Value="empresa.Ciudad" Placeholder="Bogotá D.C." Style="width:100%; height:var(--height-input);" />
+        </div>
+        <div>
+            <label class="field-label">Teléfono</label>
+            <RadzenTextBox @bind-Value="empresa.Telefono" Placeholder="+57 1 234 5678" Style="width:100%; height:var(--height-input);" />
+        </div>
+        <div>
+            <label class="field-label">Correo</label>
+            <RadzenTextBox @bind-Value="empresa.Correo" Placeholder="contacto@empresa.com" Style="width:100%; height:var(--height-input);" />
+        </div>
+        <div>
+            <label class="field-label">IVA (%)</label>
+            <RadzenNumeric TValue="decimal" @bind-Value="empresa.IvaPorcentaje" Min="0" Max="100" Step="1" Style="width:100%; height:var(--height-input);" />
+        </div>
+        <div>
+            <label class="field-label">Prefijo Factura</label>
+            <RadzenTextBox @bind-Value="empresa.PrefijoFactura" Placeholder="FACT-" Style="width:100%; height:var(--height-input);" />
+        </div>
+        <div>
+            <label class="field-label">Resolución Facturación</label>
+            <RadzenTextBox @bind-Value="empresa.ResolucionFacturacion" Placeholder="No. 18764000001…" Style="width:100%; height:var(--height-input);" />
+        </div>
+        <div>
+            <label class="field-label">Dirección</label>
+            <RadzenTextBox @bind-Value="empresa.Direccion" Placeholder="Cra. 7 # 32-16" Style="width:100%; height:var(--height-input);" />
+        </div>
+    </div>
+    <div style="margin-bottom:var(--space-3);">
+        <label class="field-label">Pie de Factura</label>
+        <RadzenTextBox @bind-Value="empresa.PieFactura" Placeholder="Gracias por su compra. Válido como factura." Style="width:100%; height:var(--height-input);" />
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensajeEmpresa))
+    {
+        <p class="@(exitoEmpresa ? "msg-ok" : "msg-error")">@mensajeEmpresa</p>
+    }
+    <div style="display:flex; justify-content:flex-end;">
+        <RadzenButton Text="@(guardandoEmpresa ? "Guardando…" : "Guardar Datos")"
+                      Click="GuardarEmpresaAsync"
+                      Disabled="@guardandoEmpresa"
+                      Size="ButtonSize.Small" />
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+
+    private ConfiguracionEmpresa empresa = new();
+    private bool   guardandoEmpresa = false;
+    private bool   exitoEmpresa     = false;
+    private string mensajeEmpresa   = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        empresa = await EmpresaService.ObtenerAsync();
+    }
+
+    private async Task GuardarEmpresaAsync()
+    {
+        mensajeEmpresa = "";
+        if (string.IsNullOrWhiteSpace(empresa.Nombre))
+        {
+            exitoEmpresa   = false;
+            mensajeEmpresa = "El nombre de la empresa es obligatorio.";
+            return;
+        }
+        if (empresa.IvaPorcentaje < 0 || empresa.IvaPorcentaje > 100)
+        {
+            exitoEmpresa   = false;
+            mensajeEmpresa = "El IVA debe estar entre 0 y 100.";
+            return;
+        }
+        guardandoEmpresa = true;
+        try
+        {
+            await EmpresaService.GuardarAsync(empresa);
+            var nombreGuardado = empresa.Nombre;
+            exitoEmpresa   = true;
+            mensajeEmpresa = "Datos guardados correctamente.";
+            await OnSaved.InvokeAsync(nombreGuardado);
+        }
+        catch (Exception ex)
+        {
+            exitoEmpresa   = false;
+            mensajeEmpresa = $"Error: {ex.Message}";
+        }
+        finally { guardandoEmpresa = false; }
+    }
+}

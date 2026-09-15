@@ -51,7 +51,6 @@ public partial class Pedidos
     // ─── Factura state ───
     private bool mostrarFactura = false;
     private OrdenTrabajo? facturaOrden;
-    private List<ItemFacturaVm> facturaItems = new();
     private Cliente? facturaCliente;
     private ConfiguracionEmpresa? facturaEmpresa;
     private Ubicacion? facturaSede;
@@ -364,7 +363,6 @@ public partial class Pedidos
         try
         {
             // Snapshot para factura (antes de limpiar carrito)
-            var snapCarrito   = carrito.ToList();
             var snapClienteId = clienteSeleccionadoId;
             var snapTipo      = tipoOrden;
             var snapAnticipo  = anticipo;
@@ -427,15 +425,6 @@ public partial class Pedidos
             // ─── Preparar Factura ───
             facturaOrden  = creada;
             facturaCliente = snapClienteId > 0 ? clientes.FirstOrDefault(c => c.Id == snapClienteId) : null;
-            facturaItems  = snapCarrito.Select(i => new ItemFacturaVm
-            {
-                Descripcion    = string.IsNullOrEmpty(i.VariantLabel)
-                                    ? i.Producto.Nombre
-                                    : $"{i.Producto.Nombre} ({i.VariantLabel})",
-                Cantidad       = i.Cantidad,
-                PrecioUnitario = i.Producto.PrecioBase,
-                Subtotal       = i.Producto.PrecioBase * i.Cantidad
-            }).ToList();
             try {
                 facturaEmpresa = await EmpresaService.ObtenerAsync();
                 await using var db = await DbFactory.CreateDbContextAsync();
@@ -533,19 +522,10 @@ public partial class Pedidos
         }
     }
 
-    private class ItemFacturaVm
-    {
-        public string Descripcion { get; set; } = "";
-        public int Cantidad { get; set; }
-        public decimal PrecioUnitario { get; set; }
-        public decimal Subtotal { get; set; }
-    }
-
     private void CerrarFactura()
     {
         mostrarFactura = false;
         facturaOrden   = null;
-        facturaItems   = new();
         facturaCliente = null;
     }
 
@@ -553,7 +533,7 @@ public partial class Pedidos
     {
         try
         {
-            await JS.InvokeVoidAsync("window.print");
+            await JS.InvokeVoidAsync("arkonPrint.printElementById", "factura-imprimible");
         }
         catch (Exception ex)
         {

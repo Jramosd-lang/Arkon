@@ -1,3 +1,4 @@
+using Arkon_ONE.Services;
 using Entidades;
 using LogicaNegocio.Constantes;
 using Microsoft.AspNetCore.Components;
@@ -339,20 +340,20 @@ public partial class Compras
 
     private async Task ExportarCsvAsync()
     {
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine("Número,Fecha,Proveedor,Estado,Items,Subtotal,Total,Fecha Estimada");
-        foreach (var o in ordenesFiltradas)
+        var filas = ordenesFiltradas.Select(o => new[]
         {
-            var proveedor = $"{o.Proveedor?.PrimerNombre} {o.Proveedor?.PrimerApellido}".Trim();
-            sb.AppendLine($"{Csv(o.Numero)},{o.FechaCreacion:yyyy-MM-dd},{Csv(proveedor)},{Csv(o.Estado)},{o.ItemsOrdenCompra?.Count ?? 0},{o.SubtotalMonto ?? 0:F2},{o.TotalMonto ?? 0:F2},{o.FechaEstimadaRecepcion?.ToString("yyyy-MM-dd") ?? ""}");
-        }
-        var dir = Path.Combine(FileSystem.AppDataDirectory, "exports");
-        Directory.CreateDirectory(dir);
-        var ruta = Path.Combine(dir, $"compras_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
-        await File.WriteAllTextAsync(ruta, sb.ToString(), System.Text.Encoding.UTF8);
+            o.Numero,
+            CsvExporter.FechaCorta(o.FechaCreacion),
+            $"{o.Proveedor?.PrimerNombre} {o.Proveedor?.PrimerApellido}".Trim(),
+            o.Estado,
+            $"{o.ItemsOrdenCompra?.Count ?? 0}",
+            CsvExporter.Num(o.SubtotalMonto ?? 0),
+            CsvExporter.Num(o.TotalMonto ?? 0),
+            o.FechaEstimadaRecepcion.HasValue ? CsvExporter.FechaCorta(o.FechaEstimadaRecepcion.Value) : "",
+        });
+        var ruta = await CsvExporter.GuardarAsync("compras",
+            new[] { "Número", "Fecha", "Proveedor", "Estado", "Items", "Subtotal", "Total", "Fecha Estimada" }, filas);
         try { await Share.Default.RequestAsync(new ShareFileRequest { Title = "Exportar compras", File = new ShareFile(ruta) }); }
         catch { }
     }
-
-    private static string Csv(string? s) => s is null ? "" : $"\"{s.Replace("\"", "\"\"")}\"";
 }

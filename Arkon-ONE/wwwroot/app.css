@@ -236,7 +236,7 @@ button:active, .rz-button:active, .btn-primary:active, .btn-secondary:active {
 /* ── NÚMEROS TABULARES: precios/quantities no bailan ── */
 .money, .num,
 table td, .rz-grid-table td,
-.total-row span:last-child, .fac-trow span:last-child,
+.total-row span:last-child,
 .stat-value, .ap-kpi-val {
     font-variant-numeric: tabular-nums;
 }

@@ -92,34 +92,6 @@
 /* Nuevo cliente rápido */
 .quick-cliente { background:#edf8fb; border:1px solid #b2ebff; border-radius:var(--radius-sm); padding:var(--space-3); margin-bottom:var(--space-2); }
 
-/* ─── Factura Modal ─── */
-.fac-overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; z-index:300; padding:var(--space-4); }
-.fac-modal   { background:#fff; border-radius:var(--radius-md); width:100%; max-width:640px; max-height:92vh; overflow-y:auto; padding:var(--space-8); box-shadow:var(--shadow-lg); }
-.fac-hdr     { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:var(--space-6); border-bottom:2px solid var(--color-primary); padding-bottom:var(--space-4); }
-.fac-empresa { font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:0; }
-.fac-tipo    { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:var(--color-text-secondary); margin:0; }
-.fac-numval  { font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:2px 0 0; font-family:monospace; }
-.fac-sub     { font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0; }
-.fac-section { margin-bottom:var(--space-4); }
-.fac-lbl     { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0; }
-.fac-val     { font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:2px 0 0; }
-.fac-tbl     { width:100%; border-collapse:collapse; margin:var(--space-4) 0; font-size:var(--font-size-sm); }
-.fac-tbl th  { font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); padding:var(--space-2); border-bottom:1px solid var(--color-border); }
-.fac-tbl td  { padding:var(--space-2) var(--space-2); border-bottom:1px solid var(--color-border); color:var(--color-text); }
-.fac-totales  { margin-left:auto; max-width:260px; }
-.fac-trow    { display:flex; justify-content:space-between; font-size:var(--font-size-sm); padding:var(--space-1) 0; color:var(--color-text-secondary); }
-.fac-trow.main { font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); border-top:2px solid var(--color-primary); padding-top:var(--space-2); margin-top:var(--space-1); }
-.fac-trow.anticipo { color:var(--color-success); }
-.fac-pie     { font-size:var(--font-size-xs); color:var(--color-text-secondary); text-align:center; margin-top:var(--space-6); padding-top:var(--space-4); border-top:1px solid var(--color-border); font-style:italic; }
-.fac-actions { display:flex; gap:var(--space-3); justify-content:flex-end; margin-top:var(--space-6); padding-top:var(--space-4); border-top:1px solid var(--color-border); }
-@media print {
-    body * { visibility:hidden; }
-    #fac-print-area, #fac-print-area * { visibility:visible; }
-    #fac-print-area { position:absolute; left:0; top:0; width:100%; background:#fff; }
-    .fac-overlay { background:none; position:absolute; }
-    .fac-actions { display:none !important; }
-}
-
 /* ─── Constructor prenda personalizada ─── */
 .btn-constr { padding:0 var(--space-3); height:var(--height-input); background:var(--color-success); color:#fff; border:none; border-radius:var(--radius-sm); font-weight:700; font-size:var(--font-size-sm); cursor:pointer; display:flex; align-items:center; gap:6px; white-space:Nowrap; }
 .btn-constr:hover { opacity:.88; }

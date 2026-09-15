@@ -1,0 +1,486 @@
+@namespace Arkon_ONE.Components.Pages
+@inject IProductoService ProductoService
+@inject ICategoriaService CategoriaService
+@inject ICatalogoVarianteService CatalogoVarianteService
+@inject Arkon_ONE.Services.ServicioConfirmacion Confirmacion
+@inject Arkon_ONE.Services.CacheImagenes ImagenCache
+@using Microsoft.Maui.Storage
+
+@if (Visible && productoEditando != null)
+{
+    <div style="position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; z-index:1000;">
+        <div style="background:var(--color-surface); border-radius:var(--radius-md); box-shadow:var(--shadow-lg); max-width:720px; width:90%; max-height:90vh; overflow-y:auto; padding:var(--space-6);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
+                <h3 style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:0;">Editar Producto</h3>
+                <button @onclick="CancelarEditarProducto" style="background:none; border:none; cursor:pointer; color:var(--color-text-secondary); font-size:var(--font-size-lg);">✕</button>
+            </div>
+            <div class="form-grid-3">
+                <div>
+                    <label class="field-label">Nombre *</label>
+                    <RadzenTextBox @bind-Value="productoEditando.Nombre" Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="field-label">Código SKU</label>
+                    <RadzenTextBox @bind-Value="productoEditando.CodigoSku" Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="field-label">Categoría *</label>
+                    <RadzenDropDown TValue="int"
+                                    @bind-Value="productoEditando.CategoriaId"
+                                    Data="@categoriasProductoOpciones.Skip(1)" TextProperty="Nombre"
+                                    ValueProperty="Id"
+                                    Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="field-label">Unidad de Medida *</label>
+                    <RadzenDropDown TValue="string"
+                                    @bind-Value="productoEditando.UnidadMedida"
+                                    Data="@unidadesOpciones"
+                                    Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="field-label">Precio Base (COP) *</label>
+                    <RadzenNumeric TValue="decimal" @bind-Value="productoEditando.PrecioBase" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="field-label">Costo Estimado (COP)</label>
+                    <RadzenNumeric TValue="decimal" @bind-Value="productoEditando.CostoEstimado" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
+                </div>
+            </div>
+            <div class="form-grid-2">
+                <div>
+                    <label class="field-label">Descripción</label>
+                    <RadzenTextBox @bind-Value="productoEditando.Descripcion" Style="width:100%; height:var(--height-input);" />
+                </div>
+                <div>
+                    <label class="field-label">Imagen</label>
+                    <InputFile OnChange="OnProductoEditImagenChange" accept="image/*"
+                               style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                    @if (!string.IsNullOrEmpty(productoEditando.UrlImagen))
+                    {
+                        <div style="display:flex; gap:var(--space-2); align-items:center; margin-top:8px;">
+                            <img src="@ImagenSrc(productoEditando.UrlImagen)" alt="producto"
+                                 style="width:56px; height:56px; border-radius:var(--radius-sm); object-fit:cover; border:1px solid var(--color-border);" />
+                            <div style="min-width:0;">
+                                <p style="margin:0; font-size:var(--font-size-xs); color:var(--color-text-secondary);">Imagen cargada</p>
+                                <RadzenButton Text="Quitar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                              Click="@(() => productoEditando.UrlImagen = null)" />
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:var(--space-2); margin-bottom:var(--space-3);">
+                <label style="display:flex; align-items:center; gap:var(--space-2); font-size:var(--font-size-sm); font-weight:600; color:var(--color-text-secondary); cursor:pointer;">
+                    <input type="checkbox" @bind="productoEditando.RequiereInventario" style="width:1.125rem; height:1.125rem; accent-color:var(--color-primary); cursor:pointer;" />
+                    Requiere inventario
+                </label>
+                <label style="display:flex; align-items:center; gap:var(--space-2); font-size:var(--font-size-sm); font-weight:600; color:var(--color-text-secondary); cursor:pointer;">
+                    <select @bind="productoEditando.Estado" style="padding:4px 8px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-bg); color:var(--color-text);">
+                        <option value="@Estado.Activo">Activo</option>
+                        <option value="@Estado.Inactivo">Inactivo</option>
+                    </select>
+                </label>
+            </div>
+            @* ─── Variantes del producto ─── *@
+            @if (productoEditando.RequiereInventario)
+            {
+                <div class="form-inset" style="margin-bottom:var(--space-3);">
+                    <p class="form-inset-title">Variantes</p>
+
+                    @* Variantes existentes *@
+                    @{
+                        var variantesActivas = productoEditando.Variantes?
+                            .Where(v => v.Estado == Estado.Activo).ToList() ?? new();
+                    }
+                    @if (variantesActivas.Any())
+                    {
+                        <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Existentes (@variantesActivas.Count)</p>
+                        <div style="display:flex; flex-direction:column; gap:var(--space-2); margin-bottom:var(--space-4);">
+                            @foreach (var v in variantesActivas)
+                            {
+                                <div style="display:flex; align-items:center; gap:var(--space-2); padding:8px 10px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-bg);">
+                                    @if (!string.IsNullOrEmpty(v.UrlImagen))
+                                    {
+                                        <img src="@ImagenSrc(v.UrlImagen)" alt="variante"
+                                             style="width:40px; height:40px; border-radius:var(--radius-sm); object-fit:cover; border:1px solid var(--color-border);" />
+                                    }
+                                    else
+                                    {
+                                        <div style="width:40px; height:40px; border-radius:var(--radius-sm); background:#eef2f7; border:1px solid #d8e1ec;"></div>
+                                    }
+
+                                    <div style="flex:1; min-width:0;">
+                                        <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;">
+                                            <span style="font-weight:800; color:var(--color-text);">@v.Nombre</span>
+                                            @if (!string.IsNullOrEmpty(v.CodigoVariante))
+                                            {
+                                                <span style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">·@v.CodigoVariante</span>
+                                            }
+                                        </div>
+                                        <div style="margin-top:4px; display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap;">
+                                            <InputFile OnChange="@((e) => OnVarianteImagenChange(e, v))" accept="image/*"
+                                                       style="font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                                            @if (!string.IsNullOrEmpty(v.UrlImagen))
+                                            {
+                                                <RadzenButton Text="Quitar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                              Click="@(() => QuitarImagenVarianteAsync(v))" />
+                                            }
+                                        </div>
+                                    </div>
+
+                                    <button class="var-chip-del" @onclick="() => EliminarVarianteEditAsync(v.Id)" title="Desactivar variante">×</button>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:0 0 var(--space-3);">Sin variantes activas.</p>
+                    }
+
+                    @* Agregar más *@
+                    <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Agregar variantes</p>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3);">
+                        <div>
+                            <p class="field-label" style="margin-bottom:var(--space-1);">Tallas</p>
+                            <div class="var-add-row" style="margin-bottom:var(--space-2);">
+                                <RadzenDropDown TValue="int"
+                                                @bind-Value="editTallaDropdownId"
+                                                Data="@catTallas.Where(t => !editTallasSeleccionadas.Any(s => s.Id == t.Id)).ToList()"
+                                                TextProperty="Nombre"
+                                                ValueProperty="Id"
+                                                Placeholder="Seleccionar talla…"
+                                                Style="flex:1; height:var(--height-input);" />
+                                <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                              Click="AgregarTallaAEdit"
+                                              Disabled="@(editTallaDropdownId == 0)" />
+                            </div>
+                            <div class="var-chip-list">
+                                @foreach (var t in editTallasSeleccionadas)
+                                {
+                                    <span class="var-chip var-chip-talla">
+                                        @t.Nombre
+                                        <span style="font-size:var(--font-size-xs); opacity:.5;">(·@t.CodigoCorto)</span>
+                                        <button class="var-chip-del" @onclick="() => editTallasSeleccionadas.Remove(t)">×</button>
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                        <div>
+                            <p class="field-label" style="margin-bottom:var(--space-1);">Colores</p>
+                            <div class="var-add-row" style="margin-bottom:var(--space-2);">
+                                <RadzenDropDown TValue="int"
+                                                @bind-Value="editColorDropdownId"
+                                                Data="@catColores.Where(c => !editColoresSeleccionados.Any(s => s.Id == c.Id)).ToList()"
+                                                TextProperty="Nombre"
+                                                ValueProperty="Id"
+                                                Placeholder="Seleccionar color…"
+                                                Style="flex:1; height:var(--height-input);" />
+                                <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                              Click="AgregarColorAEdit"
+                                              Disabled="@(editColorDropdownId == 0)" />
+                            </div>
+                            <div class="var-chip-list">
+                                @foreach (var c in editColoresSeleccionados)
+                                {
+                                    <span class="var-chip var-chip-color">
+                                        @c.Nombre
+                                        <span style="font-size:var(--font-size-xs); opacity:.5;">(·@c.CodigoCorto)</span>
+                                        <button class="var-chip-del" @onclick="() => editColoresSeleccionados.Remove(c)">×</button>
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (editTallasSeleccionadas.Any() && editColoresSeleccionados.Any())
+                    {
+                        <div style="display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-3);">
+                            <span style="font-size:var(--font-size-xs); color:var(--color-primary); font-weight:700; background:var(--color-primary-muted); padding:3px 8px; border-radius:var(--radius-sm);">
+                                + @(editTallasSeleccionadas.Count * editColoresSeleccionados.Count) variantes nuevas
+                            </span>
+                            <RadzenButton Text="@(guardandoVariantes ? "Guardando…" : "Guardar Variantes")"
+                                          ButtonStyle="ButtonStyle.Primary"
+                                          Size="ButtonSize.Small"
+                                          Click="AgregarVariantesEditAsync"
+                                          Disabled="@guardandoVariantes" />
+                        </div>
+                    }
+                    else if (editTallasSeleccionadas.Any() || editColoresSeleccionados.Any())
+                    {
+                        <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:var(--space-2) 0 0;">Selecciona al menos una talla y un color para crear variantes.</p>
+                    }
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(mensajeErrorEditarProducto))
+            {
+                <p class="msg-error">@mensajeErrorEditarProducto</p>
+            }
+            <div style="display:flex; gap:var(--space-2); justify-content:flex-end;">
+                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CancelarEditarProducto" Size="ButtonSize.Small" />
+                <RadzenButton Text="@(guardandoEditarProducto ? "Guardando..." : "Guardar Cambios")" Click="GuardarEditarProductoAsync" Disabled="@guardandoEditarProducto" Size="ButtonSize.Small" />
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public int ProductoId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+    [Parameter] public EventCallback<(string Titulo, string Descripcion)> OnLog { get; set; }
+
+    private record CategoriaOpcion(int Id, string Nombre);
+
+    private Producto? productoEditando = null;
+    private bool guardandoEditarProducto = false;
+    private string mensajeErrorEditarProducto = "";
+    private static readonly string[] unidadesOpciones = { "unidad", "metro", "kilo", "gramo", "litro", "caja", "par", "rollo", "paquete" };
+
+    private List<CategoriaOpcion> categoriasProductoOpciones = new();
+    private List<CatalogoTalla> catTallas = new();
+    private List<CatalogoColor> catColores = new();
+
+    private List<CatalogoTalla> editTallasSeleccionadas  = new();
+    private List<CatalogoColor> editColoresSeleccionados = new();
+    private int  editTallaDropdownId  = 0;
+    private int  editColorDropdownId  = 0;
+    private bool guardandoVariantes   = false;
+
+    private bool _eraVisible = false;
+    private int  _ultimoProductoId = -1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Visible)
+        {
+            _eraVisible = false;
+            return;
+        }
+        if (!_eraVisible || ProductoId != _ultimoProductoId)
+        {
+            _eraVisible = true;
+            _ultimoProductoId = ProductoId;
+            await CargarDatosModalAsync();
+        }
+    }
+
+    private async Task CargarDatosModalAsync()
+    {
+        try
+        {
+            productoEditando = await ProductoService.ObtenerPorIdAsync(ProductoId);
+            mensajeErrorEditarProducto = "";
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al cargar el producto: " + ex.Message;
+        }
+        var categorias = await CategoriaService.ObtenerTodasAsync();
+        categoriasProductoOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Seleccionar categoría...") };
+        categoriasProductoOpciones.AddRange(categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)));
+        catTallas = await CatalogoVarianteService.ObtenerTallasAsync();
+        catColores = await CatalogoVarianteService.ObtenerColoresAsync();
+    }
+
+    private string ImagenSrc(string? url)
+    {
+        var src = ImagenCache.Obtener(url);
+        if (src != "" || string.IsNullOrWhiteSpace(url)) return src;
+
+        try { return new Uri(url).AbsoluteUri; }
+        catch { return url; }
+    }
+
+    private async Task OnProductoEditImagenChange(InputFileChangeEventArgs e)
+    {
+        if (productoEditando is null) return;
+        var file = e.File;
+        if (file is null) return;
+
+        using var ms = new MemoryStream();
+        using var stream = file.OpenReadStream(maxAllowedSize: 6_291_456);
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+
+        try
+        {
+            var dir = Path.Combine(FileSystem.AppDataDirectory, "imagenes", "productos");
+            Directory.CreateDirectory(dir);
+            var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
+            if (string.IsNullOrEmpty(ext)) ext = "png";
+            var nombre = $"prod_{DateTime.Now:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
+            var ruta = Path.Combine(dir, nombre);
+            await File.WriteAllBytesAsync(ruta, bytes);
+            productoEditando.UrlImagen = ruta;
+        }
+        catch
+        {
+            productoEditando.UrlImagen = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task OnVarianteImagenChange(InputFileChangeEventArgs e, VarianteProducto v)
+    {
+        if (productoEditando is null) return;
+        var file = e.File;
+        if (file is null) return;
+
+        using var ms = new MemoryStream();
+        using var stream = file.OpenReadStream(maxAllowedSize: 6_291_456);
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+
+        string? rutaFinal;
+        try
+        {
+            var dir = Path.Combine(FileSystem.AppDataDirectory, "imagenes", "variantes");
+            Directory.CreateDirectory(dir);
+            var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
+            if (string.IsNullOrEmpty(ext)) ext = "png";
+            var nombre = $"var_{v.Id}_{DateTime.Now:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
+            var ruta = Path.Combine(dir, nombre);
+            await File.WriteAllBytesAsync(ruta, bytes);
+            rutaFinal = ruta;
+        }
+        catch
+        {
+            rutaFinal = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+        }
+
+        try
+        {
+            await ProductoService.ActualizarImagenVarianteAsync(v.Id, rutaFinal);
+            v.UrlImagen = rutaFinal;
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al guardar la imagen de la variante: " + ex.Message;
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task QuitarImagenVarianteAsync(VarianteProducto v)
+    {
+        try
+        {
+            await ProductoService.ActualizarImagenVarianteAsync(v.Id, null);
+            v.UrlImagen = null;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al quitar la imagen de la variante: " + ex.Message;
+        }
+    }
+
+    private void AgregarTallaAEdit()
+    {
+        var t = catTallas.FirstOrDefault(x => x.Id == editTallaDropdownId);
+        if (t != null && !editTallasSeleccionadas.Any(s => s.Id == t.Id))
+            editTallasSeleccionadas.Add(t);
+        editTallaDropdownId = 0;
+    }
+
+    private void AgregarColorAEdit()
+    {
+        var c = catColores.FirstOrDefault(x => x.Id == editColorDropdownId);
+        if (c != null && !editColoresSeleccionados.Any(s => s.Id == c.Id))
+            editColoresSeleccionados.Add(c);
+        editColorDropdownId = 0;
+    }
+
+    private async Task AgregarVariantesEditAsync()
+    {
+        if (productoEditando == null || !editTallasSeleccionadas.Any() || !editColoresSeleccionados.Any()) return;
+        guardandoVariantes = true;
+        try
+        {
+            var tallas  = editTallasSeleccionadas.Select(t => t.Nombre).ToList();
+            var colores = editColoresSeleccionados.Select(c => c.Nombre).ToList();
+            await ProductoService.AgregarVariantesAsync(productoEditando.Id, tallas, colores);
+            var n = tallas.Count * colores.Count;
+            editTallasSeleccionadas.Clear();
+            editColoresSeleccionados.Clear();
+            editTallaDropdownId = 0;
+            editColorDropdownId = 0;
+            productoEditando = await ProductoService.ObtenerPorIdAsync(productoEditando.Id);
+            await OnLog.InvokeAsync(("Variantes agregadas", $"+{n} variantes en \"{productoEditando?.Nombre}\""));
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al agregar las variantes: " + ex.Message;
+        }
+        finally { guardandoVariantes = false; }
+    }
+
+    private async Task EliminarVarianteEditAsync(int varianteId)
+    {
+        if (!await Confirmacion.Confirmar("¿Eliminar variante?", "La variante se eliminará junto con su inventario asociado.", "Eliminar")) return;
+        try
+        {
+            await ProductoService.EliminarVarianteAsync(varianteId);
+            if (productoEditando != null)
+                productoEditando = await ProductoService.ObtenerPorIdAsync(productoEditando.Id);
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al eliminar la variante: " + ex.Message;
+        }
+    }
+
+    private async Task CancelarEditarProducto()
+    {
+        productoEditando = null;
+        mensajeErrorEditarProducto = "";
+        editTallasSeleccionadas.Clear();
+        editColoresSeleccionados.Clear();
+        editTallaDropdownId = 0;
+        editColorDropdownId = 0;
+        guardandoVariantes = false;
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task GuardarEditarProductoAsync()
+    {
+        mensajeErrorEditarProducto = "";
+        if (productoEditando == null) return;
+        if (string.IsNullOrWhiteSpace(productoEditando.Nombre))
+        {
+            mensajeErrorEditarProducto = "El nombre del producto es obligatorio.";
+            return;
+        }
+        if (productoEditando.CategoriaId == 0)
+        {
+            mensajeErrorEditarProducto = "Selecciona una categoría.";
+            return;
+        }
+        if (productoEditando.PrecioBase <= 0)
+        {
+            mensajeErrorEditarProducto = "El precio base debe ser mayor a 0.";
+            return;
+        }
+
+        guardandoEditarProducto = true;
+        try
+        {
+            await ProductoService.ActualizarAsync(productoEditando);
+            var nombreGuardado = productoEditando.Nombre;
+            await OnSaved.InvokeAsync(nombreGuardado);
+            productoEditando = null;
+        }
+        catch (Exception ex)
+        {
+            mensajeErrorEditarProducto = "Error al guardar el producto: " + ex.Message;
+        }
+        finally
+        {
+            guardandoEditarProducto = false;
+        }
+    }
+}

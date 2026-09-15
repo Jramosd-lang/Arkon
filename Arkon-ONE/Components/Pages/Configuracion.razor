@@ -1,10 +1,8 @@
-@page "/configuracion"
+﻿@page "/configuracion"
 @inject IUsuarioService UsuarioService
 @inject IProductoService ProductoService
 @inject ICategoriaService CategoriaService
-@inject IAutorizacionService AutorizacionService
 @inject ICatalogoVarianteService CatalogoVarianteService
-@inject IEmpresaService EmpresaService
 @inject NavigationManager NavigationManager
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
 @inject CacheImagenes ImagenCache
@@ -32,72 +30,7 @@
         else if (GlobalState.EsAdmin)
         {
             <!-- ─── Datos de la Empresa ─── -->
-            <div class="cfg-card" style="margin-bottom:var(--space-6);">
-                <div class="cfg-card-hdr">
-                    <div>
-                        <h3 class="cfg-card-title">Datos de la Empresa</h3>
-                        <p class="cfg-card-sub">Información fiscal y de contacto usada en reportes y documentos.</p>
-                    </div>
-                    @if (guardandoEmpresa)
-                    {
-                        <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">Guardando…</span>
-                    }
-                </div>
-
-                <div class="form-grid-3">
-                    <div>
-                        <label class="field-label">Nombre de la Empresa *</label>
-                        <RadzenTextBox @bind-Value="empresa.Nombre" Placeholder="Ej: Bordados Arkon S.A.S." Style="width:100%; height:var(--height-input);" />
-                    </div>
-                    <div>
-                        <label class="field-label">NIT</label>
-                        <RadzenTextBox @bind-Value="empresa.Nit" Placeholder="900.123.456-7" Style="width:100%; height:var(--height-input);" />
-                    </div>
-                    <div>
-                        <label class="field-label">Ciudad</label>
-                        <RadzenTextBox @bind-Value="empresa.Ciudad" Placeholder="Bogotá D.C." Style="width:100%; height:var(--height-input);" />
-                    </div>
-                    <div>
-                        <label class="field-label">Teléfono</label>
-                        <RadzenTextBox @bind-Value="empresa.Telefono" Placeholder="+57 1 234 5678" Style="width:100%; height:var(--height-input);" />
-                    </div>
-                    <div>
-                        <label class="field-label">Correo</label>
-                        <RadzenTextBox @bind-Value="empresa.Correo" Placeholder="contacto@empresa.com" Style="width:100%; height:var(--height-input);" />
-                    </div>
-                    <div>
-                        <label class="field-label">IVA (%)</label>
-                        <RadzenNumeric TValue="decimal" @bind-Value="empresa.IvaPorcentaje" Min="0" Max="100" Step="1" Style="width:100%; height:var(--height-input);" />
-                    </div>
-                    <div>
-                        <label class="field-label">Prefijo Factura</label>
-                        <RadzenTextBox @bind-Value="empresa.PrefijoFactura" Placeholder="FACT-" Style="width:100%; height:var(--height-input);" />
-                    </div>
-                    <div>
-                        <label class="field-label">Resolución Facturación</label>
-                        <RadzenTextBox @bind-Value="empresa.ResolucionFacturacion" Placeholder="No. 18764000001…" Style="width:100%; height:var(--height-input);" />
-                    </div>
-                    <div>
-                        <label class="field-label">Dirección</label>
-                        <RadzenTextBox @bind-Value="empresa.Direccion" Placeholder="Cra. 7 # 32-16" Style="width:100%; height:var(--height-input);" />
-                    </div>
-                </div>
-                <div style="margin-bottom:var(--space-3);">
-                    <label class="field-label">Pie de Factura</label>
-                    <RadzenTextBox @bind-Value="empresa.PieFactura" Placeholder="Gracias por su compra. Válido como factura." Style="width:100%; height:var(--height-input);" />
-                </div>
-
-                @if (!string.IsNullOrEmpty(mensajeEmpresa))
-                {
-                    <p class="@(exitoEmpresa ? "msg-ok" : "msg-error")">@mensajeEmpresa</p>
-                }
-                <div style="display:flex; justify-content:flex-end;">
-                    <RadzenButton Text="@(guardandoEmpresa ? "Guardando…" : "Guardar Datos")"
-                                  Click="GuardarEmpresaAsync"
-                                  Disabled="@guardandoEmpresa"
-                                  Size="ButtonSize.Small" />
-                </div>
-            </div>
+            <EmpresaFormCard OnSaved="EmpresaGuardadaAsync" />
 
             <!-- Grid principal: Usuarios + Sidebar -->
             <div class="cfg-main-grid">
@@ -114,51 +47,10 @@
                                       Size="ButtonSize.Small" />
                     </div>
 
-                    @if (mostrarFormUsuario)
-                    {
-                        <div class="form-inset">
-                            <p class="form-inset-title">@TituloFormUsuario</p>
-                            <div class="form-grid-2">
-                                <div>
-                                    <label class="field-label">Primer Nombre</label>
-                                    <RadzenTextBox @bind-Value="nuevoUsuario.PrimerNombre" Placeholder="Ej: Juan" Style="width:100%; height:var(--height-input);" />
-                                </div>
-                                <div>
-                                    <label class="field-label">Primer Apellido</label>
-                                    <RadzenTextBox @bind-Value="nuevoUsuario.PrimerApellido" Placeholder="Ej: Pérez" Style="width:100%; height:var(--height-input);" />
-                                </div>
-                                <div>
-                                    <label class="field-label">Correo</label>
-                                    <RadzenTextBox @bind-Value="nuevoUsuario.Correo" Placeholder="correo@empresa.com" Style="width:100%; height:var(--height-input);" />
-                                </div>
-                                <div>
-                                    <label class="field-label">Teléfono</label>
-                                    <RadzenTextBox @bind-Value="nuevoUsuario.Telefono" Placeholder="+57 300 000 0000" Style="width:100%; height:var(--height-input);" />
-                                </div>
-                                <div>
-                                    <label class="field-label">Rol</label>
-                                    <RadzenDropDown TValue="int"
-                                                    @bind-Value="nuevoUsuario.RolId"
-                                                    Data="@rolesOpciones"
-                                                    TextProperty="Nombre"
-                                                    ValueProperty="Id"
-                                                    Style="width:100%; height:var(--height-input);" />
-                                </div>
-                                <div>
-                                    <label class="field-label">Contraseña @HintPassword</label>
-                                    <RadzenPassword @bind-Value="contrasenaUsuario" Placeholder="••••••••" Style="width:100%; height:var(--height-input);" />
-                                </div>
-                            </div>
-                            @if (!string.IsNullOrEmpty(mensajeError))
-                            {
-                                <p class="msg-error">@mensajeError</p>
-                            }
-                            <div style="display:flex; gap:var(--space-2); justify-content:flex-end;">
-                                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CancelarFormUsuario" Size="ButtonSize.Small" />
-                                <RadzenButton Text="@TextoBotonUsuario" Click="GuardarUsuarioAsync" Size="ButtonSize.Small" />
-                            </div>
-                        </div>
-                    }
+                    <UsuarioFormModal Visible="mostrarFormUsuario"
+                                      UsuarioEditar="usuarioEditar"
+                                      OnClose="CerrarFormUsuario"
+                                      OnSaved="UsuarioGuardadoAsync" />
 
                     <div style="display:flex; flex-direction:column; gap:var(--space-2);">
                         @if (!usuarios.Any())
@@ -524,225 +416,11 @@
             </div>
 
             <!-- ─── Modal editar producto ─── -->
-            @if (mostrarEditarProducto && productoEditando != null)
-            {
-                <div style="position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; z-index:1000;">
-                    <div style="background:var(--color-surface); border-radius:var(--radius-md); box-shadow:var(--shadow-lg); max-width:720px; width:90%; max-height:90vh; overflow-y:auto; padding:var(--space-6);">
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
-                            <h3 style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:0;">Editar Producto</h3>
-                            <button @onclick="CancelarEditarProducto" style="background:none; border:none; cursor:pointer; color:var(--color-text-secondary); font-size:var(--font-size-lg);">✕</button>
-                        </div>
-                        <div class="form-grid-3">
-                            <div>
-                                <label class="field-label">Nombre *</label>
-                                <RadzenTextBox @bind-Value="productoEditando.Nombre" Style="width:100%; height:var(--height-input);" />
-                            </div>
-                            <div>
-                                <label class="field-label">Código SKU</label>
-                                <RadzenTextBox @bind-Value="productoEditando.CodigoSku" Style="width:100%; height:var(--height-input);" />
-                            </div>
-                            <div>
-                                <label class="field-label">Categoría *</label>
-                                <RadzenDropDown TValue="int"
-                                                @bind-Value="productoEditando.CategoriaId"
-                                                Data="@categoriasProductoOpciones.Skip(1)" TextProperty="Nombre"
-                                                ValueProperty="Id"
-                                                Style="width:100%; height:var(--height-input);" />
-                            </div>
-                            <div>
-                                <label class="field-label">Unidad de Medida *</label>
-                                <RadzenDropDown TValue="string"
-                                                @bind-Value="productoEditando.UnidadMedida"
-                                                Data="@unidadesOpciones"
-                                                Style="width:100%; height:var(--height-input);" />
-                            </div>
-                            <div>
-                                <label class="field-label">Precio Base (COP) *</label>
-                                <RadzenNumeric TValue="decimal" @bind-Value="productoEditando.PrecioBase" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
-                            </div>
-                            <div>
-                                <label class="field-label">Costo Estimado (COP)</label>
-                                <RadzenNumeric TValue="decimal" @bind-Value="productoEditando.CostoEstimado" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
-                            </div>
-                        </div>
-                        <div class="form-grid-2">
-                            <div>
-                                <label class="field-label">Descripción</label>
-                                <RadzenTextBox @bind-Value="productoEditando.Descripcion" Style="width:100%; height:var(--height-input);" />
-                            </div>
-                            <div>
-                                <label class="field-label">Imagen</label>
-                                <InputFile OnChange="OnProductoEditImagenChange" accept="image/*"
-                                           style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
-                                @if (!string.IsNullOrEmpty(productoEditando.UrlImagen))
-                                {
-                                    <div style="display:flex; gap:var(--space-2); align-items:center; margin-top:8px;">
-                                        <img src="@ImagenSrc(productoEditando.UrlImagen)" alt="producto"
-                                             style="width:56px; height:56px; border-radius:var(--radius-sm); object-fit:cover; border:1px solid var(--color-border);" />
-                                        <div style="min-width:0;">
-                                            <p style="margin:0; font-size:var(--font-size-xs); color:var(--color-text-secondary);">Imagen cargada</p>
-                                            <RadzenButton Text="Quitar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                          Click="@(() => productoEditando.UrlImagen = null)" />
-                                        </div>
-                                    </div>
-                                }
-                            </div>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:var(--space-2); margin-bottom:var(--space-3);">
-                            <label style="display:flex; align-items:center; gap:var(--space-2); font-size:var(--font-size-sm); font-weight:600; color:var(--color-text-secondary); cursor:pointer;">
-                                <input type="checkbox" @bind="productoEditando.RequiereInventario" style="width:1.125rem; height:1.125rem; accent-color:var(--color-primary); cursor:pointer;" />
-                                Requiere inventario
-                            </label>
-                            <label style="display:flex; align-items:center; gap:var(--space-2); font-size:var(--font-size-sm); font-weight:600; color:var(--color-text-secondary); cursor:pointer;">
-                                <select @bind="productoEditando.Estado" style="padding:4px 8px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-bg); color:var(--color-text);">
-                                    <option value="@Estado.Activo">Activo</option>
-                                    <option value="@Estado.Inactivo">Inactivo</option>
-                                </select>
-                            </label>
-                        </div>
-                        @* ─── Variantes del producto ─── *@
-                        @if (productoEditando.RequiereInventario)
-                        {
-                            <div class="form-inset" style="margin-bottom:var(--space-3);">
-                                <p class="form-inset-title">Variantes</p>
-
-                                @* Variantes existentes *@
-                                @{
-                                    var variantesActivas = productoEditando.Variantes?
-                                        .Where(v => v.Estado == Estado.Activo).ToList() ?? new();
-                                }
-                                @if (variantesActivas.Any())
-                                {
-                                    <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Existentes (@variantesActivas.Count)</p>
-                                    <div style="display:flex; flex-direction:column; gap:var(--space-2); margin-bottom:var(--space-4);">
-                                        @foreach (var v in variantesActivas)
-                                        {
-                                            <div style="display:flex; align-items:center; gap:var(--space-2); padding:8px 10px; border:1px solid var(--color-border); border-radius:var(--radius-sm); background:var(--color-bg);">
-                                                @if (!string.IsNullOrEmpty(v.UrlImagen))
-                                                {
-                                                    <img src="@ImagenSrc(v.UrlImagen)" alt="variante"
-                                                         style="width:40px; height:40px; border-radius:var(--radius-sm); object-fit:cover; border:1px solid var(--color-border);" />
-                                                }
-                                                else
-                                                {
-                                                    <div style="width:40px; height:40px; border-radius:var(--radius-sm); background:#eef2f7; border:1px solid #d8e1ec;"></div>
-                                                }
-
-                                                <div style="flex:1; min-width:0;">
-                                                    <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;">
-                                                        <span style="font-weight:800; color:var(--color-text);">@v.Nombre</span>
-                                                        @if (!string.IsNullOrEmpty(v.CodigoVariante))
-                                                        {
-                                                            <span style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">·@v.CodigoVariante</span>
-                                                        }
-                                                    </div>
-                                                    <div style="margin-top:4px; display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap;">
-                                                        <InputFile OnChange="@((e) => OnVarianteImagenChange(e, v))" accept="image/*"
-                                                                   style="font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
-                                                        @if (!string.IsNullOrEmpty(v.UrlImagen))
-                                                        {
-                                                            <RadzenButton Text="Quitar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
-                                                                          Click="@(() => QuitarImagenVarianteAsync(v))" />
-                                                        }
-                                                    </div>
-                                                </div>
-
-                                                <button class="var-chip-del" @onclick="() => EliminarVarianteEditAsync(v.Id)" title="Desactivar variante">×</button>
-                                            </div>
-                                        }
-                                    </div>
-                                }
-                                else
-                                {
-                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:0 0 var(--space-3);">Sin variantes activas.</p>
-                                }
-
-                                @* Agregar más *@
-                                <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Agregar variantes</p>
-                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3);">
-                                    <div>
-                                        <p class="field-label" style="margin-bottom:var(--space-1);">Tallas</p>
-                                        <div class="var-add-row" style="margin-bottom:var(--space-2);">
-                                            <RadzenDropDown TValue="int"
-                                                            @bind-Value="editTallaDropdownId"
-                                                            Data="@catTallas.Where(t => !editTallasSeleccionadas.Any(s => s.Id == t.Id)).ToList()"
-                                                            TextProperty="Nombre"
-                                                            ValueProperty="Id"
-                                                            Placeholder="Seleccionar talla…"
-                                                            Style="flex:1; height:var(--height-input);" />
-                                            <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
-                                                          Click="AgregarTallaAEdit"
-                                                          Disabled="@(editTallaDropdownId == 0)" />
-                                        </div>
-                                        <div class="var-chip-list">
-                                            @foreach (var t in editTallasSeleccionadas)
-                                            {
-                                                <span class="var-chip var-chip-talla">
-                                                    @t.Nombre
-                                                    <span style="font-size:var(--font-size-xs); opacity:.5;">(·@t.CodigoCorto)</span>
-                                                    <button class="var-chip-del" @onclick="() => editTallasSeleccionadas.Remove(t)">×</button>
-                                                </span>
-                                            }
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <p class="field-label" style="margin-bottom:var(--space-1);">Colores</p>
-                                        <div class="var-add-row" style="margin-bottom:var(--space-2);">
-                                            <RadzenDropDown TValue="int"
-                                                            @bind-Value="editColorDropdownId"
-                                                            Data="@catColores.Where(c => !editColoresSeleccionados.Any(s => s.Id == c.Id)).ToList()"
-                                                            TextProperty="Nombre"
-                                                            ValueProperty="Id"
-                                                            Placeholder="Seleccionar color…"
-                                                            Style="flex:1; height:var(--height-input);" />
-                                            <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
-                                                          Click="AgregarColorAEdit"
-                                                          Disabled="@(editColorDropdownId == 0)" />
-                                        </div>
-                                        <div class="var-chip-list">
-                                            @foreach (var c in editColoresSeleccionados)
-                                            {
-                                                <span class="var-chip var-chip-color">
-                                                    @c.Nombre
-                                                    <span style="font-size:var(--font-size-xs); opacity:.5;">(·@c.CodigoCorto)</span>
-                                                    <button class="var-chip-del" @onclick="() => editColoresSeleccionados.Remove(c)">×</button>
-                                                </span>
-                                            }
-                                        </div>
-                                    </div>
-                                </div>
-
-                                @if (editTallasSeleccionadas.Any() && editColoresSeleccionados.Any())
-                                {
-                                    <div style="display:flex; align-items:center; gap:var(--space-3); margin-top:var(--space-3);">
-                                        <span style="font-size:var(--font-size-xs); color:var(--color-primary); font-weight:700; background:var(--color-primary-muted); padding:3px 8px; border-radius:var(--radius-sm);">
-                                            + @(editTallasSeleccionadas.Count * editColoresSeleccionados.Count) variantes nuevas
-                                        </span>
-                                        <RadzenButton Text="@(guardandoVariantes ? "Guardando…" : "Guardar Variantes")"
-                                                      ButtonStyle="ButtonStyle.Primary"
-                                                      Size="ButtonSize.Small"
-                                                      Click="AgregarVariantesEditAsync"
-                                                      Disabled="@guardandoVariantes" />
-                                    </div>
-                                }
-                                else if (editTallasSeleccionadas.Any() || editColoresSeleccionados.Any())
-                                {
-                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:var(--space-2) 0 0;">Selecciona al menos una talla y un color para crear variantes.</p>
-                                }
-                            </div>
-                        }
-
-                        @if (!string.IsNullOrEmpty(mensajeErrorEditarProducto))
-                        {
-                            <p class="msg-error">@mensajeErrorEditarProducto</p>
-                        }
-                        <div style="display:flex; gap:var(--space-2); justify-content:flex-end;">
-                            <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CancelarEditarProducto" Size="ButtonSize.Small" />
-                            <RadzenButton Text="@(guardandoEditarProducto ? "Guardando..." : "Guardar Cambios")" Click="GuardarEditarProductoAsync" Disabled="@guardandoEditarProducto" Size="ButtonSize.Small" />
-                        </div>
-                    </div>
-                </div>
-            }
+            <ProductoEditModal Visible="mostrarEditarProducto"
+                               ProductoId="editarProductoId"
+                               OnClose="CerrarEditarProducto"
+                               OnSaved="ProductoEditadoGuardadoAsync"
+                               OnLog="AgregarLogConfigAsync" />
 
             <!-- Catálogo + Log -->
             <div class="cfg-bottom-grid">
@@ -770,7 +448,7 @@
                                     <span style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-primary);">$ @producto.PrecioBase.ToString("N2")</span>
                                 </div>
                                 <div style="display:flex; gap:4px; position:absolute; right:var(--space-2); top:var(--space-2); transition:opacity .15s;" class="prod-mini-actions">
-                                    <button style="background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-1); cursor:pointer; color:var(--color-primary); display:flex; align-items:center; justify-content:center;" @onclick="() => AbrirEditarProductoAsync(producto.Id)" title="Editar">
+                                    <button style="background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-1); cursor:pointer; color:var(--color-primary); display:flex; align-items:center; justify-content:center;" @onclick="() => AbrirEditarProducto(producto.Id)" title="Editar">
                                         <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                                     </button>
                                     <button class="prod-mini-del" @onclick="() => EliminarProductoAsync(producto.Id)" title="Desactivar">

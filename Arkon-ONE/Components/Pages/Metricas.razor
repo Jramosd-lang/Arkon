@@ -3,7 +3,6 @@
 @inject IOrdenTrabajoService OrdenService
 @inject Arkon_ONE.Services.ServicioNotificacion Notificacion
 @using System.Text
-@using System.IO
 
 <AuthGuard Seccion="metricas">
 <div class="met-body">
@@ -458,15 +457,15 @@
     private async Task ExportarVentasProductoAsync()
     {
         if (!ventasPorProducto.Any()) { Notificacion.MostrarAdvertencia("No hay datos para exportar"); return; }
-        var sb = new StringBuilder();
-        sb.AppendLine("Producto,Unidades,Ordenes,IngresoTotal");
-        foreach (var v in ventasPorProducto)
+        var filas = ventasPorProducto.Select(v => new[]
         {
-            var nombre = v.Producto.Replace("\"", "\"\"");
-            sb.AppendLine($"\"{nombre}\",{v.CantidadVendida},{v.NumeroOrdenes},{v.IngresoTotal}");
-        }
-        var ruta = Path.Combine(FileSystem.AppDataDirectory, $"ventas_producto_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
-        await File.WriteAllTextAsync(ruta, sb.ToString(), Encoding.UTF8);
+            v.Producto,
+            $"{v.CantidadVendida}",
+            $"{v.NumeroOrdenes}",
+            CsvExporter.Num(v.IngresoTotal),
+        });
+        var ruta = await CsvExporter.GuardarAsync("ventas_producto",
+            new[] { "Producto", "Unidades", "Ordenes", "IngresoTotal" }, filas);
         try { await Share.Default.RequestAsync(new ShareFileRequest { Title = "Análisis de ventas", File = new ShareFile(ruta) }); } catch { }
         Notificacion.MostrarExito($"Exportado ({ventasPorProducto.Count} productos)");
     }
@@ -507,15 +506,22 @@
     private async Task ExportarCsvAsync()
     {
         var filtradas = string.IsNullOrEmpty(filtroEstado) ? todasOrdenes : todasOrdenes.Where(o => o.Estado == filtroEstado).ToList();
-        var sb = new StringBuilder();
-        sb.AppendLine("Numero,Fecha,Cliente,Tipo,Estado,Prioridad,MetodoPago,Subtotal,Anticipo,Total");
-        foreach (var o in filtradas)
+        var filas = filtradas.Select(o => new[]
         {
-            var cliente = o.Cliente is null ? "" : $"{o.Cliente.PrimerNombre} {o.Cliente.PrimerApellido}";
-            sb.AppendLine($"{o.Numero},{o.FechaCreacion:yyyy-MM-dd HH:mm},\"{cliente}\",{o.TipoOrden},{o.Estado},{o.Prioridad},{o.MetodoPago},{o.SubtotalMonto},{o.AnticipoPagado},{o.TotalMonto}");
-        }
-        var ruta = Path.Combine(FileSystem.AppDataDirectory, $"ordenes_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
-        await File.WriteAllTextAsync(ruta, sb.ToString(), Encoding.UTF8);
+            o.Numero,
+            CsvExporter.Fecha(o.FechaCreacion),
+            o.Cliente is null ? "" : $"{o.Cliente.PrimerNombre} {o.Cliente.PrimerApellido}",
+            o.TipoOrden,
+            o.Estado,
+            o.Prioridad,
+            o.MetodoPago ?? "",
+            CsvExporter.Num(o.SubtotalMonto ?? 0),
+            CsvExporter.Num(o.AnticipoPagado ?? 0),
+            CsvExporter.Num(o.TotalMonto ?? 0),
+        });
+        var ruta = await CsvExporter.GuardarAsync("ordenes",
+            new[] { "Numero", "Fecha", "Cliente", "Tipo", "Estado", "Prioridad", "MetodoPago", "Subtotal", "Anticipo", "Total" },
+            filas);
         try { await Share.Default.RequestAsync(new ShareFileRequest { Title = "Exportar órdenes", File = new ShareFile(ruta) }); } catch { }
         Notificacion.MostrarExito($"Exportadas {filtradas.Count} órdenes");
     }

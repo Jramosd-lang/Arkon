@@ -1,0 +1,146 @@
+@namespace Arkon_ONE.Components.Pages
+@inject IUsuarioService UsuarioService
+@inject IAutorizacionService AutorizacionService
+
+@if (Visible)
+{
+    <div class="form-inset">
+        <p class="form-inset-title">@TituloFormUsuario</p>
+        <div class="form-grid-2">
+            <div>
+                <label class="field-label">Primer Nombre</label>
+                <RadzenTextBox @bind-Value="nuevoUsuario.PrimerNombre" Placeholder="Ej: Juan" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label">Primer Apellido</label>
+                <RadzenTextBox @bind-Value="nuevoUsuario.PrimerApellido" Placeholder="Ej: Pérez" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label">Correo</label>
+                <RadzenTextBox @bind-Value="nuevoUsuario.Correo" Placeholder="correo@empresa.com" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label">Teléfono</label>
+                <RadzenTextBox @bind-Value="nuevoUsuario.Telefono" Placeholder="+57 300 000 0000" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label">Rol</label>
+                <RadzenDropDown TValue="int"
+                                @bind-Value="nuevoUsuario.RolId"
+                                Data="@rolesOpciones"
+                                TextProperty="Nombre"
+                                ValueProperty="Id"
+                                Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label">Contraseña @HintPassword</label>
+                <RadzenPassword @bind-Value="contrasenaUsuario" Placeholder="••••••••" Style="width:100%; height:var(--height-input);" />
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <p class="msg-error">@mensajeError</p>
+        }
+        <div style="display:flex; gap:var(--space-2); justify-content:flex-end;">
+            <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CancelarFormUsuario" Size="ButtonSize.Small" />
+            <RadzenButton Text="@TextoBotonUsuario" Click="GuardarUsuarioAsync" Size="ButtonSize.Small" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public Usuario? UsuarioEditar { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<(bool EsEdicion, int UsuarioId)> OnSaved { get; set; }
+
+    private List<Entidades.Rol> rolesOpciones = new();
+    private Usuario nuevoUsuario = new() { Estado = Estado.Activo, RolId = 2, Telefono = "" };
+    private string contrasenaUsuario = "";
+    private string mensajeError = "";
+    private int editandoUsuarioId = 0;
+
+    private Usuario? _ultimaEditar;
+    private bool _eraVisible;
+
+    private string TituloFormUsuario => editandoUsuarioId > 0 ? "Editar Usuario" : "Nuevo Usuario";
+    private string TextoBotonUsuario => editandoUsuarioId > 0 ? "Guardar Cambios" : "Guardar";
+    private string HintPassword => editandoUsuarioId > 0 ? "(dejar vacío para no cambiar)" : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        rolesOpciones = await AutorizacionService.ObtenerRolesAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!Visible)
+        {
+            _eraVisible = false;
+            return;
+        }
+        _eraVisible = true;
+        if (!ReferenceEquals(UsuarioEditar, _ultimaEditar))
+        {
+            _ultimaEditar = UsuarioEditar;
+            InicializarDesde(UsuarioEditar);
+        }
+    }
+
+    private void InicializarDesde(Usuario? u)
+    {
+        editandoUsuarioId = u?.Id ?? 0;
+        nuevoUsuario = u == null
+            ? new Usuario { Estado = Estado.Activo, RolId = 2, Telefono = "" }
+            : new Usuario { Id = u.Id, PrimerNombre = u.PrimerNombre, PrimerApellido = u.PrimerApellido, Correo = u.Correo, Telefono = u.Telefono ?? "", RolId = u.RolId, Estado = u.Estado };
+        contrasenaUsuario = "";
+        mensajeError = "";
+    }
+
+    private async Task CancelarFormUsuario()
+    {
+        mensajeError = string.Empty;
+        editandoUsuarioId = 0;
+        nuevoUsuario = new() { Estado = Estado.Activo, RolId = 2, Telefono = "" };
+        contrasenaUsuario = "";
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task GuardarUsuarioAsync()
+    {
+        try
+        {
+            mensajeError = "";
+            if (string.IsNullOrWhiteSpace(nuevoUsuario.PrimerNombre) || string.IsNullOrWhiteSpace(nuevoUsuario.PrimerApellido) || string.IsNullOrWhiteSpace(nuevoUsuario.Correo))
+            {
+                mensajeError = "Nombre, apellido y correo son obligatorios.";
+                return;
+            }
+            if (editandoUsuarioId == 0 && string.IsNullOrWhiteSpace(contrasenaUsuario))
+            {
+                mensajeError = "La contraseña es obligatoria para usuarios nuevos.";
+                return;
+            }
+            bool esEdicion = editandoUsuarioId > 0;
+            int idGuardado = editandoUsuarioId;
+            if (esEdicion)
+            {
+                await UsuarioService.ActualizarAsync(nuevoUsuario);
+                if (!string.IsNullOrWhiteSpace(contrasenaUsuario))
+                    await UsuarioService.CambiarContrasenaAsync(idGuardado, contrasenaUsuario);
+            }
+            else
+            {
+                await UsuarioService.CrearAsync(nuevoUsuario, contrasenaUsuario);
+            }
+            nuevoUsuario = new() { Estado = Estado.Activo, RolId = 2, Telefono = "" };
+            contrasenaUsuario = "";
+            editandoUsuarioId = 0;
+            await OnSaved.InvokeAsync((esEdicion, idGuardado));
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error al guardar el usuario: " + ex.Message;
+        }
+    }
+}

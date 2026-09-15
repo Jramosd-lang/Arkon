@@ -1,0 +1,231 @@
+@* Factura/recibo imprimible unificado (Ventas + Pedidos). *@
+@* Impresión: la página llama a su JS apuntando al id "factura-imprimible". *@
+
+@if (Visible && Orden is not null)
+{
+    <div class="fmo-overlay" @onclick="Cerrar">
+        <div class="fmo-modal" @onclick:stopPropagation="true" id="factura-imprimible">
+
+            @* Cabecera: empresa + sede *@
+            <div class="fmo-hdr">
+                <div>
+                    <h1 class="fmo-empresa">@(Empresa?.Nombre ?? "Arkon ONE")</h1>
+                    @if (!string.IsNullOrEmpty(Empresa?.Nit))
+                    { <p class="fmo-sub">NIT: @Empresa.Nit</p> }
+                    @if (Sede is not null)
+                    {
+                        <p class="fmo-sub" style="font-weight:700;">Sede: @Sede.Nombre</p>
+                        @if (Sede.Direccion is not null)
+                        {
+                            var dir = Sede.Direccion;
+                            <p class="fmo-sub">@dir.Linea1@(!string.IsNullOrEmpty(dir.Barrio) ? ", " + dir.Barrio : "")@(dir.Ciudad != null ? " — " + dir.Ciudad.Nombre : "")</p>
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(Empresa?.Direccion))
+                    {
+                        <p class="fmo-sub">@Empresa.Direccion@(!string.IsNullOrEmpty(Empresa.Ciudad) ? " — " + Empresa.Ciudad : "")</p>
+                        @if (!string.IsNullOrEmpty(Empresa.Telefono))
+                        { <p class="fmo-sub">Tel: @Empresa.Telefono</p> }
+                    }
+                </div>
+                <div style="text-align:right;">
+                    <p class="fmo-tipo">@(Orden.TipoOrden == "encargo" ? "ENCARGO" : "FACTURA DE VENTA")</p>
+                    <p class="fmo-numval">@Orden.Numero</p>
+                    <p class="fmo-sub">@Orden.FechaCreacion.ToString("dd MMM yyyy HH:mm")</p>
+                </div>
+            </div>
+
+            @* Resolución (opcional) *@
+            @if (!string.IsNullOrEmpty(Empresa?.ResolucionFacturacion))
+            {
+                <p class="fmo-sub" style="text-align:center;">Resolución: @Empresa.ResolucionFacturacion</p>
+            }
+
+            @* Cliente *@
+            <div class="fmo-section">
+                <p class="fmo-lbl">Cliente</p>
+                @if (ClienteMostrar is not null)
+                {
+                    <p class="fmo-val">@ClienteMostrar.PrimerNombre @ClienteMostrar.PrimerApellido</p>
+                    @if (!string.IsNullOrEmpty(ClienteMostrar.NombreComercial))
+                    { <p class="fmo-sub">@ClienteMostrar.NombreComercial</p> }
+                    @if (!string.IsNullOrEmpty(ClienteMostrar.Telefono))
+                    { <p class="fmo-sub">Tel: @ClienteMostrar.Telefono</p> }
+                }
+                else
+                {
+                    <p class="fmo-val" style="color:var(--color-text-secondary);">Consumidor final</p>
+                }
+            </div>
+
+            @* Items *@
+            <table class="fmo-tbl">
+                <thead>
+                    <tr>
+                        <th style="text-align:left;">Descripción</th>
+                        <th style="text-align:center; width:60px;">Cant.</th>
+                        <th style="text-align:right; width:110px;">P. Unit.</th>
+                        <th style="text-align:right; width:110px;">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in ItemsOrden)
+                    {
+                        <tr>
+                            <td>
+                                <span style="font-weight:600;">@item.Descripcion</span>
+                                @if (!string.IsNullOrEmpty(item.Color) || !string.IsNullOrEmpty(item.Observaciones))
+                                {
+                                    <div class="fmo-sub" style="margin-top:2px;">
+                                        @if (!string.IsNullOrEmpty(item.Color)) { <span>Color: @item.Color</span> }
+                                        @if (!string.IsNullOrEmpty(item.Observaciones)) { <span> • @item.Observaciones</span> }
+                                    </div>
+                                }
+                            </td>
+                            <td style="text-align:center;">@item.Cantidad</td>
+                            <td style="text-align:right;">$ @item.PrecioUnitario.ToString("N2")</td>
+                            <td style="text-align:right; font-weight:700;">$ @((item.SubtotalMonto ?? item.PrecioUnitario * item.Cantidad).ToString("N2"))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            @* Totales: una sola aritmética canónica *@
+            <div class="fmo-totales">
+                <div class="fmo-trow">
+                    <span>Subtotal</span>
+                    <span>$ @(Orden.SubtotalMonto?.ToString("N2") ?? "0.00")</span>
+                </div>
+                @if ((Orden.DescuentoMonto ?? 0) > 0)
+                {
+                    <div class="fmo-trow fmo-descuento">
+                        <span>Descuento</span>
+                        <span>- $ @Orden.DescuentoMonto!.Value.ToString("N2")</span>
+                    </div>
+                }
+                <div class="fmo-trow">
+                    <span>IVA (@((Orden.IvaPorcentaje ?? 0m).ToString("0"))%)</span>
+                    <span>$ @(Orden.IvaMonto?.ToString("N2") ?? "0.00")</span>
+                </div>
+                <div class="fmo-trow fmo-main">
+                    <span>TOTAL</span>
+                    <span>$ @(Orden.TotalMonto?.ToString("N2") ?? "0.00")</span>
+                </div>
+                @if ((Orden.AnticipoPagado ?? 0) > 0)
+                {
+                    <div class="fmo-trow fmo-anticipo">
+                        <span>Anticipo pagado</span>
+                        <span>- $ @Orden.AnticipoPagado!.Value.ToString("N2")</span>
+                    </div>
+                    <div class="fmo-trow fmo-saldo">
+                        <span>SALDO PENDIENTE</span>
+                        <span>$ @((Orden.TotalMonto ?? 0m) - Orden.AnticipoPagado!.Value).ToString("N2")</span>
+                    </div>
+                }
+            </div>
+
+            @* Pago y entrega *@
+            @if (!string.IsNullOrEmpty(Orden.MetodoPago))
+            {
+                <p class="fmo-sub" style="margin-top:var(--space-3);">
+                    Forma de pago: <strong style="text-transform:capitalize; color:var(--color-text);">@Orden.MetodoPago</strong>
+                </p>
+            }
+            @if (Orden.FechaCompromisoEntrega.HasValue)
+            {
+                <p class="fmo-sub" style="margin-top:var(--space-2);">
+                    Entrega comprometida: <strong style="color:var(--color-text);">@Orden.FechaCompromisoEntrega.Value.ToString("dd MMM yyyy")</strong>
+                </p>
+            }
+
+            @* Pie *@
+            @if (!string.IsNullOrEmpty(Empresa?.PieFactura))
+            {
+                <div class="fmo-pie">
+                    <p>@Empresa.PieFactura</p>
+                </div>
+            }
+        </div>
+
+        <div class="fmo-acciones" @onclick:stopPropagation="true">
+            <button type="button" class="fmo-btn fmo-btn--print" @onclick="Imprimir">
+                Imprimir
+            </button>
+            <button type="button" class="fmo-btn" @onclick="Cerrar">
+                Cerrar
+            </button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public Entidades.OrdenTrabajo? Orden { get; set; }
+    /// <summary>Cliente a mostrar si Orden.Cliente no está cargado (orden recién creada en memoria).</summary>
+    [Parameter] public Entidades.Cliente? ClienteOverride { get; set; }
+    [Parameter] public Entidades.ConfiguracionEmpresa? Empresa { get; set; }
+    [Parameter] public Entidades.Ubicacion? Sede { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnPrint { get; set; }
+
+    private Entidades.Cliente? ClienteMostrar => ClienteOverride ?? Orden?.Cliente;
+
+    private IEnumerable<Entidades.ItemOrdenTrabajo> ItemsOrden =>
+        Orden?.ItemsOrdenTrabajo ?? Enumerable.Empty<Entidades.ItemOrdenTrabajo>();
+
+    private async Task Imprimir() => await OnPrint.InvokeAsync();
+    private async Task Cerrar() => await OnClose.InvokeAsync();
+}
+
+<style>
+    .fmo-overlay {
+        position: fixed; inset: 0; z-index: 9000;
+        background: var(--overlay-bg, rgba(0,0,0,.55));
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: var(--space-3); padding: var(--space-4);
+        overflow-y: auto;
+    }
+    .fmo-modal {
+        background: #fff;
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-lg);
+        width: min(100%, 30rem);
+        padding: var(--space-6);
+        color: #0b1e13;
+        font-size: 14px;
+    }
+    .fmo-hdr { display:flex; justify-content:space-between; align-items:flex-start; gap:var(--space-4); margin-bottom:var(--space-4); }
+    .fmo-empresa { font-size:1.25rem; font-weight:800; margin:0; color:#0b1e13; }
+    .fmo-tipo { font-size:0.6875rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; margin:0; color:var(--color-primary); }
+    .fmo-numval { font-size:1rem; font-weight:800; margin:2px 0; font-family:ui-monospace,monospace; }
+    .fmo-section { border-top:1px dashed #d7e4dc; padding:var(--space-3) 0; }
+    .fmo-lbl { font-size:0.6875rem; text-transform:uppercase; letter-spacing:.08em; font-weight:700; margin:0 0 2px; color:#64748b; }
+    .fmo-val { font-weight:700; margin:0; }
+    .fmo-sub { font-size:0.8125rem; color:#64748b; margin:2px 0 0; }
+    .fmo-tbl { width:100%; border-collapse:collapse; margin:var(--space-3) 0; font-size:0.875rem; }
+    .fmo-tbl th { background:#0f172a; color:#fff; padding:8px 12px; font-size:0.6875rem; text-transform:uppercase; letter-spacing:.06em; }
+    .fmo-tbl td { padding:8px 12px; border-bottom:1px solid #e2e8f0; }
+    .fmo-totales { margin-left:auto; width:min(100%, 260px); }
+    .fmo-trow { display:flex; justify-content:space-between; padding:8px 0; color:#64748b; font-variant-numeric:tabular-nums; }
+    .fmo-descuento span { color:#dc2626; }
+    .fmo-main { border-top:2px solid #0f172a; margin-top:6px; padding-top:12px; font-weight:800; font-size:1.25rem; color:#0b1e13; }
+    .fmo-anticipo span { color:#16a34a; }
+    .fmo-saldo span { font-weight:800; color:#0b1e13; }
+    .fmo-pie { margin-top:var(--space-5); padding-top:var(--space-3); border-top:1px dashed #d7e4dc; text-align:center; color:#64748b; font-size:0.75rem; }
+    .fmo-acciones { display:flex; gap:var(--space-2); }
+    .fmo-btn {
+        height:var(--height-button); padding:0 var(--space-5);
+        border:1px solid var(--color-border); border-radius:var(--radius-md);
+        background:var(--color-surface); color:var(--color-text);
+        font-family:var(--font-family); font-size:var(--font-size-sm); font-weight:700;
+        cursor:pointer;
+    }
+    .fmo-btn--print { background:var(--color-primary); border-color:var(--color-primary); color:#fff; }
+    .fmo-btn:hover { opacity:.88; }
+
+    @@media print {
+        .fmo-acciones { display:none !important; }
+        .fmo-overlay { position:static; background:none; padding:0; display:block; }
+        .fmo-modal { box-shadow:none; width:100%; max-width:none; }
+    }
+</style>
