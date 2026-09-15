@@ -963,6 +963,49 @@ namespace AccesoDatos.Migrations
                     b.ToTable("ordenes_trabajo");
                 });
 
+            modelBuilder.Entity("Entidades.PagoOrden", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha");
+
+                    b.Property<string>("MetodoPago")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("metodo_pago");
+
+                    b.Property<decimal>("Monto")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("monto");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("observaciones");
+
+                    b.Property<int>("OrdenTrabajoId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("orden_trabajo_id");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("OrdenTrabajoId", "Fecha");
+
+                    b.ToTable("pagos_orden");
+                });
+
             modelBuilder.Entity("Entidades.Pais", b =>
                 {
                     b.Property<int>("Id")
@@ -1992,6 +2035,25 @@ namespace AccesoDatos.Migrations
                         .IsRequired();
 
                     b.Navigation("Cliente");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Entidades.PagoOrden", b =>
+                {
+                    b.HasOne("Entidades.OrdenTrabajo", "Orden")
+                        .WithMany()
+                        .HasForeignKey("OrdenTrabajoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Entidades.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Orden");
 
                     b.Navigation("Usuario");
                 });

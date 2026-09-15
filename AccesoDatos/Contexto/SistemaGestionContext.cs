@@ -38,6 +38,7 @@ namespace AccesoDatos.Contexto
         public DbSet<VarianteProducto> VariantesProductos { get; set; }
         public DbSet<ZonaHoraria> ZonasHorarias { get; set; }
         public DbSet<ConfiguracionEmpresa> ConfiguracionEmpresa { get; set; }
+        public DbSet<PagoOrden> PagosOrden { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -257,6 +258,22 @@ namespace AccesoDatos.Contexto
             modelBuilder.Entity<OrdenCompra>()
                 .HasIndex(o => o.Numero)
                 .IsUnique();
+
+            // PagosOrden — los cobros nunca desaparecen con la orden (base efectivo)
+            modelBuilder.Entity<PagoOrden>()
+                .HasOne(p => p.Orden)
+                .WithMany()
+                .HasForeignKey(p => p.OrdenTrabajoId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<PagoOrden>()
+                .HasOne(p => p.Usuario)
+                .WithMany()
+                .HasForeignKey(p => p.UsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<PagoOrden>()
+                .HasIndex(p => new { p.OrdenTrabajoId, p.Fecha });
 
             // ─── Seed: Catálogo tallas ───
             modelBuilder.Entity<CatalogoTalla>().HasData(

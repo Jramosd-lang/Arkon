@@ -76,7 +76,7 @@ public partial class Cotizaciones
 
     private decimal _ivaTasa = Impuestos.IvaTasaPredeterminada;
     private decimal TotalForm    => items.Sum(i => i.PrecioUnitario * i.Cantidad);
-    private decimal IvaForm      => Math.Round(TotalForm * _ivaTasa, 2);
+    private decimal IvaForm      => Math.Round(TotalForm * _ivaTasa, 2, MidpointRounding.AwayFromZero);
     private decimal TotalConIva  => TotalForm + IvaForm;
 
     protected override async Task OnInitializedAsync()
@@ -311,7 +311,6 @@ public partial class Cotizaciones
                 try { var emp = await EmpresaService.ObtenerAsync(); ivaTasa = emp.IvaPorcentaje / 100m; } catch { }
             }
             var ivaMonto = Math.Round((subtotal - descuento) * ivaTasa, 2, MidpointRounding.AwayFromZero);
-
             var nueva = new OrdenTrabajo
             {
                 ClienteId              = orig.ClienteId,

@@ -1,10 +1,11 @@
-@page "/ventas"
+﻿@page "/ventas"
 @inject IOrdenTrabajoService OrdenTrabajoService
 @inject IEmpresaService EmpresaService
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject CacheImagenes ImagenCache
-@inject ServicioConfirmacion Confirmacion
+@inject ServicioNotificacion Notificacion
+@inject GlobalState GlobalState
 
 <AuthGuard Seccion="ventas">
 <div class="ven-body">
@@ -14,7 +15,7 @@
         <div class="ven-header-row">
             <div>
                 <p class="ven-breadcrumb">Sistema ERP / Comercial</p>
-                <h1 class="ven-title">Gestión de Ventas</h1>
+                <h1 class="ven-title">GestiÃ³n de Ventas</h1>
             </div>
             <RadzenButton Text="+ Nueva Venta" Click='() => Nav.NavigateTo("/pedidos")' />
         </div>
@@ -36,13 +37,13 @@
                     <button class="ven-flt-btn @(filtroEstado == "completado" ? "active" : "")" @onclick='() => CambiarFiltro("completado")'>Completadas</button>
                 </div>
 
-                <!-- Tabla órdenes -->
+                <!-- Tabla Ã³rdenes -->
                 <div class="ven-table-wrap">
                     <div style="overflow-x:auto;">
                         <table class="ven-tbl">
                             <thead>
                                 <tr>
-                                    <th>Número</th>
+                                    <th>NÃºmero</th>
                                     <th>Tipo</th>
                                     <th>Cliente</th>
                                     <th>Fecha</th>
@@ -54,7 +55,7 @@
                             <tbody>
                                 @if (!ordenesFiltradas.Any())
                                 {
-                                    <tr><td colspan="7"><EmptyState Mensaje="No hay órdenes en este estado." /></td></tr>
+                                    <tr><td colspan="7"><EmptyState Mensaje="No hay Ã³rdenes en este estado." /></td></tr>
                                 }
                                 @foreach (var o in ordenesFiltradas)
                                 {
@@ -84,7 +85,7 @@
                                                 }
                                                 else if (o.Estado == "en_proceso")
                                                 {
-                                                    <button class="btn-entregar" @onclick="() => PedirEntregarAsync(o.Id)">Entregar</button>
+                                                    <button class="btn-entregar" @onclick="() => AbrirModalEntregaAsync(o)">Entregar</button>
                                                 }
                                             </div>
                                         </td>
@@ -98,6 +99,56 @@
         }
     </div>
 
+    <!-- Modal entregar encargo (cobra saldo) -->
+    @if (entregaOrden is not null)
+    {
+        <div class="modal-overlay" @onclick="CerrarModalEntrega">
+            <div class="modal-box" style="max-width:26rem;" @onclick:stopPropagation="true">
+                <div class="modal-hdr">
+                    <div>
+                        <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; margin:0;">Entregar encargo</p>
+                        <h3 style="font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); font-family:monospace; margin:var(--space-1) 0 0;">@entregaOrden.Numero</h3>
+                    </div>
+                    <button class="modal-close-btn" @onclick="CerrarModalEntrega">âœ•</button>
+                </div>
+                <div class="modal-body">
+                    <div style="display:flex; justify-content:space-between; font-size:var(--font-size-sm); margin-bottom:var(--space-3);">
+                        <span style="color:var(--color-text-secondary);">Total orden</span>
+                        <span style="font-weight:800; color:var(--color-primary);">$ @(entregaOrden.TotalMonto?.ToString("N2") ?? "0.00")</span>
+                    </div>
+
+                    @if (entregaSaldoCargando)
+                    {
+                        <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:0;">Calculando saldo pendienteâ€¦</p>
+                    }
+                    else
+                    {
+                        <div style="display:flex; justify-content:space-between; font-size:var(--font-size-sm); background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3); margin-bottom:var(--space-4);">
+                            <span style="color:var(--color-text-secondary);">Saldo pendiente</span>
+                            <span style="font-weight:800; color:@(entregaSaldo > 0 ? "var(--color-warning)" : "var(--color-success)");">$ @entregaSaldo.ToString("N2")</span>
+                        </div>
+
+                        @if (entregaSaldo > 0)
+                        {
+                            <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; margin:0 0 var(--space-1);">Forma de pago del saldo</p>
+                            <RadzenDropDown TValue="string" @bind-Value="metodoEntrega" Data="@MetodosPagoOpciones" TextProperty="Text" ValueProperty="Value" Style="width:100%; height:var(--height-input);" />
+                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:var(--space-2) 0 0;">Se registrarÃ¡ el pago del saldo en caja.</p>
+                        }
+                        else
+                        {
+                            <p style="font-size:var(--font-size-sm); color:var(--color-success); font-weight:600; margin:0;">Orden ya pagada en su totalidad.</p>
+                        }
+                    }
+
+                    <div style="display:flex; gap:var(--space-2); justify-content:flex-end; margin-top:var(--space-5);">
+                        <RadzenButton Text="Cancelar" Click="CerrarModalEntrega" Size="ButtonSize.Small" Disabled="@entregaProcesando" />
+                        <RadzenButton Text="@(entregaSaldo > 0 ? "Entregar y cobrar" : "Entregar")" Click="ConfirmarEntregaAsync" Size="ButtonSize.Small" Disabled="@(entregaSaldoCargando || entregaProcesando)" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
     <!-- Modal detalle orden -->
     @if (ordenDetalle is not null)
     {
@@ -108,13 +159,13 @@
                         <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; margin:0;">Orden de trabajo</p>
                         <h3 style="font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); font-family:monospace; margin:var(--space-1) 0 0;">@ordenDetalle.Numero</h3>
                     </div>
-                    <button class="modal-close-btn" @onclick="CerrarDetalle">✕</button>
+                    <button class="modal-close-btn" @onclick="CerrarDetalle">âœ•</button>
                 </div>
                 <div class="modal-body">
                     <div class="detail-meta">
                         <div><p class="detail-meta-label">Tipo</p><p class="detail-meta-val">@ordenDetalle.TipoOrden</p></div>
                         <div><p class="detail-meta-label">Estado</p><p class="detail-meta-val">@ordenDetalle.Estado</p></div>
-                        <div><p class="detail-meta-label">Método pago</p><p class="detail-meta-val">@(ordenDetalle.MetodoPago ?? "—")</p></div>
+                        <div><p class="detail-meta-label">MÃ©todo pago</p><p class="detail-meta-val">@(ordenDetalle.MetodoPago ?? "â€”")</p></div>
                         <div><p class="detail-meta-label">Fecha</p><p class="detail-meta-val">@ordenDetalle.FechaCreacion.ToString("dd/MM/yy HH:mm")</p></div>
                     </div>
 
@@ -123,7 +174,7 @@
                         <p style="font-size:var(--font-size-sm); color:var(--color-text); margin:2px 0 0; font-weight:600;">@(ordenDetalle.Cliente is null ? "Sin cliente (venta directa)" : $"{ordenDetalle.Cliente.PrimerNombre} {ordenDetalle.Cliente.PrimerApellido}")</p>
                         @if (ordenDetalle.Cliente is not null)
                         {
-                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">@ordenDetalle.Cliente.Correo • @ordenDetalle.Cliente.Telefono</p>
+                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">@ordenDetalle.Cliente.Correo â€¢ @ordenDetalle.Cliente.Telefono</p>
                         }
                         @if (ordenDetalle.FechaCompromisoEntrega.HasValue)
                         {
@@ -138,7 +189,7 @@
                             <div style="background:var(--color-bg); border:1px solid var(--color-border); padding:var(--space-3); border-radius:var(--radius-sm);">
                                 <div style="display:flex; justify-content:space-between;">
                                     <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0;">@it.Descripcion</p>
-                                    <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-primary); margin:0;">@it.Cantidad × $ @it.PrecioUnitario.ToString("N2") = $ @((it.SubtotalMonto ?? it.PrecioUnitario * it.Cantidad).ToString("N2"))</p>
+                                    <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-primary); margin:0;">@it.Cantidad Ã— $ @it.PrecioUnitario.ToString("N2") = $ @((it.SubtotalMonto ?? it.PrecioUnitario * it.Cantidad).ToString("N2"))</p>
                                 </div>
                                 @if (!string.IsNullOrEmpty(it.Color) || !string.IsNullOrEmpty(it.UrlImagenBordado) || !string.IsNullOrEmpty(it.Observaciones))
                                 {
@@ -161,12 +212,52 @@
 
                     <div style="margin-top:var(--space-4); padding-top:var(--space-3); border-top:1px solid var(--color-border); display:flex; flex-direction:column; gap:var(--space-1); font-size:var(--font-size-sm); color:var(--color-text-secondary);">
                         <div style="display:flex; justify-content:space-between;"><span>Subtotal</span><span>$ @(ordenDetalle.SubtotalMonto?.ToString("N2") ?? "0.00")</span></div>
-                        @if ((ordenDetalle.AnticipoPagado ?? 0) > 0 && ordenDetalle.TipoOrden == "encargo")
+                        @if (detallePagado > 0)
                         {
-                            <div style="display:flex; justify-content:space-between; color:var(--color-success);"><span>Anticipo pagado</span><span>- $ @ordenDetalle.AnticipoPagado!.Value.ToString("N2")</span></div>
+                            <div style="display:flex; justify-content:space-between; color:var(--color-success);"><span>Pagado</span><span>- $ @detallePagado.ToString("N2")</span></div>
+                        }
+                        @if (detalleSaldo > 0)
+                        {
+                            <div style="display:flex; justify-content:space-between; font-weight:700; color:var(--color-warning);"><span>Saldo pendiente</span><span>$ @detalleSaldo.ToString("N2")</span></div>
                         }
                         <div style="display:flex; justify-content:space-between; font-weight:800; color:var(--color-primary); font-size:var(--font-size-lg); padding-top:var(--space-2); border-top:1px dashed var(--color-border);"><span>Total</span><span>$ @(ordenDetalle.TotalMonto?.ToString("N2") ?? "0.00")</span></div>
                     </div>
+
+                    @if (ordenDetalle.TipoOrden == "encargo" && (ordenDetalle.Estado == EstadoOrden.Pendiente || ordenDetalle.Estado == EstadoOrden.EnProceso))
+                    {
+                        <div style="margin-top:var(--space-4); padding-top:var(--space-3); border-top:1px solid var(--color-border);">
+                            <h4 style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.08em; margin:0 0 var(--space-2);">Pagos / Abonos</h4>
+                            @if (detallePagos.Any())
+                            {
+                                <div style="display:flex; flex-direction:column; gap:var(--space-1); margin-bottom:var(--space-3);">
+                                    @foreach (var p in detallePagos)
+                                    {
+                                        <div style="display:flex; justify-content:space-between; gap:var(--space-2); background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-2) var(--space-3); font-size:var(--font-size-xs);">
+                                            <span style="color:var(--color-text-secondary);">@p.Fecha.ToString("dd/MM/yy HH:mm") â€¢ @p.MetodoPago</span>
+                                            <span style="font-weight:700; color:var(--color-success);">$ @p.Monto.ToString("N2")</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0 0 var(--space-3);">Sin pagos registrados.</p>
+                            }
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2);">
+                                <div>
+                                    <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; margin:0 0 var(--space-1);">Monto abono $</p>
+                                    <RadzenNumeric TValue="decimal" @bind-Value="montoAbono" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
+                                </div>
+                                <div>
+                                    <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; margin:0 0 var(--space-1);">MÃ©todo</p>
+                                    <RadzenDropDown TValue="string" @bind-Value="metodoAbono" Data="@MetodosPagoOpciones" TextProperty="Text" ValueProperty="Value" Style="width:100%; height:var(--height-input);" />
+                                </div>
+                            </div>
+                            <div style="margin-top:var(--space-3); display:flex; justify-content:flex-end;">
+                                <RadzenButton Text="Registrar abono" Click="RegistrarAbonoAsync" Size="ButtonSize.Small" Disabled="@(abonoProcesando || montoAbono <= 0)" />
+                            </div>
+                        </div>
+                    }
                     <div style="margin-top:var(--space-4); display:flex; gap:var(--space-2); justify-content:flex-end;">
                         <RadzenButton Text="Imprimir factura" Click="() => AbrirFacturaAsync(ordenDetalle!.Id)" Size="ButtonSize.Small" />
                     </div>
@@ -190,15 +281,88 @@
     private OrdenTrabajo? facturaOrden;
     private ConfiguracionEmpresa empresa = new();
 
-    private async Task PedirEntregarAsync(int id)
+    // â”€â”€â”€ Modal de entrega con cobro de saldo â”€â”€â”€
+    private OrdenTrabajo? entregaOrden;
+    private decimal entregaSaldo;
+    private bool entregaSaldoCargando;
+    private bool entregaProcesando;
+    private string metodoEntrega = MetodoPago.Efectivo;
+
+    // â”€â”€â”€ Pagos / abonos en detalle â”€â”€â”€
+    private List<PagoOrden> detallePagos = new();
+    private decimal detallePagado;
+    private decimal detalleSaldo;
+    private decimal montoAbono;
+    private bool abonoProcesando;
+    private string metodoAbono = MetodoPago.Efectivo;
+
+    private sealed record MetodoOpcion(string Value, string Text);
+    private static readonly MetodoOpcion[] MetodosPagoOpciones =
     {
-        if (await Confirmacion.Confirmar("¿Confirmar entrega?", "La orden se marcará como entregada y se registrará en caja.", "Entregar"))
-            await CambiarEstadoAsync(id, "entregado");
+        new(MetodoPago.Efectivo, "Efectivo"),
+        new(MetodoPago.Tarjeta, "Tarjeta"),
+        new(MetodoPago.Transferencia, "Transferencia"),
+        new(MetodoPago.Otro, "Otro"),
+    };
+
+    private async Task AbrirModalEntregaAsync(OrdenTrabajo orden)
+    {
+        entregaOrden = orden;
+        entregaSaldo = 0;
+        entregaSaldoCargando = true;
+        entregaProcesando = false;
+        metodoEntrega = MetodoPago.Efectivo;
+        try
+        {
+            entregaSaldo = await OrdenTrabajoService.ObtenerSaldoPendienteAsync(orden.Id);
+        }
+        catch (Exception ex)
+        {
+            Notificacion.MostrarError(ex.Message);
+            entregaOrden = null;
+        }
+        finally
+        {
+            entregaSaldoCargando = false;
+        }
+    }
+
+    private void CerrarModalEntrega()
+    {
+        if (entregaProcesando) return;
+        entregaOrden = null;
+    }
+
+    private async Task ConfirmarEntregaAsync()
+    {
+        if (entregaOrden is null) return;
+        entregaProcesando = true;
+        try
+        {
+            if (entregaSaldo > 0)
+                await OrdenTrabajoService.RegistrarPagoAsync(entregaOrden.Id, entregaSaldo, metodoEntrega, GlobalState.UsuarioActual?.Id ?? 1, "Saldo al entregar");
+            await OrdenTrabajoService.CambiarEstadoAsync(entregaOrden.Id, EstadoOrden.Entregado);
+            var cobrado = entregaSaldo;
+            entregaOrden = null;
+            todasOrdenes = (await OrdenTrabajoService.ObtenerTodosAsync()).Where(o => o.TipoOrden != TipoOrden.Cotizacion).ToList();
+            CambiarFiltro(filtroEstado);
+            Notificacion.MostrarExito(cobrado > 0
+                ? $"Orden entregada. Pago de $ {cobrado:N2} registrado."
+                : "Orden entregada.");
+        }
+        catch (Exception ex)
+        {
+            Notificacion.MostrarError(ex.Message);
+        }
+        finally
+        {
+            entregaProcesando = false;
+        }
     }
 
     protected override async Task OnInitializedAsync()
     {
-        todasOrdenes = await OrdenTrabajoService.ObtenerTodosAsync();
+        todasOrdenes = (await OrdenTrabajoService.ObtenerTodosAsync()).Where(o => o.TipoOrden != TipoOrden.Cotizacion).ToList();
         ordenesFiltradas = todasOrdenes;
         await ImagenCache.PrecargarAsync(todasOrdenes
             .SelectMany(o => o.ItemsOrdenTrabajo ?? new List<ItemOrdenTrabajo>())
@@ -217,6 +381,50 @@
     private async Task VerDetalleAsync(int id)
     {
         ordenDetalle = await OrdenTrabajoService.ObtenerPorIdAsync(id);
+        detallePagos = new();
+        detallePagado = 0;
+        detalleSaldo = 0;
+        montoAbono = 0;
+        metodoAbono = MetodoPago.Efectivo;
+        if (ordenDetalle is null)
+            return;
+        try
+        {
+            await CargarPagosDetalleAsync(ordenDetalle.Id);
+        }
+        catch (Exception ex)
+        {
+            Notificacion.MostrarError(ex.Message);
+        }
+    }
+
+    private async Task CargarPagosDetalleAsync(int ordenId)
+    {
+        detallePagos = await OrdenTrabajoService.ObtenerPagosAsync(ordenId);
+        detallePagado = detallePagos.Sum(p => p.Monto);
+        detalleSaldo = await OrdenTrabajoService.ObtenerSaldoPendienteAsync(ordenId);
+        montoAbono = detalleSaldo;
+    }
+
+    private async Task RegistrarAbonoAsync()
+    {
+        if (ordenDetalle is null) return;
+        abonoProcesando = true;
+        try
+        {
+            var abonado = montoAbono;
+            await OrdenTrabajoService.RegistrarPagoAsync(ordenDetalle.Id, abonado, metodoAbono, GlobalState.UsuarioActual?.Id ?? 1, "Abono");
+            Notificacion.MostrarExito($"Abono de $ {abonado:N2} registrado.");
+            await CargarPagosDetalleAsync(ordenDetalle.Id);
+        }
+        catch (Exception ex)
+        {
+            Notificacion.MostrarError(ex.Message);
+        }
+        finally
+        {
+            abonoProcesando = false;
+        }
     }
 
     private void CerrarDetalle() => ordenDetalle = null;
@@ -236,7 +444,7 @@
         if (facturaOrden is null)
             return;
 
-        // Asegura que el contenido de la factura esté renderizado antes de invocar JS.
+        // Asegura que el contenido de la factura estÃ© renderizado antes de invocar JS.
         await InvokeAsync(StateHasChanged);
         await Task.Delay(120);
 
@@ -265,7 +473,7 @@
         catch { return url; }
     }
 
-    // ─── Modal de Imagen ───
+    // â”€â”€â”€ Modal de Imagen â”€â”€â”€
     private bool mostrarModalImagen = false;
     private string? imagenModalSrc = "";
 
@@ -284,7 +492,7 @@
     private async Task CambiarEstadoAsync(int id, string nuevo)
     {
         await OrdenTrabajoService.CambiarEstadoAsync(id, nuevo);
-        todasOrdenes = await OrdenTrabajoService.ObtenerTodosAsync();
+        todasOrdenes = (await OrdenTrabajoService.ObtenerTodosAsync()).Where(o => o.TipoOrden != TipoOrden.Cotizacion).ToList();
         CambiarFiltro(filtroEstado);
     }
 
@@ -292,7 +500,7 @@
     {
         return new List<(string, string, string, string)>
         {
-            ("Total órdenes", todasOrdenes.Count.ToString(), "", ""),
+            ("Total Ã³rdenes", todasOrdenes.Count.ToString(), "", ""),
             ("Pendientes", todasOrdenes.Count(o => o.Estado == "pendiente").ToString(), "", "var(--color-warning)"),
             ("Completadas", todasOrdenes.Count(o => o.Estado == "completado" || o.Estado == "entregado").ToString(), "", "var(--color-success)"),
             ("Ingresos totales", $"$ {todasOrdenes.Sum(o => o.TotalMonto ?? 0):N2}", "", ""),
@@ -304,7 +512,8 @@
 @if (mostrarModalImagen)
 {
     <div style="position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.9); display:flex; align-items:center; justify-content:center; z-index:9999; cursor:pointer;" @onclick="CerrarModalImagen">
-        <button style="position:absolute; top:20px; right:20px; background:white; border:none; border-radius:50%; width:40px; height:40px; cursor:pointer; font-size:20px; font-weight:bold; color:#333;" @onclick:stopPropagation="true" @onclick="CerrarModalImagen">×</button>
+        <button style="position:absolute; top:20px; right:20px; background:white; border:none; border-radius:50%; width:40px; height:40px; cursor:pointer; font-size:20px; font-weight:bold; color:#333;" @onclick:stopPropagation="true" @onclick="CerrarModalImagen">Ã—</button>
         <img src="@imagenModalSrc" alt="Imagen bordado" style="max-width:90%; max-height:90%; object-fit:contain; border-radius:8px; box-shadow:0 4px 20px rgba(0,0,0,0.5);" @onclick:stopPropagation="true" />
     </div>
 }
+

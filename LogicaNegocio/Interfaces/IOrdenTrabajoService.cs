@@ -14,5 +14,8 @@ namespace LogicaNegocio.Interfaces
         Task<OrdenTrabajo> ActualizarAsync(OrdenTrabajo orden);
         Task CambiarEstadoAsync(int id, string nuevoEstado);
         Task EliminarAsync(int id);
+        Task<PagoOrden> RegistrarPagoAsync(int ordenId, decimal monto, string metodoPago, int usuarioId, string? observaciones = null);
+        Task<List<PagoOrden>> ObtenerPagosAsync(int ordenId);
+        Task<decimal> ObtenerSaldoPendienteAsync(int ordenId);
     }
 }

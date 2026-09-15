@@ -198,6 +198,21 @@
                         <RadzenNumeric TValue="decimal" @bind-Value="anticipo" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
                     </div>
                 </div>
+
+                @if (anticipo > 0)
+                {
+                    <div style="margin-top:var(--space-2);">
+                        <label class="field-label">Forma de pago del anticipo</label>
+                        <RadzenDropDown TValue="string" @bind-Value="metodoAnticipo" Style="width:100%; height:var(--height-input);">
+                            <Items>
+                                <RadzenDropDownItem TValue="string" Text="Efectivo" Value="@MetodoPago.Efectivo" />
+                                <RadzenDropDownItem TValue="string" Text="Tarjeta" Value="@MetodoPago.Tarjeta" />
+                                <RadzenDropDownItem TValue="string" Text="Transferencia" Value="@MetodoPago.Transferencia" />
+                                <RadzenDropDownItem TValue="string" Text="Otro" Value="@MetodoPago.Otro" />
+                            </Items>
+                        </RadzenDropDown>
+                    </div>
+                }
             }
             else
             {

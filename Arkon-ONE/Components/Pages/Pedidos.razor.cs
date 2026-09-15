@@ -85,6 +85,7 @@ public partial class Pedidos
     private int categoriaFiltroId = 0;
     private int clienteSeleccionadoId = 0;
     private string metodoPago = "efectivo";
+    private string metodoAnticipo = MetodoPago.Efectivo;
     private string tipoOrden = "venta";
     private DateTime? fechaCompromiso = DateTime.Today.AddDays(7);
     private decimal anticipo = 0;
@@ -102,7 +103,7 @@ public partial class Pedidos
     private decimal _ivaTasa = Impuestos.IvaTasaPredeterminada;
 
     private decimal Subtotal => carrito.Sum(i => i.Producto.PrecioBase * i.Cantidad);
-    private decimal Iva => Math.Round(Subtotal * _ivaTasa, 2);
+    private decimal Iva => Math.Round(Subtotal * _ivaTasa, 2, MidpointRounding.AwayFromZero);
     private decimal Total => Subtotal + Iva;
     private decimal SaldoFinal => tipoOrden == TipoOrden.Encargo ? Total - anticipo : Total;
     private string IvaPct => (_ivaTasa * 100m).ToString("0");
@@ -419,6 +420,11 @@ public partial class Pedidos
             {
                 creada = await OrdenTrabajoService.CrearAsync(orden);
                 mensajeExito = $"{(tipoOrden == "encargo" ? "Encargo" : "Venta")} {creada.Numero} registrado correctamente.";
+
+                if (tipoOrden == TipoOrden.Encargo && anticipo > 0)
+                {
+                    await OrdenTrabajoService.RegistrarPagoAsync(creada.Id, anticipo, metodoAnticipo, GlobalState.UsuarioActual?.Id ?? 1, "Anticipo inicial");
+                }
             }
             numeroOrdenPreview = creada.Numero;
 

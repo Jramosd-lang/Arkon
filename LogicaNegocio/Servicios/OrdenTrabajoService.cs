@@ -377,6 +377,61 @@ namespace LogicaNegocio.Servicios
             await context.SaveChangesAsync();
         }
 
+        public async Task<PagoOrden> RegistrarPagoAsync(int ordenId, decimal monto, string metodoPago, int usuarioId, string? observaciones = null)
+        {
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var orden = await context.OrdenesTrabajo.FindAsync(ordenId)
+                ?? throw new InvalidOperationException("La orden no existe.");
+            if (orden.TipoOrden == TipoOrden.Cotizacion)
+                throw new InvalidOperationException("Una cotización no registra pagos.");
+            if (monto <= 0)
+                throw new InvalidOperationException("El monto del pago debe ser mayor a cero.");
+
+            var total = orden.TotalMonto ?? 0m;
+            var yaPagado = await context.PagosOrden
+                .Where(p => p.OrdenTrabajoId == ordenId)
+                .SumAsync(p => (decimal?)p.Monto) ?? 0m;
+            if (yaPagado + monto > total)
+                throw new InvalidOperationException(
+                    $"El pago excede el saldo pendiente. Total $ {total:N0}, ya pagado $ {yaPagado:N0}, saldo $ {(total - yaPagado):N0}.");
+
+            var pago = new PagoOrden
+            {
+                OrdenTrabajoId = ordenId,
+                Fecha = DateTime.Now,
+                Monto = monto,
+                MetodoPago = metodoPago,
+                UsuarioId = usuarioId,
+                Observaciones = observaciones
+            };
+            context.PagosOrden.Add(pago);
+            await context.SaveChangesAsync();
+            return pago;
+        }
+
+        public async Task<List<PagoOrden>> ObtenerPagosAsync(int ordenId)
+        {
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await context.PagosOrden
+                .AsNoTracking()
+                .Where(p => p.OrdenTrabajoId == ordenId)
+                .OrderBy(p => p.Fecha)
+                .ToListAsync();
+        }
+
+        public async Task<decimal> ObtenerSaldoPendienteAsync(int ordenId)
+        {
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var total = await context.OrdenesTrabajo
+                .Where(o => o.Id == ordenId)
+                .Select(o => o.TotalMonto ?? 0m)
+                .FirstOrDefaultAsync();
+            var pagado = await context.PagosOrden
+                .Where(p => p.OrdenTrabajoId == ordenId)
+                .SumAsync(p => (decimal?)p.Monto) ?? 0m;
+            return Math.Max(total - pagado, 0m);
+        }
+
         private static async Task<string> GenerarNumeroOrdenAsync(SistemaGestionContext context)
         {
             var ultimo = await context.OrdenesTrabajo
