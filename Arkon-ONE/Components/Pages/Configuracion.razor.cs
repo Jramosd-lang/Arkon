@@ -53,8 +53,7 @@ public partial class Configuracion
             await SecureStorage.Default.SetAsync("firebase_db_url",    firebaseUrl.Trim());
             await SecureStorage.Default.SetAsync("firebase_db_secret", firebaseSecret.Trim());
 
-            var svc = new FirebaseService();
-            var ok  = await svc.EnviarReporteDiarioAsync(testReporte);
+            var ok  = await FirebaseSvc.EnviarReporteDiarioAsync(testReporte);
 
             if (urlAnterior != firebaseUrl.Trim())
             {

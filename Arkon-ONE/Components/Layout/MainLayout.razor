@@ -3,9 +3,11 @@
 @using LogicaNegocio.Constantes
 @using AccesoDatos.Contexto
 @using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Logging
 @inject GlobalState GlobalState
 @inject NavigationManager NavigationManager
 @inject IDbContextFactory<SistemaGestionContext> DbFactory
+@inject ILogger<MainLayout> Logger
 @implements IDisposable
 
 <AppNotificacionBanner />
@@ -139,7 +141,7 @@ else
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"[MainLayout] CheckAuthAsync falló: {ex}");
+                Logger.LogError(ex, "[MainLayout] CheckAuthAsync falló");
             }
         });
     }

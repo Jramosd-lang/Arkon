@@ -5,4 +5,5 @@
   </Project>
   <Project Path="Entidades/Entidades.csproj" />
   <Project Path="LogicaNegocio/LogicaNegocio.csproj" />
+  <Project Path="Arkon.Tests/Arkon.Tests.csproj" />
 </Solution>

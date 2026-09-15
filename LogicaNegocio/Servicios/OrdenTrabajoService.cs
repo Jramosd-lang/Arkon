@@ -98,6 +98,33 @@ namespace LogicaNegocio.Servicios
             return orden;
         }
 
+        private static async Task<VarianteProducto?> ResolverVarianteAsync(
+            SistemaGestionContext context, ItemOrdenTrabajo item)
+        {
+            if (item.ProductoId is null) return null;
+
+            if (item.VarianteProductoId.HasValue)
+            {
+                var porId = await context.VariantesProductos
+                    .FirstOrDefaultAsync(v => v.Id == item.VarianteProductoId.Value);
+                if (porId is not null) return porId;
+            }
+
+            return await context.VariantesProductos
+                .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
+                .FirstOrDefaultAsync();
+        }
+
+        private static async Task<List<ExistenciaInventario>> ObtenerExistenciasVarianteAsync(
+            SistemaGestionContext context, int varianteId)
+        {
+            // Multi-sede: TODAS las filas de la variante, una por ubicación
+            return await context.ExistenciasInventario
+                .Where(e => e.VarianteId == varianteId)
+                .OrderBy(e => e.Id)
+                .ToListAsync();
+        }
+
         private static async Task ValidarStockAsync(SistemaGestionContext context, OrdenTrabajo orden)
         {
             var insuficientes = new List<string>();
@@ -106,26 +133,17 @@ namespace LogicaNegocio.Servicios
             {
                 if (item.ProductoId is null) continue;
 
-                VarianteProducto? variante = null;
-                if (item.VarianteProductoId.HasValue)
-                    variante = await context.VariantesProductos
-                        .FirstOrDefaultAsync(v => v.Id == item.VarianteProductoId.Value);
-
-                if (variante is null)
-                    variante = await context.VariantesProductos
-                        .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
-                        .FirstOrDefaultAsync();
-
+                var variante = await ResolverVarianteAsync(context, item);
                 if (variante is null) continue;
 
-                var existencia = await context.ExistenciasInventario
-                    .FirstOrDefaultAsync(e => e.VarianteId == variante.Id);
+                var filas = await ObtenerExistenciasVarianteAsync(context, variante.Id);
+                if (filas.Count == 0) continue;
 
-                if (existencia is null) continue;
-
-                if (existencia.CantidadDisponible < item.Cantidad)
+                // Agregado multi-sede: el UI muestra la suma; el servicio valida lo mismo
+                var disponible = filas.Sum(f => f.CantidadDisponible);
+                if (disponible < item.Cantidad)
                     insuficientes.Add(
-                        $"{item.Descripcion}: disponible {existencia.CantidadDisponible}, solicitado {item.Cantidad}");
+                        $"{item.Descripcion}: disponible {disponible}, solicitado {item.Cantidad}");
             }
 
             if (insuficientes.Count > 0)
@@ -139,36 +157,37 @@ namespace LogicaNegocio.Servicios
             {
                 if (item.ProductoId is null) continue;
 
-                VarianteProducto? variante = null;
-                if (item.VarianteProductoId.HasValue)
-                    variante = await context.VariantesProductos
-                        .FirstOrDefaultAsync(v => v.Id == item.VarianteProductoId.Value);
-
-                if (variante is null)
-                    variante = await context.VariantesProductos
-                        .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
-                        .FirstOrDefaultAsync();
-
+                var variante = await ResolverVarianteAsync(context, item);
                 if (variante is null) continue;
 
-                var existencia = await context.ExistenciasInventario
-                    .FirstOrDefaultAsync(e => e.VarianteId == variante.Id);
+                var filas = (await ObtenerExistenciasVarianteAsync(context, variante.Id))
+                    .OrderByDescending(f => f.CantidadDisponible)
+                    .ThenBy(f => f.Id)
+                    .ToList();
 
-                if (existencia is null) continue;
-
-                context.MovimientosInventario.Add(new MovimientoInventario
+                // Distribuye el consumo entre sedes: primero la que más stock tiene
+                var restante = item.Cantidad;
+                foreach (var fila in filas)
                 {
-                    ExistenciaId    = existencia.Id,
-                    Cantidad        = item.Cantidad,
-                    TipoMovimiento  = "salida",
-                    TipoReferencia  = "orden_trabajo",
-                    Observaciones   = $"Venta {orden.Numero} - {item.Descripcion}",
-                    UsuarioId       = orden.UsuarioId,
-                    FechaMovimiento = DateTime.Now
-                });
+                    if (restante <= 0) break;
+                    var tomar = Math.Min(fila.CantidadDisponible, restante);
+                    if (tomar <= 0) continue;
 
-                existencia.CantidadDisponible -= item.Cantidad;
-                existencia.FechaActualizacion  = DateTime.Now;
+                    context.MovimientosInventario.Add(new MovimientoInventario
+                    {
+                        ExistenciaId    = fila.Id,
+                        Cantidad        = tomar,
+                        TipoMovimiento  = "salida",
+                        TipoReferencia  = "orden_trabajo",
+                        Observaciones   = $"Venta {orden.Numero} - {item.Descripcion}",
+                        UsuarioId       = orden.UsuarioId,
+                        FechaMovimiento = DateTime.Now
+                    });
+
+                    fila.CantidadDisponible -= tomar;
+                    fila.FechaActualizacion  = DateTime.Now;
+                    restante -= tomar;
+                }
             }
             await context.SaveChangesAsync();
         }
@@ -179,26 +198,17 @@ namespace LogicaNegocio.Servicios
             {
                 if (item.ProductoId is null) continue;
 
-                VarianteProducto? variante = null;
-                if (item.VarianteProductoId.HasValue)
-                    variante = await context.VariantesProductos
-                        .FirstOrDefaultAsync(v => v.Id == item.VarianteProductoId.Value);
-
-                if (variante is null)
-                    variante = await context.VariantesProductos
-                        .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
-                        .FirstOrDefaultAsync();
-
+                var variante = await ResolverVarianteAsync(context, item);
                 if (variante is null) continue;
 
-                var existencia = await context.ExistenciasInventario
-                    .FirstOrDefaultAsync(e => e.VarianteId == variante.Id);
-
-                if (existencia is null) continue;
+                var fila = (await ObtenerExistenciasVarianteAsync(context, variante.Id))
+                    .OrderBy(f => f.Id)
+                    .FirstOrDefault();
+                if (fila is null) continue;
 
                 context.MovimientosInventario.Add(new MovimientoInventario
                 {
-                    ExistenciaId    = existencia.Id,
+                    ExistenciaId    = fila.Id,
                     Cantidad        = item.Cantidad,
                     TipoMovimiento  = "entrada",
                     TipoReferencia  = "cancelacion",
@@ -207,8 +217,8 @@ namespace LogicaNegocio.Servicios
                     FechaMovimiento = DateTime.Now
                 });
 
-                existencia.CantidadDisponible += item.Cantidad;
-                existencia.FechaActualizacion  = DateTime.Now;
+                fila.CantidadDisponible += item.Cantidad;
+                fila.FechaActualizacion  = DateTime.Now;
             }
         }
 
@@ -239,85 +249,100 @@ namespace LogicaNegocio.Servicios
             return orden;
         }
 
-        private static async Task<ExistenciaInventario?> ResolverExistenciaAsync(
-            SistemaGestionContext context, ItemOrdenTrabajo item)
-        {
-            if (item.ProductoId is null) return null;
-
-            VarianteProducto? variante = null;
-            if (item.VarianteProductoId.HasValue)
-                variante = await context.VariantesProductos
-                    .FirstOrDefaultAsync(v => v.Id == item.VarianteProductoId.Value);
-
-            if (variante is null)
-                variante = await context.VariantesProductos
-                    .Where(v => v.ProductoId == item.ProductoId.Value && v.Estado == Estado.Activo)
-                    .FirstOrDefaultAsync();
-
-            if (variante is null) return null;
-
-            return await context.ExistenciasInventario
-                .FirstOrDefaultAsync(e => e.VarianteId == variante.Id);
-        }
-
         private static async Task AjustarStockEdicionAsync(
             SistemaGestionContext context, OrdenTrabajo orden, List<ItemOrdenTrabajo> itemsViejos)
         {
+            // Delta agregado POR VARIANTE (no por fila): consistente con lo que
+            // muestra el UI multi-sede.
             var cantidadesViejas = new Dictionary<int, int>();
             foreach (var item in itemsViejos)
             {
-                var existencia = await ResolverExistenciaAsync(context, item);
-                if (existencia is null) continue;
-                cantidadesViejas.TryGetValue(existencia.Id, out var qty);
-                cantidadesViejas[existencia.Id] = qty + item.Cantidad;
+                var variante = await ResolverVarianteAsync(context, item);
+                if (variante is null) continue;
+                cantidadesViejas.TryGetValue(variante.Id, out var qty);
+                cantidadesViejas[variante.Id] = qty + item.Cantidad;
             }
 
-            var cantidadesNuevas = new Dictionary<int, (int qty, string desc, int? usuarioId)>();
+            var cantidadesNuevas = new Dictionary<int, int>();
             foreach (var item in orden.ItemsOrdenTrabajo)
             {
-                var existencia = await ResolverExistenciaAsync(context, item);
-                if (existencia is null) continue;
-                var (qty, _, _) = cantidadesNuevas.TryGetValue(existencia.Id, out var prev) ? prev : (0, "", null);
-                cantidadesNuevas[existencia.Id] = (qty + item.Cantidad, item.Descripcion ?? "", orden.UsuarioId);
+                var variante = await ResolverVarianteAsync(context, item);
+                if (variante is null) continue;
+                cantidadesNuevas.TryGetValue(variante.Id, out var qty);
+                cantidadesNuevas[variante.Id] = qty + item.Cantidad;
             }
 
-            var ajustes = new List<(ExistenciaInventario existencia, int delta, string desc)>();
-            foreach (var existenciaId in cantidadesViejas.Keys.Union(cantidadesNuevas.Keys))
+            var deltas = new List<(int varianteId, int delta)>();
+            foreach (var varianteId in cantidadesViejas.Keys.Union(cantidadesNuevas.Keys))
             {
-                cantidadesViejas.TryGetValue(existenciaId, out var viejo);
-                var nuevo = cantidadesNuevas.TryGetValue(existenciaId, out var n) ? n.qty : 0;
+                cantidadesViejas.TryGetValue(varianteId, out var viejo);
+                cantidadesNuevas.TryGetValue(varianteId, out var nuevo);
                 var delta = nuevo - viejo;
-                if (delta == 0) continue;
-                var existencia = await context.ExistenciasInventario.FindAsync(existenciaId);
-                if (existencia is null) continue;
-                ajustes.Add((existencia, delta, cantidadesNuevas.TryGetValue(existenciaId, out var info) ? info.desc : ""));
+                if (delta != 0) deltas.Add((varianteId, delta));
             }
+            if (deltas.Count == 0) return;
 
-            if (ajustes.Count == 0) return;
-
-            var faltantes = ajustes
-                .Where(a => a.delta > 0 && a.existencia.CantidadDisponible < a.delta)
-                .Select(a => $"{a.desc}: disponible {a.existencia.CantidadDisponible}, requerido {a.delta}")
-                .ToList();
+            // Validar agregado antes de tocar filas
+            var faltantes = new List<string>();
+            foreach (var (varianteId, delta) in deltas.Where(d => d.delta > 0))
+            {
+                var filas = await ObtenerExistenciasVarianteAsync(context, varianteId);
+                var disponible = filas.Sum(f => f.CantidadDisponible);
+                if (disponible < delta)
+                    faltantes.Add($"variante {varianteId}: disponible {disponible}, requerido {delta}");
+            }
             if (faltantes.Count > 0)
                 throw new InvalidOperationException(
                     "Stock insuficiente para editar la orden: " + string.Join("; ", faltantes));
 
-            foreach (var (existencia, delta, desc) in ajustes)
+            foreach (var (varianteId, delta) in deltas)
             {
-                context.MovimientosInventario.Add(new MovimientoInventario
-                {
-                    ExistenciaId    = existencia.Id,
-                    Cantidad        = Math.Abs(delta),
-                    TipoMovimiento  = delta < 0 ? "entrada" : "salida",
-                    TipoReferencia  = "edicion_orden",
-                    Observaciones   = $"Edición {orden.Numero} - {desc}",
-                    UsuarioId       = orden.UsuarioId,
-                    FechaMovimiento = DateTime.Now
-                });
+                var filas = await ObtenerExistenciasVarianteAsync(context, varianteId);
+                if (filas.Count == 0) continue;
 
-                existencia.CantidadDisponible -= delta;
-                existencia.FechaActualizacion  = DateTime.Now;
+                if (delta > 0)
+                {
+                    // Consumo distribuido: primero la sede con más stock
+                    var ordenadas = filas.OrderByDescending(f => f.CantidadDisponible).ThenBy(f => f.Id).ToList();
+                    var restante = delta;
+                    foreach (var fila in ordenadas)
+                    {
+                        if (restante <= 0) break;
+                        var tomar = Math.Min(fila.CantidadDisponible, restante);
+                        if (tomar <= 0) continue;
+
+                        context.MovimientosInventario.Add(new MovimientoInventario
+                        {
+                            ExistenciaId    = fila.Id,
+                            Cantidad        = tomar,
+                            TipoMovimiento  = "salida",
+                            TipoReferencia  = "edicion_orden",
+                            Observaciones   = $"Edición {orden.Numero}",
+                            UsuarioId       = orden.UsuarioId,
+                            FechaMovimiento = DateTime.Now
+                        });
+                        fila.CantidadDisponible -= tomar;
+                        fila.FechaActualizacion  = DateTime.Now;
+                        restante -= tomar;
+                    }
+                }
+                else
+                {
+                    // Devolución: primera fila
+                    var fila = filas.OrderBy(f => f.Id).First();
+                    context.MovimientosInventario.Add(new MovimientoInventario
+                    {
+                        ExistenciaId    = fila.Id,
+                        Cantidad        = Math.Abs(delta),
+                        TipoMovimiento  = "entrada",
+                        TipoReferencia  = "edicion_orden",
+                        Observaciones   = $"Edición {orden.Numero}",
+                        UsuarioId       = orden.UsuarioId,
+                        FechaMovimiento = DateTime.Now
+                    });
+                    fila.CantidadDisponible += Math.Abs(delta);
+                    fila.FechaActualizacion  = DateTime.Now;
+                }
             }
         }
 
@@ -388,9 +413,11 @@ namespace LogicaNegocio.Servicios
                 throw new InvalidOperationException("El monto del pago debe ser mayor a cero.");
 
             var total = orden.TotalMonto ?? 0m;
-            var yaPagado = await context.PagosOrden
+            var montosPagados = await context.PagosOrden
                 .Where(p => p.OrdenTrabajoId == ordenId)
-                .SumAsync(p => (decimal?)p.Monto) ?? 0m;
+                .Select(p => p.Monto)
+                .ToListAsync();
+            var yaPagado = montosPagados.Sum();
             if (yaPagado + monto > total)
                 throw new InvalidOperationException(
                     $"El pago excede el saldo pendiente. Total $ {total:N0}, ya pagado $ {yaPagado:N0}, saldo $ {(total - yaPagado):N0}.");
@@ -426,9 +453,11 @@ namespace LogicaNegocio.Servicios
                 .Where(o => o.Id == ordenId)
                 .Select(o => o.TotalMonto ?? 0m)
                 .FirstOrDefaultAsync();
-            var pagado = await context.PagosOrden
+            var montosPagados = await context.PagosOrden
                 .Where(p => p.OrdenTrabajoId == ordenId)
-                .SumAsync(p => (decimal?)p.Monto) ?? 0m;
+                .Select(p => p.Monto)
+                .ToListAsync();
+            var pagado = montosPagados.Sum();
             return Math.Max(total - pagado, 0m);
         }
 

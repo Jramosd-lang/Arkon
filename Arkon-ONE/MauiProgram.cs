@@ -118,7 +118,16 @@ namespace Arkon_ONE
                     }
                 }
 
-                db.Database.Migrate();
+                try
+                {
+                    db.Database.Migrate();
+                }
+                catch (Exception ex)
+                {
+                    var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("MauiProgram");
+                    logger.LogError(ex, "Fallo aplicando migraciones de base de datos");
+                    throw;
+                }
             }
 
             return app;

@@ -1,13 +1,17 @@
-using LogicaNegocio.DTOs;
+﻿using LogicaNegocio.DTOs;
 using LogicaNegocio.Interfaces;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Storage;
 
 namespace Arkon_ONE.Services
 {
     public class FirebaseService : IFirebaseService
     {
+        private readonly ILogger<FirebaseService> _logger;
+
+        public FirebaseService(ILogger<FirebaseService> logger) => _logger = logger;
         // URL ya codificada: https://arkon-1-default-rtdb.firebaseio.com/
         private const string B64_URL = "aHR0cHM6Ly9hcmtvbi0xLWRlZmF1bHQtcnRkYi5maXJlYmFzZWlvLmNvbS8=";
 
@@ -39,7 +43,7 @@ namespace Arkon_ONE.Services
                 var response = await http.PutAsync(url, content);
                 return response.IsSuccessStatusCode;
             }
-            catch { return false; }
+            catch (Exception ex) { _logger.LogWarning(ex, "Firebase: fallo enviando reporte diario"); return false; }
         }
 
         public async Task<ReporteDiario?> ObtenerReporteDiarioAsync(DateTime fecha)
@@ -60,7 +64,7 @@ namespace Arkon_ONE.Services
                 if (json == "null" || string.IsNullOrWhiteSpace(json)) return null;
                 return JsonSerializer.Deserialize<ReporteDiario>(json);
             }
-            catch { return null; }
+            catch (Exception ex) { _logger.LogWarning(ex, "Firebase: fallo obteniendo reporte"); return null; }
         }
 
         public async Task<List<DateTime>> ListarFechasConReporteAsync(int dias = 30)
@@ -83,7 +87,7 @@ namespace Arkon_ONE.Services
                         var json = await http.GetStringAsync(url);
                         return (fecha, existe: json != "null" && !string.IsNullOrWhiteSpace(json));
                     }
-                    catch { return (fecha, existe: false); }
+                    catch (Exception ex) { _logger.LogWarning(ex, "Firebase: fallo listando fechas"); return (fecha, existe: false); }
                 });
 
             var resultados = await Task.WhenAll(tasks);
@@ -96,7 +100,7 @@ namespace Arkon_ONE.Services
             var url = await SecureStorage.Default.GetAsync("firebase_db_url");
             var secret = await SecureStorage.Default.GetAsync("firebase_db_secret");
 
-            // Si está vacío (caso de nueva instalación), usa las integradas
+            // Si estÃ¡ vacÃ­o (caso de nueva instalaciÃ³n), usa las integradas
             if (string.IsNullOrEmpty(url)) url = DecodeB64(B64_URL);
             if (string.IsNullOrEmpty(secret)) secret = DecodeB64(B64_SECRET);
 

@@ -23,27 +23,33 @@ namespace LogicaNegocio.Servicios
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            return await context.PagosOrden
+            var montos = await context.PagosOrden
                 .Where(p => p.Fecha >= dia && p.Fecha < sig)
-                .SumAsync(p => (decimal?)p.Monto) ?? 0m;
+                .Select(p => p.Monto)
+                .ToListAsync();
+            return montos.Sum();
         }
 
         public async Task<decimal> ObtenerTotalEfectivoAsync(DateTime fecha)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            return await context.PagosOrden
+            var montos = await context.PagosOrden
                 .Where(p => p.Fecha >= dia && p.Fecha < sig && p.MetodoPago == MetodoPago.Efectivo)
-                .SumAsync(p => (decimal?)p.Monto) ?? 0m;
+                .Select(p => p.Monto)
+                .ToListAsync();
+            return montos.Sum();
         }
 
         public async Task<decimal> ObtenerTotalTarjetaAsync(DateTime fecha)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            return await context.PagosOrden
+            var montos = await context.PagosOrden
                 .Where(p => p.Fecha >= dia && p.Fecha < sig && p.MetodoPago == MetodoPago.Tarjeta)
-                .SumAsync(p => (decimal?)p.Monto) ?? 0m;
+                .Select(p => p.Monto)
+                .ToListAsync();
+            return montos.Sum();
         }
 
         public async Task<int> ObtenerCantidadOrdenesAsync(DateTime fecha)
@@ -61,13 +67,14 @@ namespace LogicaNegocio.Servicios
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            var datos = await context.PagosOrden
+            var pagos = await context.PagosOrden
                 .Where(p => p.Fecha >= dia && p.Fecha < sig)
-                .GroupBy(p => p.MetodoPago)
-                .Select(g => new { Metodo = g.Key, Total = g.Sum(x => x.Monto) })
+                .Select(p => new { p.MetodoPago, p.Monto })
                 .ToListAsync();
 
-            return datos.ToDictionary(d => d.Metodo, d => d.Total);
+            return pagos
+                .GroupBy(p => p.MetodoPago)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Monto));
         }
 
         private static (DateTime dia, DateTime siguiente) Rango(DateTime fecha)
