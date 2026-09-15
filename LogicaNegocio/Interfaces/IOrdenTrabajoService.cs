@@ -4,7 +4,7 @@ namespace LogicaNegocio.Interfaces
 {
     public interface IOrdenTrabajoService
     {
-        Task<List<OrdenTrabajo>> ObtenerTodosAsync();
+        Task<List<OrdenTrabajo>> ObtenerTodosAsync(bool incluirCancelados = false);
         Task<OrdenTrabajo?> ObtenerPorIdAsync(int id);
         Task<List<OrdenTrabajo>> ObtenerPorClienteAsync(int clienteId);
         Task<List<OrdenTrabajo>> ObtenerPorEstadoAsync(string estado);

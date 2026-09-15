@@ -193,8 +193,9 @@
                                         var estadoMapa = c.Estado switch
                                         {
                                             "convertida" => "convertida",
-                                            "expirada" => "cancelado",
-                                            _ => "pendiente"
+                                            "expirada" => "expirada",
+                                            "cotizacion" => "cotizacion",
+                                            _ => c.Estado ?? "pendiente"
                                         };
                                     }
                                     <EstadoBadge Estado="@estadoMapa" />

@@ -15,7 +15,7 @@ namespace LogicaNegocio.Servicios
             _contextFactory = contextFactory;
         }
 
-        public async Task<List<OrdenTrabajo>> ObtenerTodosAsync()
+        public async Task<List<OrdenTrabajo>> ObtenerTodosAsync(bool incluirCancelados = false)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
             return await context.OrdenesTrabajo
@@ -23,7 +23,7 @@ namespace LogicaNegocio.Servicios
                 .Include(o => o.Cliente)
                 .Include(o => o.Usuario)
                 .Include(o => o.ItemsOrdenTrabajo)
-                .Where(o => o.Estado != EstadoOrden.Cancelado)
+                .Where(o => incluirCancelados || o.Estado != EstadoOrden.Cancelado)
                 .OrderByDescending(o => o.FechaCreacion)
                 .ToListAsync();
         }
