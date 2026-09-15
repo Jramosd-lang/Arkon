@@ -12,6 +12,7 @@
 @inject IJSRuntime JS
 @inject IDbContextFactory<SistemaGestionContext> DbFactory
 @inject CacheImagenes ImagenCache
+@implements System.IAsyncDisposable
 
 <AuthGuard Seccion="pedidos">
 
@@ -26,8 +27,14 @@
             <div class="pos-search">
                 <RadzenTextBox @bind-Value="terminoBusqueda"
                                @oninput="OnBusquedaInput"
+                               @onkeydown="OnBusquedaKeyDown"
+                               @onfocus="@(() => _busquedaEnFoco = true)"
+                               @onblur="@(() => _busquedaEnFoco = false)"
+                               Name="pos-busqueda"
+                               id="pos-busqueda"
                                Placeholder="Buscar producto por nombre o SKU..."
                                Style="width:100%; height:var(--height-input);" />
+                <span class="pos-kbd-hint" style="display:block; font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin-top:2px;"><kbd>F1</kbd> buscar · <kbd>F4</kbd> cobrar · <kbd>Esc</kbd> cerrar</span>
             </div>
             <RadzenDropDown TValue="int"
                             @bind-Value="categoriaFiltroId"

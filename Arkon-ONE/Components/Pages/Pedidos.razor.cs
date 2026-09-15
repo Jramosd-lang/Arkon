@@ -6,6 +6,7 @@ using LogicaNegocio.Interfaces;
 using LogicaNegocio.Servicios;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.JSInterop;
 
@@ -20,6 +21,10 @@ public partial class Pedidos
 
     private record CategoriaOpcion(int Id, string Nombre);
     private record ClienteOpcion(int Id, string Nombre);
+
+    // ─── Atajos de teclado (arkon-keys) ───
+    private DotNetObjectReference<Pedidos>? _keyRef;
+    private bool _busquedaEnFoco;
 
     // ─── Constructor prenda personalizada ───
     private bool mostrarConstructor = false;
@@ -148,6 +153,76 @@ public partial class Pedidos
             await CargarOrdenParaEdicionAsync();
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _keyRef = DotNetObjectReference.Create(this);
+        try
+        {
+            await JS.InvokeVoidAsync("arkonKeys.registerPage", _keyRef);
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException ex)
+        {
+            Console.Error.WriteLine($"Pedidos: no se pudo registrar el teclado: {ex.Message}");
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnFunctionKey(string key)
+    {
+        try
+        {
+            switch (key)
+            {
+                case "F1":
+                    await JS.InvokeVoidAsync("arkonKeys.focusElement", "pos-busqueda");
+                    break;
+                case "F4":
+                    await ProcesarOrdenAsync();
+                    break;
+                // F3 / F9: reservadas, sin acción en el POS
+            }
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            mensajeError = $"Error al procesar la tecla {key}: {ex.Message}";
+            Console.Error.WriteLine($"Pedidos.OnFunctionKey({key}): {ex}");
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnEscape()
+    {
+        try
+        {
+            if (mostrarConstructor) CerrarConstructor();
+            else if (mostrarFactura) CerrarFactura();
+            else if (mostrarFormClienteRapido) mostrarFormClienteRapido = false;
+            else if (mostrarVariante) CerrarVariante();
+            else return; // nada abierto: la palette maneja su propio Esc
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Pedidos.OnEscape: {ex}");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("arkonKeys.unregisterPage");
+        }
+        catch (JSDisconnectedException) { }
+        catch (JSException) { }
+        _keyRef?.Dispose();
+        _keyRef = null;
+    }
+
     private async Task CargarOrdenParaEdicionAsync()
     {
         ordenEditando = await OrdenTrabajoService.ObtenerPorIdAsync(OrdenId!.Value);
@@ -201,6 +276,13 @@ public partial class Pedidos
     {
         terminoBusqueda = e.Value?.ToString() ?? "";
         AplicarFiltros();
+    }
+
+    private void OnBusquedaKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter" || !_busquedaEnFoco) return;
+        if (productosFiltrados.Count == 0) return;
+        IniciarAgregar(productosFiltrados[0]);
     }
 
     private void CambiarTipo(string nuevo)

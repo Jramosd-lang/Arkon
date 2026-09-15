@@ -1,0 +1,275 @@
+@* Búsqueda global (Ctrl+K): secciones, órdenes, clientes, productos *@
+@implements IDisposable
+@inject IJSRuntime JS
+@inject IOrdenTrabajoService OrdenTrabajoService
+@inject IClienteService ClienteService
+@inject IProductoService ProductoService
+@inject NavigationManager Nav
+
+@if (_abierta)
+{
+    <div class="pal-overlay" @onclick="Cerrar">
+        <div class="pal-card" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-label="Búsqueda global">
+            <div class="pal-input-row">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-tertiary)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="pal-input"
+                       class="pal-input"
+                       placeholder="Buscar órdenes, clientes, productos o secciones…"
+                       value="@_termino"
+                       @oninput="AlEscribir"
+                       @onkeydown="AlTeclar"
+                       autocomplete="off" />
+                <kbd class="pal-kbd">esc</kbd>
+            </div>
+
+            <div class="pal-resultados">
+                @if (_buscando && !_grupos.Any())
+                {
+                    <p class="pal-vacio">Buscando…</p>
+                }
+                else if (!_grupos.Any() && _termino.Length > 0)
+                {
+                    <p class="pal-vacio">Sin resultados para "@_termino"</p>
+                }
+                else if (!_grupos.Any())
+                {
+                    <p class="pal-vacio">Escribe para buscar. <kbd class="pal-kbd">↑↓</kbd> navegar · <kbd class="pal-kbd">enter</kbd> abrir</p>
+                }
+
+                @foreach (var grupo in _grupos)
+                {
+                    <p class="pal-grupo">@grupo.Titulo</p>
+                    @foreach (var item in grupo.Items)
+                    {
+                        var idx = _planos.IndexOf(item);
+                        <button type="button"
+                                class="pal-item @(idx == _seleccion ? "pal-item--sel" : "")"
+                                @onclick="() => Abrir(item)"
+                                @onmouseover="() => _seleccion = idx">
+                            @if (item.Icono is not null)
+                            {
+                                <span class="pal-icono">@item.Icono</span>
+                            }
+                            <span class="pal-titulo">@item.Titulo</span>
+                            <span class="pal-detalle">@item.Detalle</span>
+                        </button>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private sealed record ItemPalabra(string Titulo, string Detalle, string? Icono, string Url);
+    private sealed record GrupoPalabras(string Titulo, List<ItemPalabra> Items);
+
+    private bool _abierta;
+    private string _termino = "";
+    private List<GrupoPalabras> _grupos = new();
+    private List<ItemPalabra> _planos = new();
+    private int _seleccion;
+    private bool _buscando;
+    private DotNetObjectReference<BuscadorGlobal>? _ref;
+    private CancellationTokenSource? _cts;
+
+    [JSInvokable] public void Toggle() => _ = InvokeAsync(AbrirOCerrar);
+    [JSInvokable] public void OnEscape() { if (_abierta) _ = InvokeAsync(Cerrar); }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ref = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("arkonKeys.registerPalette", _ref);
+        }
+    }
+
+    private async Task AbrirOCerrar()
+    {
+        if (_abierta) { await Cerrar(); return; }
+        _abierta = true;
+        _termino = "";
+        _grupos = new();
+        _planos = new();
+        _seleccion = 0;
+        StateHasChanged();
+        await JS.InvokeVoidAsync("arkonKeys.focusElement", "pal-input");
+    }
+
+    private async Task Cerrar()
+    {
+        _abierta = false;
+        _cts?.Cancel();
+        StateHasChanged();
+        await Task.CompletedTask;
+    }
+
+    private async Task AlEscribir(ChangeEventArgs args)
+    {
+        _termino = args.Value?.ToString() ?? "";
+        _cts?.Cancel();
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+
+        if (_termino.Trim().Length == 0)
+        {
+            _grupos = new();
+            _buscando = false;
+            StateHasChanged();
+            return;
+        }
+
+        _buscando = true;
+        StateHasChanged();
+        try
+        {
+            await Task.Delay(250, ct);
+            await BuscarAsync(_termino.Trim());
+            if (!ct.IsCancellationRequested)
+            {
+                _buscando = false;
+                _seleccion = 0;
+                StateHasChanged();
+            }
+        }
+        catch (TaskCanceledException) { }
+        catch (Exception ex)
+        {
+            _buscando = false;
+            Console.Error.WriteLine($"[Palette] {ex.Message}");
+        }
+    }
+
+    private async Task BuscarAsync(string term)
+    {
+        var grupos = new List<GrupoPalabras>();
+
+        // Secciones (coincidencia por nombre)
+        var secciones = new List<(string Nombre, string Url, string Icono)>
+        {
+            ("Inicio", "/", "🏠"),
+            ("Pedidos / POS", "/pedidos", "🧾"),
+            ("Ventas", "/ventas", "💰"),
+            ("Cotizaciones", "/cotizaciones", "📄"),
+            ("Clientes", "/clientes", "👥"),
+            ("Inventario", "/inventario", "📦"),
+            ("Caja", "/caja", "🧮"),
+            ("Métricas", "/metricas", "📊"),
+            ("Compras", "/compras", "🚚"),
+            ("Análisis de productos", "/analisis-productos", "🔍"),
+            ("Configuración", "/configuracion", "⚙"),
+        };
+        var secMatches = secciones
+            .Where(s => s.Nombre.Contains(term, StringComparison.OrdinalIgnoreCase))
+            .Take(4)
+            .Select(s => new ItemPalabra(s.Nombre, "Ir a la sección", s.Icono, s.Url))
+            .ToList();
+        if (secMatches.Any()) grupos.Add(new GrupoPalabras("Secciones", secMatches));
+
+        // Órdenes por número
+        var ordenes = (await OrdenTrabajoService.ObtenerTodosAsync())
+            .Where(o => o.Numero.Contains(term, StringComparison.OrdinalIgnoreCase))
+            .Take(5)
+            .Select(o => new ItemPalabra(
+                $"{o.Numero} — {o.Estado}",
+                o.Cliente is null ? "Consumidor final" : $"{o.Cliente.PrimerNombre} {o.Cliente.PrimerApellido}",
+                o.TipoOrden == "encargo" ? "🧾" : "💰",
+                $"/pedidos/{o.Id}"))
+            .ToList();
+        if (ordenes.Any()) grupos.Add(new GrupoPalabras("Órdenes", ordenes));
+
+        // Clientes
+        var clientes = (await ClienteService.BuscarAsync(term))
+            .Take(5)
+            .Select(c => new ItemPalabra(
+                $"{c.PrimerNombre} {c.PrimerApellido}".Trim(),
+                c.Correo ?? "",
+                "👥",
+                "/clientes"))
+            .ToList();
+        if (clientes.Any()) grupos.Add(new GrupoPalabras("Clientes", clientes));
+
+        // Productos
+        var productos = (await ProductoService.BuscarAsync(term))
+            .Take(5)
+            .Select(p => new ItemPalabra(p.Nombre, p.CodigoSku ?? "", "📦", "/inventario"))
+            .ToList();
+        if (productos.Any()) grupos.Add(new GrupoPalabras("Productos", productos));
+
+        _grupos = grupos;
+        _planos = grupos.SelectMany(g => g.Items).ToList();
+    }
+
+    private async Task AlTeclar(KeyboardEventArgs args)
+    {
+        if (args.Key == "ArrowDown") { _seleccion = Math.Min(_seleccion + 1, _planos.Count - 1); StateHasChanged(); }
+        else if (args.Key == "ArrowUp") { _seleccion = Math.Max(_seleccion - 1, 0); StateHasChanged(); }
+        else if (args.Key == "Enter" && _planos.Count > 0)
+        {
+            var idx = Math.Clamp(_seleccion, 0, _planos.Count - 1);
+            await Abrir(_planos[idx]);
+        }
+    }
+
+    private async Task Abrir(ItemPalabra item)
+    {
+        await Cerrar();
+        Nav.NavigateTo(item.Url);
+    }
+
+    public void Dispose()
+    {
+        _ref?.Dispose();
+        _cts?.Cancel();
+    }
+}
+
+<style>
+    .pal-overlay {
+        position: fixed; inset: 0; z-index: 9500;
+        background: var(--overlay-bg, rgba(0,0,0,.55));
+        display: flex; align-items: flex-start; justify-content: center;
+        padding: 10vh var(--space-4) var(--space-4);
+        animation: pal-fade var(--trans-base, 200ms) both;
+    }
+    .pal-card {
+        width: min(100%, 640px);
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-lg);
+        overflow: hidden;
+        animation: modal-in var(--trans-base, 200ms) both;
+    }
+    .pal-input-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); }
+    .pal-input {
+        flex: 1; border: none; outline: none; background: transparent;
+        font-family: var(--font-family); font-size: var(--font-size-lg); color: var(--color-text);
+    }
+    .pal-kbd {
+        font-family: var(--font-family); font-size: 10px; font-weight: 700;
+        padding: 2px 6px; border-radius: 4px;
+        border: 1px solid var(--color-border); color: var(--color-text-secondary);
+        background: var(--color-surface-2);
+    }
+    .pal-resultados { max-height: 55vh; overflow-y: auto; padding: var(--space-2); }
+    .pal-grupo {
+        font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em;
+        color: var(--color-text-tertiary); margin: var(--space-3) var(--space-2) var(--space-1);
+    }
+    .pal-item {
+        display: flex; align-items: center; gap: var(--space-3);
+        width: 100%; text-align: left;
+        padding: var(--space-2) var(--space-3);
+        border: none; border-radius: var(--radius-md);
+        background: transparent; cursor: pointer;
+        font-family: var(--font-family);
+    }
+    .pal-item--sel { background: var(--color-primary-muted); }
+    .pal-icono { flex-shrink: 0; width: 20px; text-align: center; }
+    .pal-titulo { font-size: var(--font-size-md); font-weight: 600; color: var(--color-text); }
+    .pal-detalle { margin-left: auto; font-size: var(--font-size-xs); color: var(--color-text-tertiary); text-align: right; }
+    .pal-vacio { padding: var(--space-5); text-align: center; color: var(--color-text-tertiary); font-size: var(--font-size-sm); margin: 0; }
+    @@keyframes pal-fade { from { opacity: 0; } to { opacity: 1; } }
+</style>

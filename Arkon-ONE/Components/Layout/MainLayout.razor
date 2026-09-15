@@ -13,6 +13,10 @@
 <AppNotificacionBanner />
 <ValidacionModal />
 <ConfirmHost />
+@if (GlobalState.UsuarioActual != null)
+{
+    <BuscadorGlobal />
+}
 
 @if (esRutaAuth)
 {
