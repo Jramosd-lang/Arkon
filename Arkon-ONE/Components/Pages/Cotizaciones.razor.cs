@@ -283,6 +283,26 @@ public partial class Cotizaciones
         catch { }
     }
 
+    private async Task ExportarCotizacionPdfAsync()
+    {
+        if (cotizacionVista is null) return;
+        try
+        {
+            var emp = empresaData ?? new ConfiguracionEmpresa();
+            var ruta = await PdfService.GenerarCotizacionPdfAsync(cotizacionVista, emp);
+            try
+            {
+                await Share.Default.RequestAsync(new ShareFileRequest { Title = $"Cotización {cotizacionVista.Numero}", File = new ShareFile(ruta) });
+            }
+            catch { }
+            Notificacion.MostrarExito($"PDF generado: {Path.GetFileName(ruta)}");
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error generando PDF: " + ex.Message;
+        }
+    }
+
     private async Task ConvertirEnVentaAsync(int id)
     {
         if (procesando) return;

@@ -46,6 +46,38 @@ namespace Arkon_ONE.Services
             return ruta;
         }
 
+        // ─── Cotización ───────────────────────────────────────────────────────
+        public async Task<string> GenerarCotizacionPdfAsync(OrdenTrabajo cotizacion, ConfiguracionEmpresa empresa)
+        {
+            var dir  = Path.Combine(FileSystem.AppDataDirectory, "exports");
+            Directory.CreateDirectory(dir);
+            var ruta = Path.Combine(dir, $"cotizacion_{cotizacion.Numero}_{DateTime.Now:yyyyMMdd_HHmmss}.pdf");
+
+            var doc = Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(40);
+                    page.DefaultTextStyle(t => t.FontSize(10).FontFamily("Arial"));
+
+                    page.Header().Element(ComposeEncabezado(empresa, "COTIZACIÓN", cotizacion.Numero ?? ""));
+                    page.Content().Element(c => ComposeFacturaContent(c, cotizacion, empresa));
+                    page.Footer().AlignCenter().Text(t =>
+                    {
+                        t.Span(empresa.PieFactura ?? "Cotización — precios sujetos a confirmación.").FontSize(8).FontColor(QC.Grey.Medium);
+                        t.Span(" · Pág. ").FontSize(8).FontColor(QC.Grey.Medium);
+                        t.CurrentPageNumber().FontSize(8).FontColor(QC.Grey.Medium);
+                        t.Span(" / ").FontSize(8).FontColor(QC.Grey.Medium);
+                        t.TotalPages().FontSize(8).FontColor(QC.Grey.Medium);
+                    });
+                });
+            });
+
+            await Task.Run(() => doc.GeneratePdf(ruta));
+            return ruta;
+        }
+
         // ─── Orden de Compra ──────────────────────────────────────────────────
         public async Task<string> GenerarOrdenCompraAsync(OrdenCompra orden, ConfiguracionEmpresa empresa)
         {

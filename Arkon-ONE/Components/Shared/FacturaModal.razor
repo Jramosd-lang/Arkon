@@ -151,6 +151,12 @@
             <button type="button" class="fmo-btn fmo-btn--print" @onclick="Imprimir">
                 Imprimir
             </button>
+            @if (OnPdf.HasDelegate)
+            {
+                <button type="button" class="fmo-btn" @onclick="GenerarPdf">
+                    PDF
+                </button>
+            }
             <button type="button" class="fmo-btn" @onclick="Cerrar">
                 Cerrar
             </button>
@@ -238,6 +244,8 @@
     [Parameter] public Entidades.Ubicacion? Sede { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnPrint { get; set; }
+    /// <summary>Si se proporciona, muestra el botón PDF (compartir por WhatsApp/correo).</summary>
+    [Parameter] public EventCallback OnPdf { get; set; }
     /// <summary>Ancho de papel térmico en mm (80 o 58). Solo afecta al ticket impreso.</summary>
     [Parameter] public int TicketAnchoMm { get; set; } = 80;
 
@@ -247,6 +255,7 @@
         Orden?.ItemsOrdenTrabajo ?? Enumerable.Empty<Entidades.ItemOrdenTrabajo>();
 
     private async Task Imprimir() => await OnPrint.InvokeAsync();
+    private async Task GenerarPdf() => await OnPdf.InvokeAsync();
     private async Task Cerrar() => await OnClose.InvokeAsync();
 }
 

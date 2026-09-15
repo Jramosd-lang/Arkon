@@ -617,6 +617,26 @@ public partial class Pedidos
         facturaCliente = null;
     }
 
+    private async Task ExportarFacturaPdf()
+    {
+        if (facturaOrden is null) return;
+        try
+        {
+            var emp = facturaEmpresa ?? new ConfiguracionEmpresa();
+            var ruta = await PdfService.GenerarFacturaAsync(facturaOrden, emp);
+            try
+            {
+                await Share.Default.RequestAsync(new ShareFileRequest { Title = $"Factura {facturaOrden.Numero}", File = new ShareFile(ruta) });
+            }
+            catch { }
+            Notificacion.MostrarExito($"PDF generado: {Path.GetFileName(ruta)}");
+        }
+        catch (Exception ex)
+        {
+            mensajeError = "Error generando PDF: " + ex.Message;
+        }
+    }
+
     private async Task ImprimirFactura()
     {
         try

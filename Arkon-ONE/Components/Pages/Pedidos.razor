@@ -12,6 +12,8 @@
 @inject IJSRuntime JS
 @inject IDbContextFactory<SistemaGestionContext> DbFactory
 @inject CacheImagenes ImagenCache
+@inject PdfService PdfService
+@inject ServicioNotificacion Notificacion
 @implements System.IAsyncDisposable
 
 <AuthGuard Seccion="pedidos">
@@ -362,7 +364,7 @@
 </div>
 
 @* ─── Modal Factura / Recibo (componente compartido) ─── *@
-    <FacturaModal Visible="@mostrarFactura" Orden="@facturaOrden" ClienteOverride="@facturaCliente" Empresa="@facturaEmpresa" Sede="@facturaSede" TicketAnchoMm="@(facturaEmpresa?.TicketAnchoMm ?? 80)" OnClose="CerrarFactura" OnPrint="ImprimirFactura" />
+    <FacturaModal Visible="@mostrarFactura" Orden="@facturaOrden" ClienteOverride="@facturaCliente" Empresa="@facturaEmpresa" Sede="@facturaSede" TicketAnchoMm="@(facturaEmpresa?.TicketAnchoMm ?? 80)" OnClose="CerrarFactura" OnPrint="ImprimirFactura" OnPdf="ExportarFacturaPdf" />
 
 @* ─── Modal Variant Picker ─── *@
 <SelectorVariante Visible="mostrarVariante"
