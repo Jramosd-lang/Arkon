@@ -13,6 +13,7 @@
 @inject IDbContextFactory<SistemaGestionContext> DbFactory
 @inject CacheImagenes ImagenCache
 
+<AuthGuard Seccion="pedidos">
 
 <div class="pos-root">
 
@@ -579,4 +580,6 @@
         </div>
     </div>
 }
+
+</AuthGuard>
 

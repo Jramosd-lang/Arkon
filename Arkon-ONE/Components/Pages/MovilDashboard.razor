@@ -1,21 +1,22 @@
-@page "/movil"
+﻿@page "/movil"
 @using LogicaNegocio.DTOs
 @using System.Globalization
 @inject IFirebaseService FirebaseService
 @inject GlobalState GlobalState
 @inject NavigationManager Nav
 
+<AuthGuard Seccion="metricas">
 <div class="rep-body">
     <div class="rep-inner">
 
         <!-- Cabecera -->
         <div class="rep-header">
             <div>
-                <p class="rep-bc">Análisis / Reportes</p>
+                <p class="rep-bc">AnÃ¡lisis / Reportes</p>
                 <h1 class="rep-h1">Reportes Diarios</h1>
                 @if (detalleActivo is null)
                 {
-                    <p class="rep-sub">@(cargando ? "Cargando..." : $"{fechas.Count} reporte(s) en los últimos 30 días")</p>
+                    <p class="rep-sub">@(cargando ? "Cargando..." : $"{fechas.Count} reporte(s) en los Ãºltimos 30 dÃ­as")</p>
                 }
             </div>
             @if (detalleActivo is null)
@@ -36,10 +37,10 @@
         @if (!firebaseConfigurado)
         {
             <div class="rep-warn">
-                <span class="rep-warn-icon">⚠️</span>
+                <span class="rep-warn-icon">âš ï¸</span>
                 <div>
                     <p class="rep-warn-title">Firebase no configurado</p>
-                    <p class="rep-warn-text">Ve a Configuración → Firebase para agregar la URL y credenciales. Los reportes diarios se envían automáticamente al cerrar caja.</p>
+                    <p class="rep-warn-text">Ve a ConfiguraciÃ³n â†’ Firebase para agregar la URL y credenciales. Los reportes diarios se envÃ­an automÃ¡ticamente al cerrar caja.</p>
                 </div>
             </div>
         }
@@ -55,8 +56,8 @@
             {
                 <div class="rep-card">
                     <div class="rep-empty">
-                        <div class="rep-empty-icon">📋</div>
-                        <p>No hay reportes en Firebase para los últimos 30 días.</p>
+                        <div class="rep-empty-icon">ðŸ“‹</div>
+                        <p>No hay reportes en Firebase para los Ãºltimos 30 dÃ­as.</p>
                         <p style="margin:4px 0 0; font-size:var(--font-size-xs);">Los reportes se generan al cerrar la caja diaria.</p>
                     </div>
                 </div>
@@ -70,7 +71,7 @@
                                 <th>Fecha</th>
                                 <th>Empresa</th>
                                 <th>Total diario</th>
-                                <th>Órdenes</th>
+                                <th>Ã“rdenes</th>
                                 <th>Efectivo</th>
                                 <th>Tarjeta / Otros</th>
                                 <th>Cerrado por</th>
@@ -87,21 +88,21 @@
                                         @fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)
                                         <p class="rep-td-meta">@fecha.ToString("dddd", new CultureInfo("es-CO"))</p>
                                     </td>
-                                    <td>@(r?.NombreEmpresa ?? "—")</td>
+                                    <td>@(r?.NombreEmpresa ?? "â€”")</td>
                                     <td class="rep-td-total">
-                                        @(r is null ? "—" : $"$ {r.TotalDiario.ToString("N0")}")
+                                        @(r is null ? "â€”" : $"$ {r.TotalDiario.ToString("N0")}")
                                     </td>
                                     <td>
                                         @if (r is not null)
                                         {
-                                            <span class="rep-badge rep-badge-ok">@r.CantidadOrdenes órdenes</span>
+                                            <span class="rep-badge rep-badge-ok">@r.CantidadOrdenes Ã³rdenes</span>
                                         }
-                                        else { <span>—</span> }
+                                        else { <span>â€”</span> }
                                     </td>
-                                    <td>@(r is null ? "—" : $"$ {r.TotalEfectivo.ToString("N0")}")</td>
-                                    <td>@(r is null ? "—" : $"$ {(r.TotalTarjeta + r.TotalOtros).ToString("N0")}")</td>
-                                    <td>@(r?.CerradoPor ?? "—")</td>
-                                    <td>@(r?.HoraCierre ?? "—")</td>
+                                    <td>@(r is null ? "â€”" : $"$ {r.TotalEfectivo.ToString("N0")}")</td>
+                                    <td>@(r is null ? "â€”" : $"$ {(r.TotalTarjeta + r.TotalOtros).ToString("N0")}")</td>
+                                    <td>@(r?.CerradoPor ?? "â€”")</td>
+                                    <td>@(r?.HoraCierre ?? "â€”")</td>
                                     <td class="rep-chevron">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                                             <path d="M9 18l6-6-6-6"/>
@@ -127,7 +128,7 @@
                 </button>
                 <div>
                     <p class="rep-det-title">@FechaDetalle(detalleActivo.Fecha)</p>
-                    <p class="rep-det-sub">@detalleActivo.NombreEmpresa — Cierre a las @detalleActivo.HoraCierre por @detalleActivo.CerradoPor</p>
+                    <p class="rep-det-sub">@detalleActivo.NombreEmpresa â€” Cierre a las @detalleActivo.HoraCierre por @detalleActivo.CerradoPor</p>
                 </div>
             </div>
 
@@ -144,7 +145,7 @@
                         <p class="rep-kpi-val">$ @detalleActivo.TotalDiario.ToString("N0")</p>
                     </div>
                     <div class="rep-kpi">
-                        <p class="rep-kpi-lbl">Órdenes</p>
+                        <p class="rep-kpi-lbl">Ã“rdenes</p>
                         <p class="rep-kpi-val rep-kpi-neutral">@detalleActivo.CantidadOrdenes</p>
                     </div>
                     <div class="rep-kpi">
@@ -173,11 +174,11 @@
                     </div>
                 </div>
 
-                <!-- Desglose por método -->
+                <!-- Desglose por mÃ©todo -->
                 @if (detalleActivo.Desglose.Any())
                 {
                     <div class="rep-section">
-                        <p class="rep-section-title">Desglose por método de pago</p>
+                        <p class="rep-section-title">Desglose por mÃ©todo de pago</p>
                         @{
                             var maxDesglose = detalleActivo.Desglose.Values.Max();
                             if (maxDesglose == 0) maxDesglose = 1;
@@ -200,7 +201,7 @@
                 @if (detalleActivo.ProductosVendidos.Any())
                 {
                     <div class="rep-section">
-                        <p class="rep-section-title">Productos vendidos — @detalleActivo.ProductosVendidos.Count item(s)</p>
+                        <p class="rep-section-title">Productos vendidos â€” @detalleActivo.ProductosVendidos.Count item(s)</p>
                         <table class="rep-prod-table">
                             <thead>
                                 <tr>
@@ -217,7 +218,7 @@
                                     <tr>
                                         <td><div class="rep-prod-rank">@idx</div></td>
                                         <td style="font-weight:600;">@prod.Nombre</td>
-                                        <td style="color:var(--color-text-secondary); font-size:var(--font-size-xs);">@(string.IsNullOrEmpty(prod.Variante) ? "—" : prod.Variante)</td>
+                                        <td style="color:var(--color-text-secondary); font-size:var(--font-size-xs);">@(string.IsNullOrEmpty(prod.Variante) ? "â€”" : prod.Variante)</td>
                                         <td style="text-align:center; font-weight:700;">@prod.CantidadTotal</td>
                                         <td style="text-align:right; font-weight:800; color:var(--color-primary);">$ @prod.TotalVendido.ToString("N0")</td>
                                     </tr>
@@ -326,3 +327,4 @@
         return fechaStr;
     }
 }
+</AuthGuard>

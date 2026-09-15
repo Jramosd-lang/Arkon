@@ -1,15 +1,16 @@
-@page "/analisis-productos"
+﻿@page "/analisis-productos"
 @inject IDashboardService DashboardService
 @inject IProductoService ProductoService
 @inject GlobalState GlobalState
 @inject NavigationManager Nav
 @implements IDisposable
 
+<AuthGuard Seccion="metricas">
 <div class="ap-body">
     <div class="ap-inner">
         <div class="ap-header-row">
             <div>
-                <p class="ap-breadcrumb">Análisis / Productos</p>
+                <p class="ap-breadcrumb">AnÃ¡lisis / Productos</p>
                 <h1 class="ap-title">Ventas por Producto</h1>
             </div>
             <div style="display:flex; gap:var(--space-2); align-items:center;">
@@ -34,12 +35,12 @@
         {
             <div class="ap-layout">
 
-                <!-- Gráfica -->
+                <!-- GrÃ¡fica -->
                 <div class="ap-chart-card">
                     <div class="ap-chart-header">
                         <div>
                             <h2 class="ap-chart-title">@NombreSeleccionado</h2>
-                            <p class="ap-chart-sub">Últimos @dias días · @(metrica == "cantidad" ? "unidades vendidas" : "ingresos")</p>
+                            <p class="ap-chart-sub">Ãšltimos @dias dÃ­as Â· @(metrica == "cantidad" ? "unidades vendidas" : "ingresos")</p>
                         </div>
                     </div>
 
@@ -188,7 +189,7 @@
             if (p == null) return "Producto";
             if (seleccionadaVariante == null) return p.Nombre;
             var v = varianteSeleccionada;
-            return v != null ? $"{p.Nombre} — {v.Nombre}" : p.Nombre;
+            return v != null ? $"{p.Nombre} â€” {v.Nombre}" : p.Nombre;
         }
     }
 
@@ -385,3 +386,4 @@
         return sb.ToString();
     }
 }
+</AuthGuard>

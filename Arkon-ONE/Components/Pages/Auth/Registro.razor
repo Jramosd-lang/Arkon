@@ -125,6 +125,10 @@
             await Task.Delay(1000);
             NavigationManager.NavigateTo("/");
         }
+        catch (Exception ex) when (ex.Message.Contains("UNIQUE constraint failed: usuarios.correo"))
+        {
+            MostrarMensaje("Ese correo ya está registrado. Usa otro correo o inicia sesión con tu PIN/contraseña.", false);
+        }
         catch (Exception ex)
         {
             MostrarMensaje($"Error al crear cuenta: {ex.Message}", false);
