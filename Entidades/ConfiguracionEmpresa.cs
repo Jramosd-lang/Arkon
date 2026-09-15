@@ -56,5 +56,9 @@ namespace Entidades
         [MaxLength(500)]
         [Column("pie_factura")]
         public string? PieFactura { get; set; }
+
+        /// <summary>Ancho de papel del ticket térmico en mm (80 = estándar, 58 = mini).</summary>
+        [Column("ticket_ancho_mm")]
+        public int TicketAnchoMm { get; set; } = 80;
     }
 }

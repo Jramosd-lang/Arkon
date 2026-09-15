@@ -155,6 +155,77 @@
                 Cerrar
             </button>
         </div>
+
+        @* ─── Ticket térmico (impresora de recibo 80mm/58mm) — oculto en app, visible al imprimir ─── *@
+        <div id="factura-ticket" class="tkn" style="width:@(Math.Max(TicketAnchoMm - 6, 40))mm;">
+            <div class="tkn-hdr">
+                <p class="tkn-emp">@(Empresa?.Nombre ?? "Arkon ONE")</p>
+                @if (!string.IsNullOrEmpty(Empresa?.Nit))
+                { <p class="tkn-sub">NIT @Empresa.Nit</p> }
+                @if (Sede is not null)
+                {
+                    <p class="tkn-sub">@Sede.Nombre@(Sede.Direccion is not null ? " — " + Sede.Direccion.Linea1 : "")</p>
+                    @if (Sede.Direccion?.Ciudad is not null)
+                    { <p class="tkn-sub">@Sede.Direccion.Ciudad.Nombre</p> }
+                }
+                else if (!string.IsNullOrEmpty(Empresa?.Direccion))
+                {
+                    <p class="tkn-sub">@Empresa.Direccion@(!string.IsNullOrEmpty(Empresa.Ciudad) ? " — " + Empresa.Ciudad : "")</p>
+                }
+                @if (!string.IsNullOrEmpty(Empresa?.Telefono))
+                { <p class="tkn-sub">Tel: @Empresa.Telefono</p> }
+            </div>
+
+            <div class="tkn-sep"></div>
+            <p class="tkn-tipo">@(Orden.TipoOrden == "encargo" ? "* ENCARGO *" : "* FACTURA DE VENTA *")</p>
+            <p class="tkn-num">@Orden.Numero</p>
+            <p class="tkn-sub">@Orden.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</p>
+
+            <div class="tkn-sep"></div>
+            <p class="tkn-row"><span class="tkn-lbl">Cliente:</span> @(ClienteMostrar is null ? "Consumidor final" : $"{ClienteMostrar.PrimerNombre} {ClienteMostrar.PrimerApellido}")</p>
+
+            <div class="tkn-sep"></div>
+            @foreach (var item in ItemsOrden)
+            {
+                <p class="tkn-item">
+                    <span>@item.Cantidad x @item.Descripcion</span>
+                    <span class="tkn-amt">$ @((item.SubtotalMonto ?? item.PrecioUnitario * item.Cantidad).ToString("N0"))</span>
+                </p>
+                @if (!string.IsNullOrEmpty(item.Color) || !string.IsNullOrEmpty(item.Talla))
+                {
+                    <p class="tkn-sub" style="padding-left:10px;">@(string.Join(" / ", new[] { item.Color, item.Talla }.Where(s => !string.IsNullOrEmpty(s))))</p>
+                }
+                @if (!string.IsNullOrEmpty(item.Observaciones))
+                {
+                    <p class="tkn-sub" style="padding-left:10px;">@item.Observaciones</p>
+                }
+            }
+
+            <div class="tkn-sep"></div>
+            <p class="tkn-row"><span>Subtotal</span><span class="tkn-amt">$ @((Orden.SubtotalMonto ?? 0m).ToString("N0"))</span></p>
+            @if ((Orden.DescuentoMonto ?? 0) > 0)
+            {
+                <p class="tkn-row"><span>Descuento</span><span class="tkn-amt">- $ @Orden.DescuentoMonto!.Value.ToString("N0")</span></p>
+            }
+            <p class="tkn-row"><span>IVA (@((Orden.IvaPorcentaje ?? 0m).ToString("0"))%)</span><span class="tkn-amt">$ @((Orden.IvaMonto ?? 0m).ToString("N0"))</span></p>
+            <p class="tkn-row tkn-total"><span>TOTAL</span><span class="tkn-amt">$ @((Orden.TotalMonto ?? 0m).ToString("N0"))</span></p>
+            @if ((Orden.AnticipoPagado ?? 0) > 0)
+            {
+                <p class="tkn-row"><span>Anticipo pagado</span><span class="tkn-amt">- $ @Orden.AnticipoPagado!.Value.ToString("N0")</span></p>
+                <p class="tkn-row tkn-total"><span>SALDO</span><span class="tkn-amt">$ @((Orden.TotalMonto ?? 0m) - Orden.AnticipoPagado!.Value).ToString("N0")</span></p>
+            }
+
+            <div class="tkn-sep"></div>
+            @if (!string.IsNullOrEmpty(Orden.MetodoPago))
+            { <p class="tkn-row"><span class="tkn-lbl">Pago:</span> @Orden.MetodoPago</p> }
+            @if (Orden.FechaCompromisoEntrega.HasValue)
+            { <p class="tkn-row"><span class="tkn-lbl">Entrega:</span> @Orden.FechaCompromisoEntrega.Value.ToString("dd/MM/yyyy")</p> }
+
+            <div class="tkn-sep"></div>
+            <p class="tkn-gracias">@(string.IsNullOrWhiteSpace(Empresa?.PieFactura) ? "¡Gracias por su compra!" : Empresa.PieFactura)</p>
+            @if (!string.IsNullOrEmpty(Empresa?.ResolucionFacturacion))
+            { <p class="tkn-sub" style="text-align:center;">@Empresa.ResolucionFacturacion</p> }
+        </div>
     </div>
 }
 
@@ -167,6 +238,8 @@
     [Parameter] public Entidades.Ubicacion? Sede { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnPrint { get; set; }
+    /// <summary>Ancho de papel térmico en mm (80 o 58). Solo afecta al ticket impreso.</summary>
+    [Parameter] public int TicketAnchoMm { get; set; } = 80;
 
     private Entidades.Cliente? ClienteMostrar => ClienteOverride ?? Orden?.Cliente;
 
@@ -222,6 +295,31 @@
     }
     .fmo-btn--print { background:var(--color-primary); border-color:var(--color-primary); color:#fff; }
     .fmo-btn:hover { opacity:.88; }
+
+    /* ─── Ticket térmico ─── */
+    .tkn {
+        display: none;               /* solo se imprime vía arkonPrint.printTicket */
+        font-family: var(--font-family);
+        font-size: 11px;
+        line-height: 1.45;
+        color: #000;
+        background: #fff;
+        padding: 0;
+    }
+    .tkn-hdr { text-align: center; }
+    .tkn-emp { font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+    .tkn-sub { font-size: 10px; color: #333; margin: 1px 0 0; }
+    .tkn-tipo { text-align: center; font-weight: 800; font-size: 12px; margin: 0; }
+    .tkn-num { text-align: center; font-weight: 800; font-family: ui-monospace, "Cascadia Mono", monospace; font-size: 13px; margin: 1px 0 0; }
+    .tkn-sep { border-top: 1px dashed #000; margin: 5px 0; }
+    .tkn-row { display: flex; justify-content: space-between; gap: 6px; margin: 1px 0; }
+    .tkn-row span:first-child { flex: 1; }
+    .tkn-item { display: flex; justify-content: space-between; gap: 6px; margin: 2px 0 0; }
+    .tkn-item span:first-child { flex: 1; }
+    .tkn-amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .tkn-lbl { font-weight: 700; }
+    .tkn-total { font-weight: 800; font-size: 12.5px; margin-top: 3px; }
+    .tkn-gracias { text-align: center; font-weight: 700; margin: 6px 0 0; }
 
     @@media print {
         .fmo-acciones { display:none !important; }

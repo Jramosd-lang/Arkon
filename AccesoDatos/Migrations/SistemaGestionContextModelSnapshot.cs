@@ -505,6 +505,10 @@ namespace AccesoDatos.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("telefono");
 
+                    b.Property<int>("TicketAnchoMm")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("ticket_ancho_mm");
+
                     b.HasKey("Id");
 
                     b.ToTable("configuracion_empresa");

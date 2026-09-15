@@ -533,7 +533,7 @@ public partial class Pedidos
     {
         try
         {
-            await JS.InvokeVoidAsync("arkonPrint.printElementById", "factura-imprimible");
+            await JS.InvokeVoidAsync("arkonPrint.printTicket", "factura-ticket", facturaEmpresa?.TicketAnchoMm ?? 80);
         }
         catch (Exception ex)
         {

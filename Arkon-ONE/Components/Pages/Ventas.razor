@@ -176,7 +176,7 @@
     }
 
     <!-- Modal factura -->
-    <FacturaModal Visible="@mostrarFactura" Orden="@facturaOrden" Empresa="@empresa" OnClose="CerrarFactura" OnPrint="ImprimirFacturaAsync" />
+    <FacturaModal Visible="@mostrarFactura" Orden="@facturaOrden" Empresa="@empresa" TicketAnchoMm="@(empresa?.TicketAnchoMm ?? 80)" OnClose="CerrarFactura" OnPrint="ImprimirFacturaAsync" />
 </div>
 
 </AuthGuard>
@@ -243,15 +243,16 @@
         try
         {
             var impreso = await JS.InvokeAsync<bool>(
-                "arkonPrint.printInPlace",
-                "factura-imprimible");
+                "arkonPrint.printTicket",
+                "factura-ticket",
+                empresa?.TicketAnchoMm ?? 80);
 
             if (!impreso)
-                await JS.InvokeVoidAsync("window.print");
+                await JS.InvokeVoidAsync("arkonPrint.printInPlace", "factura-imprimible");
         }
         catch
         {
-            await JS.InvokeVoidAsync("window.print");
+            await JS.InvokeVoidAsync("arkonPrint.printInPlace", "factura-imprimible");
         }
     }
 

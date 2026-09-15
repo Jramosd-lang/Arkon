@@ -339,7 +339,7 @@
 </div>
 
 @* ─── Modal Factura / Recibo (componente compartido) ─── *@
-<FacturaModal Visible="@mostrarFactura" Orden="@facturaOrden" ClienteOverride="@facturaCliente" Empresa="@facturaEmpresa" Sede="@facturaSede" OnClose="CerrarFactura" OnPrint="ImprimirFactura" />
+    <FacturaModal Visible="@mostrarFactura" Orden="@facturaOrden" ClienteOverride="@facturaCliente" Empresa="@facturaEmpresa" Sede="@facturaSede" TicketAnchoMm="@(facturaEmpresa?.TicketAnchoMm ?? 80)" OnClose="CerrarFactura" OnPrint="ImprimirFactura" />
 
 @* ─── Modal Variant Picker ─── *@
 <SelectorVariante Visible="mostrarVariante"

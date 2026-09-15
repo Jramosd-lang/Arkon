@@ -55,6 +55,11 @@
         <label class="field-label">Pie de Factura</label>
         <RadzenTextBox @bind-Value="empresa.PieFactura" Placeholder="Gracias por su compra. Válido como factura." Style="width:100%; height:var(--height-input);" />
     </div>
+    <div style="margin-bottom:var(--space-3); max-width:240px;">
+        <label class="field-label">Ancho papel ticket (impresora térmica)</label>
+        <RadzenDropDown TValue="int" @bind-Value="empresa.TicketAnchoMm"
+                        Data="@(_anchosTicket)" Style="width:100%; height:var(--height-input);" />
+    </div>
 
     @if (!string.IsNullOrEmpty(mensajeEmpresa))
     {
@@ -75,6 +80,7 @@
     private bool   guardandoEmpresa = false;
     private bool   exitoEmpresa     = false;
     private string mensajeEmpresa   = "";
+    private readonly List<int> _anchosTicket = new() { 80, 58 };
 
     protected override async Task OnInitializedAsync()
     {
