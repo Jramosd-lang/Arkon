@@ -1,0 +1,87 @@
+==========================================================
+ ARKON ONE {{VERSION}} — GUÍA DE INSTALACIÓN
+==========================================================
+
+REQUISITOS
+----------
+- Windows 10 (versión 1809 o superior) o Windows 11, 64 bits.
+- No requiere internet ni conexión a servidores: todo queda
+  guardado en el equipo.
+
+CONTENIDO DE ESTA CARPETA
+-------------------------
+\App\{{MSIX}} .......................... La aplicación.
+\App\Dependencies\x64\ .................. Componentes de Windows
+                                         necesarios la primera vez.
+\Certificado\ArkonONE.cer .............. Certificado que autoriza
+                                         la instalación.
+Instalar.ps1 .......................... Instala todo
+                                         automáticamente (opción
+                                         recomendada).
+LEEME.txt .............................. Esta guía.
+
+OPCIÓN 1 — INSTALACIÓN AUTOMÁTICA (RECOMENDADA)
+-----------------------------------------------
+1. Copia la carpeta completa al PC del cliente.
+2. Haz clic derecho sobre "Instalar.ps1" y elige
+   "Ejecutar con PowerShell".
+3. Si Windows pregunta sobre políticas de ejecución,
+   acepta (el script solo instala la app y su certificado).
+4. Al terminar, busca "Arkon-ONE" en el menú de inicio.
+
+OPCIÓN 2 — INSTALACIÓN MANUAL
+-----------------------------
+1. Doble clic en Certificado\ArkonONE.cer → "Instalar
+   certificado" → "Equipo local" (pedirá permisos de
+   administrador) → colocar en el almacén "Personas de
+   confianza".
+2. Instalar los componentes de App\Dependencies\x64\
+   (doble clic en cada .msix).
+3. Doble clic en App\{{MSIX}} → "Instalar".
+4. Buscar "Arkon-ONE" en el menú de inicio.
+
+BASE DE DATOS EXISTENTE (PASO 4 DEL INSTALADOR)
+-----------------------------------------------
+Al terminar de instalar, el instalador pregunta si hay
+alguna base de datos de Arkon que quieras usar:
+
+- Detecta automáticamente la base de una instalación
+  anterior en ese equipo y los archivos .db que haya
+  junto al instalador (por ejemplo, un respaldo copiado
+  a la carpeta o a un USB).
+- También puedes pegar la ruta de cualquier archivo
+  .db (respaldo manual, copia de seguridad, etc.).
+- Si había datos instalados, se respaldan antes de
+  reemplazarlos (carpeta backups_instalacion dentro de
+  los datos de la app).
+- Si no hay nada, Arkon crea una base nueva vacía.
+- Para indicar otro archivo en otro momento: copia el
+  .db a mano en la carpeta de datos de la app (ver
+  DATOS Y RESPALDOS) y arranca Arkon.
+
+PRIMER ARRANQUE
+---------------
+1. "Crear cuenta": el primer usuario será el administrador.
+2. Configura la sede (nombre y dirección).
+3. Crea tu PIN de 4 dígitos (protege el cierre de caja).
+4. Configuración → Datos de la Empresa: nombre, NIT,
+   dirección, teléfono, símbolo de moneda y pie de factura
+   (aparecen en las facturas impresas).
+
+DATOS Y RESPALDOS
+-----------------
+- Toda la información queda guardada EN EL EQUIPO
+  (base de datos local), sin servidores ni internet.
+- La aplicación genera un respaldo automático diario
+  (conserva los últimos 30) en la carpeta de datos de la
+  app, dentro de la carpeta backups_auto.
+- En Configuración puedes generar respaldos manuales,
+  restaurar desde uno y exportar los datos a Excel (CSV).
+- Recomendación: copia la carpeta de respaldos a un USB o
+  a la nube con frecuencia.
+
+DESINSTALAR
+-----------
+Configuración de Windows → Aplicaciones → Arkon-ONE →
+Desinstalar. La base de datos no se borra automáticamente.
+==========================================================

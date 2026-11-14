@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
     <PropertyGroup>
 		<MauiVersion>10.0.0</MauiVersion>
@@ -34,10 +34,10 @@
         <ApplicationTitle>Arkon-ONE</ApplicationTitle>
 
         <!-- App Identifier -->
-        <ApplicationId>com.companyname.arkonone</ApplicationId>
+        <ApplicationId>co.com.david.arkone</ApplicationId>
 
         <!-- Versions -->
-        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationDisplayVersion>1.2.0</ApplicationDisplayVersion>
         <ApplicationVersion>1</ApplicationVersion>
 
         <!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
@@ -50,7 +50,7 @@
         <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
         <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
         <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
-        <PackageCertificateThumbprint>E499C919C30D87FA2BC6CF31777C56D6252198CD</PackageCertificateThumbprint>
+        <PackageCertificateThumbprint>8AC8EE16C087FBAEE3044F7BADB14B84947701D7</PackageCertificateThumbprint>
         <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
         <AppxAutoIncrementPackageRevision>True</AppxAutoIncrementPackageRevision>
         <AppxSymbolPackageEnabled>False</AppxSymbolPackageEnabled>
@@ -90,6 +90,7 @@
         <PackageReference Include="SQLitePCLRaw.provider.internal" Version="3.0.0" />
         <!-- Override transitive System.Linq.Dynamic.Core: 1.3.7 tiene vuln GHSA-4cv2-4hjh-77rx -->
         <PackageReference Include="System.Linq.Dynamic.Core" Version="1.7.2" />
+        <PackageReference Include="SkiaSharp" Version="4.154.0" />
     </ItemGroup>
 
     <ItemGroup>
