@@ -26,6 +26,20 @@ window.arkonKeys = {
         }
     },
 
+    openPalette: function () {
+        if (this._palette) this._palette.invokeMethodAsync('Toggle');
+    },
+
+    // Foco al primer campo editable dentro de un contenedor (modales de formulario)
+    focusFirstIn: function (containerId) {
+        var root = document.getElementById(containerId);
+        if (!root) return;
+        var fields = root.querySelectorAll('input:not([type="hidden"]):not([readonly]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
+        if (fields.length) { fields[0].focus(); if (fields[0].select) fields[0].select(); return; }
+        var btns = root.querySelectorAll('button:not([disabled])');
+        if (btns.length) btns[0].focus();
+    },
+
     _ensure: function () {
         if (this._bound) return;
         this._bound = true;

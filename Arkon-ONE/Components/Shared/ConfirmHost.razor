@@ -5,15 +5,17 @@
 @implements IDisposable
 @if (Confirmacion.Visible)
 {
-    <div class="cm-overlay" @onkeydown="OnKeyDown">
-        <div class="cm-card modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-host-title" aria-describedby="confirm-host-message" @onclick:stopPropagation="true">
+    <div class="cm-overlay">
+        @* No usar la clase global `modal`: Bootstrap la define como display:none,
+           dejando visible únicamente el fondo oscuro. *@
+        <div class="cm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-host-title" aria-describedby="confirm-host-message">
             <p id="confirm-host-title" class="cm-title">@Confirmacion.Titulo</p>
             @if (!string.IsNullOrEmpty(Confirmacion.Mensaje))
             {
                 <p id="confirm-host-message" class="cm-msg">@Confirmacion.Mensaje</p>
             }
             <div class="cm-actions">
-                <button type="button" class="cm-btn cm-btn--cancel" @onclick="() => Confirmacion.Responder(false)">Cancelar</button>
+                <button type="button" class="cm-btn cm-btn--cancel" @onclick="() => Confirmacion.Responder(false)">@Confirmacion.TextoCancelar</button>
                 <button type="button" class="cm-btn cm-btn--confirm" @onclick="() => Confirmacion.Responder(true)">@Confirmacion.TextoConfirmar</button>
             </div>
         </div>
@@ -29,19 +31,7 @@
     private void OnSolicitud()
     {
         try { _ = InvokeAsync(StateHasChanged); }
-        catch (Exception ex) { Console.Error.WriteLine($"[ConfirmHost] {ex}"); }
-    }
-
-    private void OnKeyDown(KeyboardEventArgs args)
-    {
-        try
-        {
-            if (args.Key == "Escape")
-                Confirmacion.Responder(false);
-            else if (args.Key == "Enter")
-                Confirmacion.Responder(true);
-        }
-        catch (Exception ex) { Console.Error.WriteLine($"[ConfirmHost] {ex}"); }
+        catch (Exception ex) { CrashLogger.Registrar("[ConfirmHost]", ex); }
     }
 
     public void Dispose()
@@ -55,7 +45,7 @@
         position: fixed; inset: 0;
         background: rgba(0,0,0,.45);
         display: flex; align-items: center; justify-content: center;
-        z-index: 9999; padding: var(--space-4);
+        z-index: 13000; padding: var(--space-4);
     }
     .cm-card {
         background: var(--color-surface);
@@ -78,5 +68,5 @@
     .cm-btn:hover { opacity: .85; }
     .cm-btn:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
     .cm-btn--cancel  { background: var(--color-bg); color: var(--color-text-secondary); border: 1px solid var(--color-border); }
-    .cm-btn--confirm { background: var(--color-danger); color: #fff; }
+    .cm-btn--confirm { background: var(--color-danger-text); color: #fff; }
 </style>

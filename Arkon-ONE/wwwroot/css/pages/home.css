@@ -40,7 +40,7 @@
     /* Badges órdenes recientes */
     .badge-sm { font-size:var(--font-size-xs); padding:1px 6px; border-radius:9999px; font-weight:700; text-transform:uppercase; }
     .badge-sm-pend { background:#fef3c7; color:#92400e; }
-    .badge-sm-proc { background:#b2ebff; color:var(--color-primary); }
+    .badge-sm-proc { background:#b2ebff; color:var(--color-primary-ink); }
     .badge-sm-done { background:#dcfce7; color:#15803d; }
     .badge-sm-other { background:var(--color-bg); color:var(--color-text-secondary); }
 

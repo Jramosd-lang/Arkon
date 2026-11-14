@@ -1,4 +1,4 @@
-﻿@page "/inventario/crear"
+@page "/inventario/crear"
 @inject IProductoService ProductoService
 @inject ICategoriaService CategoriaService
 @inject NavigationManager NavigationManager
@@ -13,9 +13,9 @@
 
         <div class="cp-card">
             <h1 class="cp-title">Nuevo producto</h1>
-            <p class="cp-sub">Completa los datos bÃ¡sicos y agrega tallas y colores para generar variantes automÃ¡ticamente.</p>
+            <p class="cp-sub">Completa los datos básicos y agrega tallas y colores para generar variantes automáticamente.</p>
 
-            @* â”€â”€â”€ Datos bÃ¡sicos â”€â”€â”€ *@
+            @* ─── Datos básicos ─── *@
             <div class="cp-section cp-grid-2">
                 <div>
                     <label class="cp-label">Nombre *</label>
@@ -23,7 +23,7 @@
                                    Style="width:100%; height:var(--height-input);" />
                 </div>
                 <div>
-                    <label class="cp-label">CategorÃ­a *</label>
+                    <label class="cp-label">Categoría *</label>
                     <RadzenDropDown TValue="int"
                                     @bind-Value="categoriaId"
                                     Data="@categorias"
@@ -35,19 +35,19 @@
             </div>
 
             <div class="cp-section">
-                <label class="cp-label">DescripciÃ³n</label>
-                <RadzenTextArea @bind-Value="descripcion" Placeholder="DescripciÃ³n breve del producto..." Rows="2"
+                <label class="cp-label">Descripción</label>
+                <RadzenTextArea @bind-Value="descripcion" Placeholder="Descripción breve del producto..." Rows="2"
                                 Style="width:100%; resize:vertical;" />
             </div>
 
             <div class="cp-section cp-grid-2">
                 <div>
-                    <label class="cp-label">Precio base $</label>
+                    <label class="cp-label">Precio de venta (al público) $ *</label>
                     <RadzenNumeric TValue="decimal" @bind-Value="precioBase" Min="0" Step="1000"
                                    Style="width:100%; height:var(--height-input);" />
                 </div>
                 <div>
-                    <label class="cp-label">Costo estimado $</label>
+                    <label class="cp-label">Costo estimado (lo que te cuesta) $</label>
                     <RadzenNumeric TValue="decimal" @bind-Value="costoEstimado" Min="0" Step="1000"
                                    Style="width:100%; height:var(--height-input);" />
                 </div>
@@ -71,12 +71,12 @@
 
             <hr class="cp-divider" />
 
-            @* â”€â”€â”€ Tallas â”€â”€â”€ *@
+            @* ─── Tallas ─── *@
             <div class="cp-section">
                 <label class="cp-label">Tallas disponibles</label>
                 <div class="tag-input-wrap">
                     <RadzenTextBox @bind-Value="nuevaTalla"
-                                   Placeholder="Ej: S, M, L, XL, 36, 38â€¦"
+                                   Placeholder="Ej: S, M, L, XL, 36, 38…"
                                    Style="flex:1; height:var(--height-input);"
                                    @onkeydown="OnTallaKeyDown" />
                     <RadzenButton Text="Agregar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
@@ -89,23 +89,23 @@
                         {
                             <span class="tag-item">
                                 @t
-                                <button @onclick="() => QuitarTalla(t)" title="Quitar">Ã—</button>
+                                <button @onclick="() => QuitarTalla(t)" title="Quitar">×</button>
                             </span>
                         }
                     </div>
                 }
                 else
                 {
-                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin-top:var(--space-1);">Sin tallas â€” se crearÃ¡ variante estÃ¡ndar.</p>
+                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin-top:var(--space-1);">Sin tallas — se creará variante estándar.</p>
                 }
             </div>
 
-            @* â”€â”€â”€ Colores â”€â”€â”€ *@
+            @* ─── Colores ─── *@
             <div class="cp-section">
                 <label class="cp-label">Colores disponibles</label>
                 <div class="tag-input-wrap">
                     <RadzenTextBox @bind-Value="nuevoColor"
-                                   Placeholder="Ej: Blanco, Azul MetÃ¡lico, Negroâ€¦"
+                                   Placeholder="Ej: Blanco, Azul Metálico, Negro…"
                                    Style="flex:1; height:var(--height-input);"
                                    @onkeydown="OnColorKeyDown" />
                     <RadzenButton Text="Agregar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
@@ -118,14 +118,14 @@
                         {
                             <span class="tag-item tag-item-color">
                                 @c
-                                <button @onclick="() => QuitarColor(c)" title="Quitar">Ã—</button>
+                                <button @onclick="() => QuitarColor(c)" title="Quitar">×</button>
                             </span>
                         }
                     </div>
                 }
                 else
                 {
-                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin-top:var(--space-1);">Sin colores â€” se crearÃ¡ variante estÃ¡ndar.</p>
+                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin-top:var(--space-1);">Sin colores — se creará variante estándar.</p>
                 }
             </div>
 
@@ -134,10 +134,10 @@
             {
                 <div style="padding:var(--space-3); background:var(--color-bg); border-radius:var(--radius-sm); margin-bottom:var(--space-4); border:1px dashed var(--color-border);">
                     <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0 0 var(--space-1);">
-                        Se crearÃ¡n @(tallas.Count * colores.Count) variantes
+                        Se crearán @(tallas.Count * colores.Count) variantes
                     </p>
                     <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">
-                        @tallas.Count talla(s) Ã— @colores.Count color(es) Â· SKU: <strong>CAT-XXX-{talla}-{color}</strong>
+                        @tallas.Count talla(s) × @colores.Count color(es) · SKU: <strong>CAT-XXX-{talla}-{color}</strong>
                     </p>
                 </div>
             }
@@ -150,7 +150,7 @@
             <div class="cp-footer">
                 <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light"
                               Click="@(() => NavigationManager.NavigateTo("/inventario"))" />
-                <RadzenButton Text="@(guardando ? "Guardandoâ€¦" : "Crear producto")"
+                <RadzenButton Text="@(guardando ? "Guardando…" : "Crear producto")"
                               ButtonStyle="ButtonStyle.Primary"
                               Click="GuardarAsync"
                               Disabled="@guardando" />

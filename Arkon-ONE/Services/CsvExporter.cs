@@ -1,13 +1,16 @@
 namespace Arkon_ONE.Services
 {
     /// <summary>
-    /// Exportación CSV centralizada: un solo lugar para escaping, formato numérico
-    /// invariante (evita el choque del separador decimal es-CO con las comas del CSV)
-    /// y escritura en la carpeta de exportaciones.
+    /// Exportación CSV centralizada: un solo lugar para escaping y formato.
+    /// Usa separador ";" y decimal "," (es-CO): es el formato que Excel en
+    /// español de Colombia abre correctamente por defecto. Con separador "," +
+    /// punto decimal las columnas salían pegadas y los números rotos.
     /// </summary>
     public static class CsvExporter
     {
-        private static readonly System.Globalization.CultureInfo _cultura = System.Globalization.CultureInfo.InvariantCulture;
+        private static readonly System.Globalization.CultureInfo _cultura = new("es-CO");
+
+        private const string Separador = ";";
 
         public static string Escapar(string? valor)
             => valor is null ? "" : "\"" + valor.Replace("\"", "\"\"") + "\"";
@@ -19,23 +22,21 @@ namespace Arkon_ONE.Services
         public static string FechaCorta(DateTime valor) => valor.ToString("yyyy-MM-dd", _cultura);
 
         /// <summary>
-        /// Escribe el CSV en {AppData}/exports y devuelve la ruta completa.
+        /// Construye el contenido CSV completo (encabezados + filas) para entregarlo
+        /// al diálogo de guardado (ServicioArchivos).
         /// </summary>
-        public static async Task<string> GuardarAsync(
-            string nombreBase,
+        public static string ConstruirCsv(
             IEnumerable<string> encabezados,
             IEnumerable<IEnumerable<string>> filas)
         {
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine(string.Join(",", encabezados.Select(Escapar)));
+            sb.AppendLine(string.Join(Separador, encabezados.Select(Escapar)));
             foreach (var fila in filas)
-                sb.AppendLine(string.Join(",", fila.Select(Escapar)));
-
-            var dir = Path.Combine(FileSystem.AppDataDirectory, "exports");
-            Directory.CreateDirectory(dir);
-            var ruta = Path.Combine(dir, $"{nombreBase}_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
-            await File.WriteAllTextAsync(ruta, sb.ToString(), System.Text.Encoding.UTF8);
-            return ruta;
+                sb.AppendLine(string.Join(Separador, fila.Select(Escapar)));
+            return sb.ToString();
         }
+
+        public static async Task EscribirFilaAsync(StreamWriter escritor, IEnumerable<string> fila)
+            => await escritor.WriteLineAsync(string.Join(Separador, fila.Select(Escapar)));
     }
 }

@@ -1,6 +1,11 @@
 @page "/clientes"
 @inject IClienteService ClienteService
 @inject IOrdenTrabajoService OrdenTrabajoService
+@inject ServicioValidacion Validacion
+@inject ServicioNotificacion Notificacion
+@inject ServicioConfirmacion Confirmacion
+@inject LogicaNegocio.Servicios.GlobalState GlobalState
+@inject ILogService LogService
 
 <AuthGuard Seccion="clientes">
 <div class="cli-body">
@@ -13,91 +18,123 @@
             <h1 class="cli-h1">Gestión de Clientes</h1>
             <p class="cli-sub">Administra la base de datos de clientes de tu empresa.</p>
         </div>
-        <RadzenButton Text="+ Añadir Cliente" Click="@(() => mostrarFormCliente = !mostrarFormCliente)" />
+        @if (GlobalState.PuedeCrear("clientes"))
+        {
+            <RadzenButton Text="+ Añadir Cliente" Click="@(() => mostrarFormCliente = !mostrarFormCliente)" />
+        }
     </div>
+
+    <!-- Formulario en modal reutilizable -->
+    <FormModal Abierto="mostrarFormCliente" Titulo="@TituloForm" OnCerrar="CancelarFormCliente"
+               AnchoMax="680" PermitirCierre="@(!guardandoCliente)">
+        <ChildContent>
+        <p class="cli-form-title">@TituloForm</p>
+        <div class="cli-form-grid">
+            <div>
+                <label class="cli-field-label" for="cli-nombre">Primer Nombre *</label>
+                <RadzenTextBox @bind-Value="nuevoCliente.PrimerNombre" Name="cli-nombre" Placeholder="Juan" Style="width:100%;" />
+            </div>
+            <div>
+                <label class="cli-field-label" for="cli-nombre2">Segundo Nombre</label>
+                <RadzenTextBox @bind-Value="nuevoCliente.SegundoNombre" Name="cli-nombre2" Placeholder="Carlos" Style="width:100%;" />
+            </div>
+            <div>
+                <label class="cli-field-label" for="cli-apellido">Primer Apellido *</label>
+                <RadzenTextBox @bind-Value="nuevoCliente.PrimerApellido" Name="cli-apellido" Placeholder="Pérez" Style="width:100%;" />
+            </div>
+            <div>
+                <label class="cli-field-label" for="cli-apellido2">Segundo Apellido</label>
+                <RadzenTextBox @bind-Value="nuevoCliente.SegundoApellido" Name="cli-apellido2" Placeholder="Gómez" Style="width:100%;" />
+            </div>
+            <div>
+                <label class="cli-field-label">Tipo Cliente</label>
+                <RadzenSelectBar @bind-Value="nuevoCliente.TipoCliente" TValue="string" Style="width:100%;">
+                    <Items>
+                        <RadzenSelectBarItem Text="Individual" Value='"individual"' />
+                        <RadzenSelectBarItem Text="Empresa" Value='"empresa"' />
+                    </Items>
+                </RadzenSelectBar>
+            </div>
+            <div>
+                <label class="cli-field-label" for="cli-tipo-id">Tipo de documento</label>
+                <RadzenDropDown TValue="string" @bind-Value="nuevoCliente.TipoIdentificacion"
+                                Data="@TiposIdentificacion" Name="cli-tipo-id" Style="width:100%;" />
+            </div>
+            <div>
+                <label class="cli-field-label" for="cli-num-id">Número de identificación (RUI)</label>
+                <RadzenTextBox @bind-Value="nuevoCliente.NumeroIdentificacion" Name="cli-num-id" Placeholder="Ej: 1234567890" Style="width:100%;" />
+            </div>
+            <div>
+                <label class="cli-field-label" for="cli-fiscal">Identificación fiscal (NIT)</label>
+                <RadzenTextBox @bind-Value="nuevoCliente.IdentificacionFiscal" Name="cli-fiscal" Placeholder="Opcional" Style="width:100%;" />
+            </div>
+            @if (editandoId == 0)
+            {
+                <div style="grid-column:1/-1; display:flex; gap:var(--space-2); align-items:flex-start;">
+                    <RadzenCheckBox @bind-Value="aceptaTratamientoDatos" TValue="bool" Name="cli-autorizacion" />
+                    <label for="cli-autorizacion" style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">
+                        Autorizo el tratamiento de mis datos para la gestión comercial y contractual, conforme a la política de privacidad.
+                    </label>
+                </div>
+            }
+            <div>
+                <label class="cli-field-label" for="cli-correo">Correo *</label>
+                <RadzenTextBox @bind-Value="nuevoCliente.Correo" Name="cli-correo" Placeholder="correo@empresa.com" Style="width:100%;" />
+            </div>
+            <div>
+                <label class="cli-field-label" for="cli-telefono">Teléfono *</label>
+                <RadzenTextBox @bind-Value="nuevoCliente.Telefono" Name="cli-telefono"
+                               Placeholder="+57 300 0000000"
+                               Change="@(_ => ValidarTelefonoActual())"
+                               Style="width:100%;" />
+                @if (!string.IsNullOrEmpty(mensajeTelefono))
+                {
+                    <p style="font-size:var(--font-size-xs); margin:3px 0 0; color:@(telefonoValido ? "var(--color-success-text)" : "var(--color-warning-text)");" role="status">
+                        @mensajeTelefono
+                    </p>
+                }
+                <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:2px 0 0;">
+                    Formato colombiano: 10 dígitos que inician con 3 (ej: 3001234567).
+                </p>
+            </div>
+            <div>
+                <label class="cli-field-label" for="cli-comercial">Nombre Comercial</label>
+                <RadzenTextBox @bind-Value="nuevoCliente.NombreComercial" Name="cli-comercial" Placeholder="Mi Empresa S.A." Style="width:100%;" />
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <p class="cli-error" role="alert">@mensajeError</p>
+        }
+        </ChildContent>
+        <Footer>
+            <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="@CancelarFormCliente" Disabled="@guardandoCliente" />
+            <RadzenButton Text="@TextoBotonGuardar" Click="@GuardarClienteAsync" Disabled="@guardandoCliente" />
+        </Footer>
+    </FormModal>
 
     @if (cargando)
     {
-        <p style="color:var(--color-text-secondary);">Cargando clientes...</p>
+        <p style="color:var(--color-text-secondary);" role="status">Cargando clientes…</p>
     }
     else
     {
-        <!-- Formulario -->
-        @if (mostrarFormCliente)
-        {
-            <div class="cli-form">
-                <p class="cli-form-title">@TituloForm</p>
-                <div class="cli-form-grid">
-                    <div>
-                        <label class="cli-field-label">Primer Nombre *</label>
-                        <RadzenTextBox @bind-Value="nuevoCliente.PrimerNombre" Placeholder="Juan" Style="width:100%;" />
-                    </div>
-                    <div>
-                        <label class="cli-field-label">Primer Apellido *</label>
-                        <RadzenTextBox @bind-Value="nuevoCliente.PrimerApellido" Placeholder="Pérez" Style="width:100%;" />
-                    </div>
-                    <div>
-                        <label class="cli-field-label">Tipo Cliente</label>
-                        <RadzenSelectBar @bind-Value="nuevoCliente.TipoCliente" TValue="string" Style="width:100%;">
-                            <Items>
-                                <RadzenSelectBarItem Text="Individual" Value='"individual"' />
-                                <RadzenSelectBarItem Text="Empresa" Value='"empresa"' />
-                            </Items>
-                        </RadzenSelectBar>
-                    </div>
-                    <div>
-                        <label class="cli-field-label">Correo *</label>
-                        <RadzenTextBox @bind-Value="nuevoCliente.Correo" Placeholder="correo@empresa.com" Style="width:100%;" />
-                    </div>
-                    <div>
-                        <label class="cli-field-label">Teléfono *</label>
-                        <RadzenTextBox @bind-Value="nuevoCliente.Telefono"
-                                       Placeholder="+57 300 0000000"
-                                       Change="@(_ => ValidarTelefonoActual())"
-                                       Style="width:100%;" />
-                        @if (!string.IsNullOrEmpty(mensajeTelefono))
-                        {
-                            <p style="font-size:var(--font-size-xs); margin:3px 0 0; color:@(telefonoValido ? "var(--color-success)" : "var(--color-warning)");">
-                                @mensajeTelefono
-                            </p>
-                        }
-                        <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:2px 0 0;">
-                            Formato colombiano: 10 dígitos que inician con 3 (ej: 3001234567).
-                            <!-- TODO: validación por WhatsApp en versión futura -->
-                        </p>
-                    </div>
-                    <div>
-                        <label class="cli-field-label">Nombre Comercial</label>
-                        <RadzenTextBox @bind-Value="nuevoCliente.NombreComercial" Placeholder="Mi Empresa S.A." Style="width:100%;" />
-                    </div>
-                </div>
-                @if (!string.IsNullOrEmpty(mensajeError))
-                {
-                    <p class="cli-error">@mensajeError</p>
-                }
-                <div class="cli-form-footer">
-                    <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="@CancelarFormCliente" />
-                    <RadzenButton Text="@TextoBotonGuardar" Click="@GuardarClienteAsync" />
-                </div>
-            </div>
-        }
-
         <!-- Filtros -->
         <div class="cli-filters">
             <span class="cli-filter-label">Filtrar por:</span>
-            <RadzenDropDown @bind-Value="filtroEstado" Change="@(_ => FiltrarClientes())"
-                            Data="@estadosOpciones" TextProperty="Label" ValueProperty="Value"
+            <RadzenDropDown @bind-Value="filtroEstado" Change="@(_ => CambiarFiltroAsync())"
+                            Data="@EstadosDisponibles" TextProperty="Label" ValueProperty="Value"
                             Style="width:160px;" />
             <div class="cli-search">
                 <RadzenTextBox @bind-Value="terminoBusqueda" Change="@(_ => FiltrarClientes())"
                                Placeholder="Buscar por nombre, correo o teléfono..."
-                               Style="width:280px;" />
+                               Style="width:280px;" aria-label="Buscar cliente por nombre, correo o teléfono" />
             </div>
         </div>
 
         <!-- Tabla Radzen -->
         <div class="cli-tbl-wrap">
-            <RadzenDataGrid TItem="Cliente" Data="@clientesFiltrados"
+            <RadzenDataGrid TItem="Cliente" Data="@clientesFiltrados" Count="@totalClientes" LoadData="@CargarPaginaClientesAsync"
                             AllowPaging="true" PageSize="10"
                             AllowSorting="true"
                             PagerHorizontalAlign="HorizontalAlign.Right"
@@ -157,9 +194,14 @@
                             <button class="cli-act-btn view" title="Ver detalle" @onclick="() => VerClienteAsync(c)">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
+                            @if (GlobalState.PuedeEditar("clientes"))
+                            {
                             <button class="cli-act-btn edit" title="Editar" @onclick="() => EditarCliente(c)">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                             </button>
+                            }
+                            @if (GlobalState.PuedeEliminar("clientes"))
+                            {
                             <button class="cli-act-btn @(c.Estado == Estado.Activo ? "del" : "edit")" title="@(c.Estado == Estado.Activo ? "Desactivar" : "Activar")" @onclick="() => ToggleEstadoAsync(c)">
                                 @if (c.Estado == Estado.Activo)
                                 {
@@ -170,6 +212,7 @@
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                                 }
                             </button>
+                            }
                         </Template>
                     </RadzenDataGridColumn>
                 </Columns>
@@ -186,7 +229,7 @@
     @if (clienteDetalle is not null)
     {
         <div class="cli-overlay" @onclick="CerrarDetalle">
-            <div class="cli-modal" @onclick:stopPropagation="true">
+            <div class="cli-modal" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-label="Detalle del cliente">
                 <div class="cli-modal-head">
                     <div>
                         <p class="cli-modal-bc">Cliente #CLI-@clienteDetalle.Id.ToString("D3")</p>
@@ -228,7 +271,7 @@
                         </div>
                         <div class="cli-mini">
                             <p class="cli-mini-lbl">Facturado</p>
-                            <p class="cli-mini-val">$ @ordenesCliente.Sum(o => o.TotalMonto ?? 0).ToString("N0")</p>
+                            <p class="cli-mini-val">@Moneda.MontoSinDecimales(ordenesCliente.Sum(o => o.TotalMonto ?? 0))</p>
                         </div>
                         <div class="cli-mini">
                             <p class="cli-mini-lbl">Pendientes</p>
@@ -249,10 +292,10 @@
                                 <div class="cli-hist-row">
                                     <div>
                                         <p class="cli-hist-num">@o.Numero</p>
-                                        <p class="cli-hist-sub">@o.FechaCreacion.ToString("dd MMM yyyy") · @o.TipoOrden</p>
+                                        <p class="cli-hist-sub">@Moneda.FechaLarga(o.FechaCreacion) · @o.TipoOrden</p>
                                     </div>
                                     <div style="text-align:right;">
-                                        <p class="cli-hist-total">$ @(o.TotalMonto?.ToString("N2") ?? "0.00")</p>
+                                        <p class="cli-hist-total">@(o.TotalMonto is null ? "—" : Moneda.Monto(o.TotalMonto.Value))</p>
                                         <p class="cli-hist-est">@o.Estado</p>
                                     </div>
                                 </div>

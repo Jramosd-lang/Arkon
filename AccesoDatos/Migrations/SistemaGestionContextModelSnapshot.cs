@@ -234,6 +234,14 @@ namespace AccesoDatos.Migrations
                             CodigoCorto = "3X",
                             Nombre = "XXXL",
                             Orden = 7
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Activo = true,
+                            CodigoCorto = "NA",
+                            Nombre = "No aplica",
+                            Orden = 8
                         });
                 });
 
@@ -297,6 +305,10 @@ namespace AccesoDatos.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("id");
 
+                    b.Property<bool>("BloqueadoComercial")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("bloqueado_comercial");
+
                     b.Property<string>("Correo")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -315,13 +327,48 @@ namespace AccesoDatos.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("estado");
 
+                    b.Property<string>("EstadoTratamiento")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("estado_tratamiento");
+
                     b.Property<DateTime>("FechaAfiliacion")
                         .HasColumnType("TEXT")
                         .HasColumnName("fecha_afiliacion");
 
+                    b.Property<DateTime?>("FechaAutorizacionDatos")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_autorizacion_datos");
+
+                    b.Property<DateTime?>("FechaInactivacion")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_inactivacion");
+
+                    b.Property<DateTime?>("FechaRevisionRetencion")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_revision_retencion");
+
+                    b.Property<DateTime?>("FechaSolicitudSupresion")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_solicitud_supresion");
+
+                    b.Property<DateTime?>("FechaUltimaOperacion")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_ultima_operacion");
+
                     b.Property<string>("IdentificacionFiscal")
                         .HasColumnType("TEXT")
                         .HasColumnName("identificacion_fiscal");
+
+                    b.Property<int?>("InactivadoPorUsuarioId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("inactivado_por_usuario_id");
+
+                    b.Property<string>("MotivoInactivacion")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("motivo_inactivacion");
 
                     b.Property<string>("NombreComercial")
                         .HasColumnType("TEXT")
@@ -376,6 +423,12 @@ namespace AccesoDatos.Migrations
                         .HasColumnName("tipo_referencia");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Correo");
+
+                    b.HasIndex("Telefono");
+
+                    b.HasIndex("Estado", "PrimerApellido", "PrimerNombre");
 
                     b.ToTable("clientes");
                 });
@@ -439,6 +492,47 @@ namespace AccesoDatos.Migrations
                     b.ToTable("colores_productos");
                 });
 
+            modelBuilder.Entity("Entidades.CompraInsumo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("cantidad");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha");
+
+                    b.Property<int>("InsumoId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("insumo_id");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("observaciones");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("precio_unitario");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fecha");
+
+                    b.HasIndex("InsumoId");
+
+                    b.ToTable("compras_insumos");
+                });
+
             modelBuilder.Entity("Entidades.ConfiguracionEmpresa", b =>
                 {
                     b.Property<int>("Id")
@@ -494,6 +588,12 @@ namespace AccesoDatos.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT")
                         .HasColumnName("resolucion_facturacion");
+
+                    b.Property<string>("SimboloMoneda")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("simbolo_moneda");
 
                     b.Property<string>("SitioWeb")
                         .HasMaxLength(500)
@@ -620,9 +720,41 @@ namespace AccesoDatos.Migrations
 
                     b.HasIndex("UbicacionId");
 
-                    b.HasIndex("VarianteId");
+                    b.HasIndex("VarianteId", "UbicacionId");
 
                     b.ToTable("existencias_inventario");
+                });
+
+            modelBuilder.Entity("Entidades.Insumo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("activo");
+
+                    b.Property<DateTime>("FechaRegistro")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_registro");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("Unidad")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("unidad");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("insumos");
                 });
 
             modelBuilder.Entity("Entidades.ItemOrdenCompra", b =>
@@ -695,6 +827,10 @@ namespace AccesoDatos.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("descuento_monto");
 
+                    b.Property<bool>("EsServicio")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("es_servicio");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -741,6 +877,47 @@ namespace AccesoDatos.Migrations
                     b.HasIndex("OrdenTrabajoId");
 
                     b.ToTable("items_orden_trabajo");
+                });
+
+            modelBuilder.Entity("Entidades.LogEvento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Categoria")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("categoria");
+
+                    b.Property<string>("Detalle")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("detalle");
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_hora");
+
+                    b.Property<string>("Mensaje")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("mensaje");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FechaHora");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("log_eventos");
                 });
 
             modelBuilder.Entity("Entidades.MovimientoInventario", b =>
@@ -878,6 +1055,11 @@ namespace AccesoDatos.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("anticipo_pagado");
 
+                    b.Property<string>("ClaveOperacion")
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("clave_operacion");
+
                     b.Property<int?>("ClienteId")
                         .HasColumnType("INTEGER")
                         .HasColumnName("cliente_id");
@@ -953,12 +1135,19 @@ namespace AccesoDatos.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClaveOperacion")
+                        .IsUnique();
+
                     b.HasIndex("ClienteId");
+
+                    b.HasIndex("FechaCreacion");
 
                     b.HasIndex("Numero")
                         .IsUnique();
 
                     b.HasIndex("UsuarioId");
+
+                    b.HasIndex("TipoOrden", "Estado", "FechaCreacion");
 
                     b.ToTable("ordenes_trabajo");
                 });
@@ -998,6 +1187,8 @@ namespace AccesoDatos.Migrations
                         .HasColumnName("usuario_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Fecha");
 
                     b.HasIndex("UsuarioId");
 
@@ -1524,6 +1715,39 @@ namespace AccesoDatos.Migrations
                     b.ToTable("proveedores_direcciones");
                 });
 
+            modelBuilder.Entity("Entidades.ProveedorProducto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("FechaRegistro")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_registro");
+
+                    b.Property<decimal?>("PrecioAcordado")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("precio_acordado");
+
+                    b.Property<int>("ProveedorId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("proveedor_id");
+
+                    b.Property<int>("VarianteProductoId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("variante_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VarianteProductoId");
+
+                    b.HasIndex("ProveedorId", "VarianteProductoId")
+                        .IsUnique();
+
+                    b.ToTable("proveedores_productos");
+                });
+
             modelBuilder.Entity("Entidades.RecepcionCompra", b =>
                 {
                     b.Property<int>("Id")
@@ -1566,6 +1790,102 @@ namespace AccesoDatos.Migrations
                     b.HasIndex("UsuarioId");
 
                     b.ToTable("recepciones_compra");
+                });
+
+            modelBuilder.Entity("Entidades.ReporteDiarioCaja", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<int>("CantidadOrdenes")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("cantidad_ordenes");
+
+                    b.Property<string>("CerradoPor")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cerrado_por");
+
+                    b.Property<string>("DesgloseJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("desglose_json");
+
+                    b.Property<decimal>("DineroEsperadoEnCaja")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("dinero_esperado_caja");
+
+                    b.Property<decimal>("DineroEsperadoNoEfectivo")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("dinero_esperado_no_efectivo");
+
+                    b.Property<string>("Fecha")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fecha_creacion");
+
+                    b.Property<string>("HoraCierre")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("hora_cierre");
+
+                    b.Property<string>("IncidentesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("incidentes_json");
+
+                    b.Property<string>("NombreEmpresa")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("nombre_empresa");
+
+                    b.Property<string>("Observaciones")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("observaciones");
+
+                    b.Property<string>("ProductosVendidosJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("productos_vendidos_json");
+
+                    b.Property<decimal>("SaldoApertura")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("saldo_apertura");
+
+                    b.Property<decimal>("TotalDiario")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("total_diario");
+
+                    b.Property<decimal>("TotalEfectivo")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("total_efectivo");
+
+                    b.Property<decimal>("TotalOtros")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("total_otros");
+
+                    b.Property<decimal>("TotalTarjeta")
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("total_tarjeta");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fecha")
+                        .IsUnique();
+
+                    b.ToTable("reportes_diarios");
                 });
 
             modelBuilder.Entity("Entidades.Rol", b =>
@@ -1832,7 +2152,7 @@ namespace AccesoDatos.Migrations
                     b.HasIndex("CodigoVariante")
                         .IsUnique();
 
-                    b.HasIndex("ProductoId");
+                    b.HasIndex("ProductoId", "Talla", "Color");
 
                     b.ToTable("variantes_productos");
                 });
@@ -1904,6 +2224,17 @@ namespace AccesoDatos.Migrations
                     b.Navigation("Producto");
                 });
 
+            modelBuilder.Entity("Entidades.CompraInsumo", b =>
+                {
+                    b.HasOne("Entidades.Insumo", "Insumo")
+                        .WithMany()
+                        .HasForeignKey("InsumoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Insumo");
+                });
+
             modelBuilder.Entity("Entidades.Departamento", b =>
                 {
                     b.HasOne("Entidades.Pais", "Pais")
@@ -1973,6 +2304,15 @@ namespace AccesoDatos.Migrations
                         .IsRequired();
 
                     b.Navigation("OrdenTrabajo");
+                });
+
+            modelBuilder.Entity("Entidades.LogEvento", b =>
+                {
+                    b.HasOne("Entidades.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("Entidades.MovimientoInventario", b =>
@@ -2097,6 +2437,25 @@ namespace AccesoDatos.Migrations
                     b.Navigation("Direccion");
 
                     b.Navigation("Proveedor");
+                });
+
+            modelBuilder.Entity("Entidades.ProveedorProducto", b =>
+                {
+                    b.HasOne("Entidades.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Entidades.VarianteProducto", "Variante")
+                        .WithMany()
+                        .HasForeignKey("VarianteProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Proveedor");
+
+                    b.Navigation("Variante");
                 });
 
             modelBuilder.Entity("Entidades.RecepcionCompra", b =>

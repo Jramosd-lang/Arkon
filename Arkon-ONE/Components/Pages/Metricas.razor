@@ -2,6 +2,8 @@
 @inject IDashboardService DashboardService
 @inject IOrdenTrabajoService OrdenService
 @inject Arkon_ONE.Services.ServicioNotificacion Notificacion
+@inject IGastoService GastoService
+@inject IServicioArchivos Archivos
 @using System.Text
 
 <AuthGuard Seccion="metricas">
@@ -35,6 +37,75 @@
     {
         <!-- StatBar: KPIs principales -->
         <StatBar Stats="GetMetricasStats()" />
+
+        <!-- Margen de ganancia + gastos -->
+        <div class="met-card" style="margin-bottom:var(--space-6);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:var(--space-2);">
+                <div>
+                    <h3 class="met-card-title">Margen de ganancia</h3>
+                    <p class="met-card-sub">@MargenRangoTexto — Ganancia neta: <strong style="color:var(--color-primary);">@Moneda.Monto(GananciaNeta)</strong> (margen − gastos)</p>
+                </div>
+                <div class="met-range">
+                    <button class="met-range-btn @(margenGran == "dia" ? "active" : "")" @onclick='() => CambiarGranularidad("dia")'>Día</button>
+                    <button class="met-range-btn @(margenGran == "semana" ? "active" : "")" @onclick='() => CambiarGranularidad("semana")'>Semana</button>
+                    <button class="met-range-btn @(margenGran == "mes" ? "active" : "")" @onclick='() => CambiarGranularidad("mes")'>Mes</button>
+                    <button class="met-range-btn @(margenGran == "año" ? "active" : "")" @onclick='() => CambiarGranularidad("año")'>Año</button>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:var(--space-3); margin:var(--space-3) 0;">
+                <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-2) var(--space-3);">
+                    <p style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--color-text-tertiary); margin:0;">Margen productos</p>
+                    <p style="font-size:var(--font-size-md); font-weight:800; color:var(--color-primary); margin:2px 0 0;">@Moneda.Monto(margenReporte.TotalMargenProducto)</p>
+                </div>
+                <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-2) var(--space-3);">
+                    <p style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--color-text-tertiary); margin:0;">Bordados extra</p>
+                    <p style="font-size:var(--font-size-md); font-weight:800; color:#4f46e5; margin:2px 0 0;">@Moneda.Monto(margenReporte.TotalMargenBordado)</p>
+                </div>
+                <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-2) var(--space-3);">
+                    <p style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--color-text-tertiary); margin:0;">Gastos</p>
+                    <p style="font-size:var(--font-size-md); font-weight:800; color:var(--color-danger-text); margin:2px 0 0;">- @Moneda.Monto(gastosPeriodo)</p>
+                </div>
+                <div style="background:var(--color-primary-muted); border:1px solid var(--color-primary); border-radius:var(--radius-sm); padding:var(--space-2) var(--space-3);">
+                    <p style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--color-primary); margin:0;">Ganancia neta</p>
+                    <p style="font-size:var(--font-size-md); font-weight:800; color:var(--color-primary); margin:2px 0 0;">@Moneda.Monto(GananciaNeta)</p>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:var(--space-4); margin:0 0 var(--space-2); font-size:var(--font-size-xs); color:var(--color-text-secondary);">
+                <span><span style="display:inline-block; width:9px; height:9px; background:#007A4D; border-radius:2px;"></span> Margen del producto</span>
+                <span><span style="display:inline-block; width:9px; height:9px; background:#4f46e5; border-radius:2px;"></span> Bordados extra</span>
+            </div>
+
+            @((MarkupString)BuildStackedMargen())
+
+            @if (margenReporte.PorProducto.Any(p => p.Total > 0))
+            {
+                <div style="margin-top:var(--space-4); overflow-x:auto;">
+                    <table class="met-tbl">
+                        <thead>
+                            <tr>
+                                <th scope="col">Producto</th>
+                                <th scope="col" style="text-align:right;">Margen producto</th>
+                                <th scope="col" style="text-align:right;">Bordados extra</th>
+                                <th scope="col" style="text-align:right;">Total ganado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in margenReporte.PorProducto.Where(x => x.Total > 0).Take(10))
+                            {
+                                <tr>
+                                    <td style="font-weight:700; color:var(--color-text);">@p.Producto</td>
+                                    <td style="text-align:right;">@Moneda.Monto(p.MargenProducto)</td>
+                                    <td style="text-align:right; color:#4f46e5;">@(p.MargenBordado > 0 ? Moneda.Monto(p.MargenBordado) : "—")</td>
+                                    <td style="text-align:right; font-weight:800; color:var(--color-primary);">@Moneda.Monto(p.Total)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
 
         <!-- Barra de estado de órdenes -->
         <div class="met-estado">
@@ -72,7 +143,7 @@
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:var(--space-3); margin-bottom:var(--space-4);">
                     <div>
                         <h3 class="met-card-title">Tendencia de ingresos</h3>
-                        <p class="met-card-sub">Últimos @rangoDias días — Total $ @graficas.IngresosUltimos30Dias.Sum(p => p.Valor).ToString("N2")</p>
+                        <p class="met-card-sub">Últimos @rangoDias días — Total @Moneda.Monto(graficas.IngresosUltimos30Dias.Sum(p => p.Valor))</p>
                     </div>
                     <div class="met-range">
                         <button class="met-range-btn @(rangoDias == 7 ? "active" : "")" @onclick="() => CambiarRangoAsync(7)">7D</button>
@@ -133,7 +204,7 @@
                     </div>
                     <div class="met-mini">
                         <p class="met-mini-lbl">Ingresos totales</p>
-                        <p class="met-mini-val">$ @totalIngresosProd.ToString("N0")</p>
+                        <p class="met-mini-val">@Moneda.MontoSinDecimales(totalIngresosProd)</p>
                     </div>
                 </div>
 
@@ -151,7 +222,7 @@
                             <div class="met-bar-row">
                                 <div class="met-bar-info">
                                     <span class="met-bar-name">@v.Producto</span>
-                                    <span class="met-bar-value">$ @v.IngresoTotal.ToString("N0")</span>
+                                    <span class="met-bar-value">@Moneda.MontoSinDecimales(v.IngresoTotal)</span>
                                 </div>
                                 <div class="met-bar-track">
                                     <div class="met-bar-fill" style="width:@(pct)%;"></div>
@@ -178,7 +249,7 @@
                                         <tr style="border-top:1px solid var(--color-border);">
                                             <td style="padding:var(--space-2) var(--space-3); color:var(--color-text);">@v.Producto</td>
                                             <td style="padding:var(--space-2) var(--space-3); text-align:right; color:var(--color-text-secondary);">@v.CantidadVendida</td>
-                                            <td style="padding:var(--space-2) var(--space-3); text-align:right; font-weight:700; color:var(--color-primary);">$ @v.IngresoTotal.ToString("N2")</td>
+                                            <td style="padding:var(--space-2) var(--space-3); text-align:right; font-weight:700; color:var(--color-primary);">@Moneda.Monto(v.IngresoTotal)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -193,13 +264,13 @@
         <div class="met-card" style="margin-bottom:var(--space-6);">
             <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:var(--space-3); margin-bottom:var(--space-4);">
                 <div>
-                    <h3 class="met-card-title" style="color:#6366f1;">Top 10 Clientes</h3>
+                    <h3 class="met-card-title" style="color:#4f46e5;">Top 10 Clientes</h3>
                     <p class="met-card-sub">Por valor total de compras — histórico</p>
                 </div>
                 @if (topClientes.Any())
                 {
                     <span style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary);">
-                        Total: $ @topClientes.Sum(c => c.IngresoTotal).ToString("N0")
+                        Total: @Moneda.MontoSinDecimales(topClientes.Sum(c => c.IngresoTotal))
                     </span>
                 }
             </div>
@@ -238,8 +309,8 @@
                                     </td>
                                     <td style="font-weight:700; color:var(--color-text);">@c.Nombre</td>
                                     <td style="text-align:center; color:var(--color-text-secondary);">@c.NumeroOrdenes</td>
-                                    <td style="text-align:right; color:var(--color-text-secondary);">$ @c.TicketPromedio.ToString("N0")</td>
-                                    <td style="text-align:right; font-weight:800; color:#6366f1;">$ @c.IngresoTotal.ToString("N0")</td>
+                                    <td style="text-align:right; color:var(--color-text-secondary);">@Moneda.MontoSinDecimales(c.TicketPromedio)</td>
+                                    <td style="text-align:right; font-weight:800; color:#4f46e5;">@Moneda.MontoSinDecimales(c.IngresoTotal)</td>
                                     <td>
                                         <div style="display:flex; align-items:center; gap:var(--space-2);">
                                             <div style="flex:1; height:6px; background:var(--color-border); border-radius:999px; overflow:hidden;">
@@ -264,7 +335,7 @@
                     <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:0;">Órdenes de trabajo recientes</p>
                 </div>
                 <div style="display:flex; gap:var(--space-2); align-items:center; flex-wrap:wrap;">
-                    <select @bind="filtroEstado" @bind:after="AplicarFiltro"
+                    <select @bind="filtroEstado" @bind:after="AplicarFiltroAsync"
                             style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); font-size:var(--font-size-sm); font-weight:600; padding:6px 12px; color:var(--color-text); cursor:pointer; outline:none;">
                         <option value="">Estado: Todos</option>
                         <option value="pendiente">Pendiente</option>
@@ -325,7 +396,7 @@
                                     <p style="margin:0; font-size:var(--font-size-xs); color:var(--color-text-secondary);">@orden.FechaCreacion.ToString("HH:mm")</p>
                                 </td>
                                 <td style="color:var(--color-text);">@(orden.Cliente != null ? $"{orden.Cliente.PrimerNombre} {orden.Cliente.PrimerApellido}" : "—")</td>
-                                <td style="font-weight:700; color:var(--color-text);">$ @orden.TotalMonto?.ToString("N2")</td>
+                                <td style="font-weight:700; color:var(--color-text);">@(orden.TotalMonto is null ? "—" : Moneda.Monto(orden.TotalMonto.Value))</td>
                                 <td><span class="@prioBadge">@orden.Prioridad</span></td>
                                 <td><span class="@estBadge">@orden.Estado</span></td>
                                 <td style="text-align:center;">
@@ -366,13 +437,13 @@
                         </p>
                         <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:0 0 var(--space-4);">
                             <strong style="color:var(--color-text);">Fecha:</strong> @ordenDetalle.FechaCreacion.ToString("dd MMM yyyy HH:mm")
-                            &nbsp;·&nbsp; <strong style="color:var(--color-text);">Total:</strong> $ @(ordenDetalle.TotalMonto?.ToString("N2") ?? "0.00")
+                            &nbsp;·&nbsp; <strong style="color:var(--color-text);">Total:</strong> @(ordenDetalle.TotalMonto is null ? "—" : Moneda.Monto(ordenDetalle.TotalMonto.Value))
                         </p>
                         <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0 0 var(--space-2);">Items</p>
                         @foreach (var it in ordenDetalle.ItemsOrdenTrabajo)
                         {
                             <div class="met-item-row">
-                                <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0;">@it.Descripcion × @it.Cantidad — $ @(it.SubtotalMonto?.ToString("N2") ?? "0.00")</p>
+                                <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0;">@it.Descripcion × @it.Cantidad — @(it.SubtotalMonto is null ? "—" : Moneda.Monto(it.SubtotalMonto.Value))</p>
                                 @if (!string.IsNullOrEmpty(it.Color) || !string.IsNullOrEmpty(it.Observaciones))
                                 {
                                     <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:var(--space-1) 0 0;">

@@ -1,4 +1,4 @@
-﻿using LogicaNegocio.DTOs;
+using LogicaNegocio.DTOs;
 using LogicaNegocio.Interfaces;
 using System.Text;
 using System.Text.Json;
@@ -10,6 +10,8 @@ namespace Arkon_ONE.Services
     public class FirebaseService : IFirebaseService
     {
         private readonly ILogger<FirebaseService> _logger;
+        private static readonly HttpClient ClienteHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
+        private static readonly SemaphoreSlim LimiteConsultas = new(4, 4);
 
         public FirebaseService(ILogger<FirebaseService> logger) => _logger = logger;
         // URL ya codificada: https://arkon-1-default-rtdb.firebaseio.com/
@@ -18,9 +20,12 @@ namespace Arkon_ONE.Services
         // REEMPLAZA ESTO: Codifica tu "Secret" o "Database Secret" de Firebase en base64
         private const string B64_SECRET = "TU_SECRET_B64_AQUI";
 
-        public bool EstaConfigurado()
+        public async Task<bool> EstaConfiguradoAsync()
         {
-            return !string.IsNullOrEmpty(B64_URL);
+            // Sin secreto real no hay autenticación posible: el placeholder no cuenta
+            // como configuración válida y evita llamadas HTTP condenadas a fallar.
+            var (baseUrl, secret) = await GetCredencialesAsync();
+            return !string.IsNullOrEmpty(baseUrl) && !string.IsNullOrEmpty(secret);
         }
 
         public async Task<bool> EnviarReporteDiarioAsync(ReporteDiario reporte)
@@ -36,11 +41,9 @@ namespace Arkon_ONE.Services
 
             try
             {
-                using var http = new HttpClient();
-                http.Timeout = TimeSpan.FromSeconds(15);
                 var json = JsonSerializer.Serialize(reporte);
                 var content = new StringContent(json, Encoding.UTF8, "application/json");
-                var response = await http.PutAsync(url, content);
+                var response = await ClienteHttp.PutAsync(url, content);
                 return response.IsSuccessStatusCode;
             }
             catch (Exception ex) { _logger.LogWarning(ex, "Firebase: fallo enviando reporte diario"); return false; }
@@ -59,8 +62,7 @@ namespace Arkon_ONE.Services
 
             try
             {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-                var json = await http.GetStringAsync(url);
+                var json = await ClienteHttp.GetStringAsync(url);
                 if (json == "null" || string.IsNullOrWhiteSpace(json)) return null;
                 return JsonSerializer.Deserialize<ReporteDiario>(json);
             }
@@ -83,9 +85,13 @@ namespace Arkon_ONE.Services
                         url += $"?auth={Uri.EscapeDataString(secret)}";
                     try
                     {
-                        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-                        var json = await http.GetStringAsync(url);
-                        return (fecha, existe: json != "null" && !string.IsNullOrWhiteSpace(json));
+                        await LimiteConsultas.WaitAsync();
+                        try
+                        {
+                            var json = await ClienteHttp.GetStringAsync(url);
+                            return (fecha, existe: json != "null" && !string.IsNullOrWhiteSpace(json));
+                        }
+                        finally { LimiteConsultas.Release(); }
                     }
                     catch (Exception ex) { _logger.LogWarning(ex, "Firebase: fallo listando fechas"); return (fecha, existe: false); }
                 });
@@ -100,7 +106,7 @@ namespace Arkon_ONE.Services
             var url = await SecureStorage.Default.GetAsync("firebase_db_url");
             var secret = await SecureStorage.Default.GetAsync("firebase_db_secret");
 
-            // Si estÃ¡ vacÃ­o (caso de nueva instalaciÃ³n), usa las integradas
+            // Si está vacío (caso de nueva instalación), usa las integradas
             if (string.IsNullOrEmpty(url)) url = DecodeB64(B64_URL);
             if (string.IsNullOrEmpty(secret)) secret = DecodeB64(B64_SECRET);
 

@@ -80,6 +80,16 @@ namespace LogicaNegocio.Servicios
                 return usuario;
             }
 
+            // Evita dejar la aplicación sin ningún administrador activo.
+            if (existente.RolId == 1 && existente.Estado == Estado.Activo
+                && (usuario.RolId != 1 || usuario.Estado != Estado.Activo))
+            {
+                var otrosAdmins = await context.Usuarios.CountAsync(
+                    u => u.Id != usuario.Id && u.RolId == 1 && u.Estado == Estado.Activo);
+                if (otrosAdmins == 0)
+                    throw new InvalidOperationException("No se puede quitar el último administrador activo.");
+            }
+
             // Copia solo los campos editables: nunca pisa ContrasenaHash ni FechaCreacion
             existente.PrimerNombre = usuario.PrimerNombre;
             existente.PrimerApellido = usuario.PrimerApellido;
@@ -106,6 +116,15 @@ namespace LogicaNegocio.Servicios
             await using var context = await _contextFactory.CreateDbContextAsync();
             var usuario = await context.Usuarios.FindAsync(id);
             if (usuario is null) return;
+
+            if (usuario.RolId == 1 && usuario.Estado == Estado.Activo)
+            {
+                var otrosAdmins = await context.Usuarios.CountAsync(
+                    u => u.Id != id && u.RolId == 1 && u.Estado == Estado.Activo);
+                if (otrosAdmins == 0)
+                    throw new InvalidOperationException("No se puede desactivar al último administrador activo.");
+            }
+
             usuario.Estado = Estado.Inactivo;
             await context.SaveChangesAsync();
         }

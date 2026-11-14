@@ -1,4 +1,4 @@
-﻿@page "/cotizaciones"
+@page "/cotizaciones"
 @using AccesoDatos.Contexto
 @using Microsoft.EntityFrameworkCore
 @inject IOrdenTrabajoService OrdenTrabajoService
@@ -13,6 +13,7 @@
 @inject CacheImagenes ImagenCache
 @inject PdfService PdfService
 @inject ServicioNotificacion Notificacion
+@inject IServicioArchivos Archivos
 @inject ServicioConfirmacion Confirmacion
 
 
@@ -27,21 +28,19 @@
                 <h1 class="cot-title">Cotizaciones</h1>
                 <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:var(--space-1) 0 0;">Presupuestos y proformas para clientes antes de convertir en venta.</p>
             </div>
-            <RadzenButton Text="+ Nueva cotización" Click="NuevaCotizacion" />
+            @if (GlobalState.PuedeCrear("cotizaciones"))
+            {
+                <RadzenButton Text="+ Nueva cotización" Click="NuevaCotizacion" />
+            }
         </div>
 
         <!-- StatBar -->
         <StatBar Stats="@GetCotizacionesStats()" />
 
-        <!-- Formulario nueva cotización -->
-        @if (mostrarForm)
-        {
-            <div class="cot-form-card" style="margin-top:var(--space-6);">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--space-4);">
-                    <h3 class="cot-form-title">Nueva cotización</h3>
-                    <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarForm" Size="ButtonSize.Small" />
-                </div>
-
+        <!-- Formulario nueva cotización (FormModal reutilizable) -->
+        <FormModal Abierto="mostrarForm" Titulo="Nueva cotización" OnCerrar="CerrarForm"
+                   AnchoMax="880" PermitirCierre="@(!procesando)">
+            <ChildContent>
                 <div class="cot-form-grid">
                     <!-- Catálogo de productos -->
                     <div>
@@ -65,7 +64,7 @@
                                 <button class="prod-pick-btn" @onclick="() => AgregarItem(p)" disabled="@agotado">
                                     <p class="prod-pick-name">@p.Nombre</p>
                                     <p class="prod-pick-meta">
-                                        @p.CodigoSku • $ @p.PrecioBase.ToString("N2")
+                                        @p.CodigoSku • @Moneda.Monto(p.PrecioBase)
                                         @if (agotado)
                                         {
                                             <span class="agotado-badge">Agotado</span>
@@ -124,7 +123,7 @@
                                             {
                                                 <span class="sv-vbadge">@vlabel</span>
                                             }
-                                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">$ @it.PrecioUnitario.ToString("N2") c/u</p>
+                                            <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0;">@Moneda.Monto(it.PrecioUnitario) c/u</p>
                                         </div>
                                         <button class="item-qty-btn" @onclick="() => it.Cantidad = Math.Max(1, it.Cantidad - 1)">−</button>
                                         <span style="min-width:20px; text-align:center; font-weight:700; font-size:var(--font-size-sm);">@it.Cantidad</span>
@@ -137,46 +136,52 @@
 
                         <div style="padding:var(--space-3) 0; border-top:1px dashed var(--color-border);">
                             <div style="display:flex; justify-content:space-between; font-size:var(--font-size-sm); color:var(--color-text-secondary); margin-bottom:var(--space-1);">
-                                <span>Subtotal</span><span>$ @TotalForm.ToString("N2")</span>
+                                <span>Subtotal</span><span>@Moneda.Monto(TotalForm)</span>
                             </div>
                             <div style="display:flex; justify-content:space-between; font-size:var(--font-size-sm); color:var(--color-text-secondary); margin-bottom:var(--space-1);">
-                                <span>IVA (@((_ivaTasa * 100m).ToString("0"))%)</span><span>$ @IvaForm.ToString("N2")</span>
+                                <span>IVA (@((_ivaTasa * 100m).ToString("0"))%)</span><span>@Moneda.Monto(IvaForm)</span>
                             </div>
                             <div style="display:flex; justify-content:space-between; font-weight:800; color:var(--color-primary); font-size:var(--font-size-lg);">
-                                <span>Total</span><span>$ @TotalConIva.ToString("N2")</span>
+                                <span>Total</span><span>@Moneda.Monto(TotalConIva)</span>
                             </div>
                         </div>
 
                         @if (!string.IsNullOrEmpty(mensajeError))
                         {
-                            <p style="font-size:var(--font-size-sm); color:var(--color-danger); margin:0;">@mensajeError</p>
+                            <p style="font-size:var(--font-size-sm); color:var(--color-danger-text); margin:0;" role="alert">@mensajeError</p>
                         }
-
-                        <RadzenButton Text="@(procesando ? "Guardando..." : "Guardar cotización")"
-                                      Disabled="@(!items.Any() || procesando)"
-                                      Click="GuardarCotizacionAsync"
-                                      Style="width:100%;" />
                     </div>
                 </div>
-            </div>
-        }
+            </ChildContent>
+            <Footer>
+                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarForm" Disabled="@procesando" />
+                <RadzenButton Text="@(procesando ? "Guardando..." : "Guardar cotización")"
+                              Disabled="@(!items.Any() || procesando)"
+                              Click="GuardarCotizacionAsync" />
+            </Footer>
+        </FormModal>
 
         <!-- Listado de cotizaciones -->
         <div class="cot-list-card" style="margin-top:var(--space-6);">
             <div class="cot-list-header">
                 <h3 class="cot-list-title">Cotizaciones registradas</h3>
-                <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">@cotizaciones.Count total</span>
+                <div style="display:flex; align-items:center; gap:var(--space-3);">
+                    <RadzenTextBox @bind-Value="busquedaCliente" Change="@(_ => BuscarClienteAsync())"
+                                   Placeholder="Cliente o celular..." aria-label="Buscar cotizaciones por nombre o celular del cliente"
+                                   Style="width:240px; height:var(--height-input);" />
+                    <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">@totalCotizaciones total</span>
+                </div>
             </div>
             <div style="overflow-x:auto;">
                 <table class="cot-tbl">
                     <thead>
                         <tr>
-                            <th>Número</th>
-                            <th>Cliente</th>
-                            <th>Fecha</th>
-                            <th>Estado</th>
-                            <th style="text-align:right;">Total</th>
-                            <th style="text-align:center;">Acciones</th>
+                            <th scope="col">Número</th>
+                            <th scope="col">Cliente</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" style="text-align:right;">Total</th>
+                            <th scope="col" style="text-align:center;">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -184,12 +189,12 @@
                         {
                             <tr><td colspan="6"><EmptyState Mensaje="No hay cotizaciones. Crea una nueva para empezar." /></td></tr>
                         }
-                        @foreach (var c in cotizaciones)
+                        @foreach (var c in cotizacionesPagina)
                         {
                             <tr>
                                 <td style="font-family:monospace; font-weight:700; color:var(--color-primary);">@c.Numero</td>
                                 <td style="color:var(--color-text);">@(c.Cliente is null ? "Consumidor final" : $"{c.Cliente.PrimerNombre} {c.Cliente.PrimerApellido}")</td>
-                                <td style="color:var(--color-text-secondary); font-size:var(--font-size-xs);">@c.FechaCreacion.ToString("dd MMM yyyy")</td>
+                                <td style="color:var(--color-text-secondary); font-size:var(--font-size-xs);">@Moneda.FechaLarga(c.FechaCreacion)</td>
                                 <td>
                                     @{
                                         var estadoMapa = c.Estado switch
@@ -202,7 +207,7 @@
                                     }
                                     <EstadoBadge Estado="@estadoMapa" />
                                 </td>
-                                <td style="text-align:right; font-weight:700; color:var(--color-primary);">$ @(c.TotalMonto?.ToString("N2") ?? "0.00")</td>
+                                <td style="text-align:right; font-weight:700; color:var(--color-primary);">@(c.TotalMonto is null ? "—" : Moneda.Monto(c.TotalMonto.Value))</td>
                                 <td style="text-align:center;">
                                     <div style="display:inline-flex; gap:var(--space-1);">
                                         <button class="btn-ver" @onclick="() => AbrirVistaAsync(c.Id)">Ver</button>
@@ -218,14 +223,22 @@
                     </tbody>
                 </table>
             </div>
+
+            @if (TotalPaginas > 1)
+            {
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); padding:var(--space-3) var(--space-4);">
+                    <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">
+                        Página @paginaActual de @TotalPaginas — @totalCotizaciones cotizaciones
+                    </span>
+                    <div style="display:flex; gap:var(--space-1);">
+                        <button class="btn-ver" disabled="@(paginaActual <= 1)" style='@((paginaActual<=1)?"opacity:.4;":"")' @onclick="() => IrAPagina(paginaActual - 1)" aria-label="Página anterior">‹</button>
+                        <button class="btn-ver" disabled="@(paginaActual >= TotalPaginas)" style='@((paginaActual>=TotalPaginas)?"opacity:.4;":"")' @onclick="() => IrAPagina(paginaActual + 1)" aria-label="Página siguiente">›</button>
+                    </div>
+                </div>
+            }
         </div>
     </div>
 
-    <!-- Toast éxito -->
-    @if (!string.IsNullOrEmpty(mensajeExito))
-    {
-        <div class="cot-toast">@mensajeExito</div>
-    }
 
     <!-- Modal vista previa / impresión -->
     @if (cotizacionVista is not null)
@@ -336,8 +349,8 @@
                                         }
                                     </td>
                                     <td class="center">@it.Cantidad</td>
-                                    <td class="right">$ @it.PrecioUnitario.ToString("N2")</td>
-                                    <td class="right" style="font-weight:900;">$ @((it.SubtotalMonto ?? it.PrecioUnitario * it.Cantidad).ToString("N2"))</td>
+                                    <td class="right">@Moneda.Monto(it.PrecioUnitario)</td>
+                                    <td class="right" style="font-weight:900;">@Moneda.Monto(it.SubtotalMonto ?? it.PrecioUnitario * it.Cantidad)</td>
                                 </tr>
                             }
                         </tbody>
@@ -352,9 +365,9 @@
                     }
                     <div style="display:flex; justify-content:flex-end;">
                         <div class="pro-totals">
-                            <div class="row"><span>Subtotal</span><strong>$ @sub.ToString("N2")</strong></div>
-                            <div class="row"><span>IVA (@ivaPct.ToString("0")%)</span><strong>$ @ivaMonto.ToString("N2")</strong></div>
-                            <div class="row main"><span>TOTAL</span><strong>$ @total.ToString("N2")</strong></div>
+                            <div class="row"><span>Subtotal</span><strong>@Moneda.Monto(sub)</strong></div>
+                            <div class="row"><span>IVA (@ivaPct.ToString("0")%)</span><strong>@Moneda.Monto(ivaMonto)</strong></div>
+                            <div class="row main"><span>TOTAL</span><strong>@Moneda.Monto(total)</strong></div>
                         </div>
                     </div>
 

@@ -4,8 +4,8 @@ namespace LogicaNegocio.Interfaces
 {
     public interface IFirebaseService
     {
-        /// <summary>Devuelve true si la URL de Firebase Realtime Database está configurada.</summary>
-        bool EstaConfigurado();
+        /// <summary>Devuelve true si la URL y el secreto de Firebase Realtime Database están configurados.</summary>
+        Task<bool> EstaConfiguradoAsync();
 
         /// <summary>Envía el reporte diario. Retorna true si exitoso.</summary>
         Task<bool> EnviarReporteDiarioAsync(ReporteDiario reporte);

@@ -29,12 +29,13 @@ public partial class Caja
     // ─── PIN ───
     private string pinInput  = "";
     private string errorPin  = "";
+    private const int MaxIntentosPin = 5;
 
     // ─── Cierre extra ───
     private string observacionesCierre = "";
     private List<IncidenteDto> incidentes = new();
 
-    // ─── Historial Firebase ───
+    // ─── Historial de reportes (BD local) ───
     private bool mostrarHistorial   = false;
     private bool cargandoHistorial  = false;
     private List<DateTime> fechasConReporte = new();
@@ -42,18 +43,27 @@ public partial class Caja
 
     protected override async Task OnInitializedAsync()
     {
-        firebaseConfigurado = FirebaseService.EstaConfigurado();
+        firebaseConfigurado = await FirebaseService.EstaConfiguradoAsync();
         fechaDia = DateTime.Today;
-        cajaYaCerrada = Preferences.Get($"cierre_caja_{fechaDia:yyyy-MM-dd}", false);
-        totalDiario     = await CajaService.ObtenerTotalDiarioAsync(fechaDia);
-        totalEfectivo   = await CajaService.ObtenerTotalEfectivoAsync(fechaDia);
-        totalTarjeta    = await CajaService.ObtenerTotalTarjetaAsync(fechaDia);
-        totalOtros      = totalDiario - totalEfectivo - totalTarjeta;
-        if (totalOtros < 0) totalOtros = 0;
-        cantidadOrdenes = await CajaService.ObtenerCantidadOrdenesAsync(fechaDia);
-        desglose        = await CajaService.ObtenerDesglosePorMetodoPagoAsync(fechaDia);
-        ordenesHoy      = await OrdenTrabajoService.ObtenerPorFechaAsync(fechaDia);
+        await CargarTotalesAsync();
+        // La fuente de verdad del cierre diario es la base de datos local
+        var reporteHoy = await ReporteService.ObtenerPorFechaAsync(fechaDia);
+        cajaYaCerrada = reporteHoy is not null;
         cargando        = false;
+    }
+
+    // Un solo query GROUP BY: total, efectivo, tarjeta, otros, desglose y #órdenes
+    private async Task CargarTotalesAsync()
+    {
+        var resumen = await CajaService.ObtenerResumenDiaAsync(fechaDia);
+        totalDiario     = resumen.TotalDiario;
+        totalEfectivo   = resumen.TotalEfectivo;
+        totalTarjeta    = resumen.TotalTarjeta;
+        totalOtros      = resumen.TotalOtros;
+        if (totalOtros < 0) totalOtros = 0;
+        cantidadOrdenes = resumen.CantidadOrdenes;
+        desglose        = resumen.Desglose;
+        ordenesHoy      = await OrdenTrabajoService.ObtenerConPagosEnFechaAsync(fechaDia);
     }
 
     private void AbrirConfirmCerrar()
@@ -74,21 +84,60 @@ public partial class Caja
         if (pinInput.Length == 4)
         {
             var userId      = GlobalState.UsuarioActual?.Id ?? 0;
+            if (await EstaPinBloqueadoAsync(userId))
+            {
+                errorPin = "El PIN está bloqueado. Usa «Olvidé mi PIN» para solicitar un restablecimiento supervisado.";
+                pinInput = "";
+                return;
+            }
             var pinGuardado = await SecureStorage.Default.GetAsync($"pin_caja_{userId}") ?? "";
             if (pinInput == pinGuardado)
             {
+                await LimpiarIntentosPinAsync(userId);
                 mostrarPinModal      = false;
                 mostrarConfirmCerrar = true;
             }
             else
             {
-                errorPin = "PIN incorrecto.";
+                var intentos = await RegistrarIntentoFallidoPinAsync(userId);
+                errorPin = intentos >= MaxIntentosPin
+                    ? "PIN bloqueado tras 5 intentos. Solicita un restablecimiento supervisado."
+                    : $"PIN incorrecto. Te quedan {MaxIntentosPin - intentos} intento(s).";
             }
             pinInput = "";
         }
     }
 
     private void BorrarPinCierre() { if (pinInput.Length > 0) pinInput = pinInput[..^1]; errorPin = ""; }
+
+    private void IrARecuperarPin()
+    {
+        mostrarPinModal = false;
+        pinInput = "";
+        errorPin = "";
+        NavigationManager.NavigateTo("/pin-setup?recuperar=true");
+    }
+
+    private static async Task<bool> EstaPinBloqueadoAsync(int usuarioId)
+        => (await SecureStorage.Default.GetAsync($"pin_caja_bloqueado_{usuarioId}") ?? "") == "1";
+
+    private static async Task<int> RegistrarIntentoFallidoPinAsync(int usuarioId)
+    {
+        var texto = await SecureStorage.Default.GetAsync($"pin_caja_intentos_{usuarioId}");
+        _ = int.TryParse(texto, out var intentos);
+        intentos++;
+        await SecureStorage.Default.SetAsync($"pin_caja_intentos_{usuarioId}", intentos.ToString());
+        if (intentos >= MaxIntentosPin)
+            await SecureStorage.Default.SetAsync($"pin_caja_bloqueado_{usuarioId}", "1");
+        return intentos;
+    }
+
+    private static Task LimpiarIntentosPinAsync(int usuarioId)
+    {
+        SecureStorage.Default.Remove($"pin_caja_intentos_{usuarioId}");
+        SecureStorage.Default.Remove($"pin_caja_bloqueado_{usuarioId}");
+        return Task.CompletedTask;
+    }
 
     private void AgregarIncidente() => incidentes.Add(new IncidenteDto());
 
@@ -104,20 +153,14 @@ public partial class Caja
 
             // Re-consultar TODO al momento del cierre (los totales de la pantalla
             // quedaron obsoletos: ventas posteriores a la carga se perderían).
-            totalDiario     = await CajaService.ObtenerTotalDiarioAsync(fechaDia);
-            totalEfectivo   = await CajaService.ObtenerTotalEfectivoAsync(fechaDia);
-            totalTarjeta    = await CajaService.ObtenerTotalTarjetaAsync(fechaDia);
-            totalOtros      = totalDiario - totalEfectivo - totalTarjeta;
-            if (totalOtros < 0) totalOtros = 0;
-            cantidadOrdenes = await CajaService.ObtenerCantidadOrdenesAsync(fechaDia);
-            desglose        = await CajaService.ObtenerDesglosePorMetodoPagoAsync(fechaDia);
-            ordenesHoy      = await OrdenTrabajoService.ObtenerPorFechaAsync(fechaDia);
+            await CargarTotalesAsync();
+            ordenesHoy = await OrdenTrabajoService.ObtenerConPagosEnFechaAsync(fechaDia);
 
-            // Productos vendidos: solo ventas reales completadas/entregadas del día
-            // (excluye cotizaciones y encargos pendientes que no generaron ingreso).
+            // Productos/cargos asociados a los cobros del día. Se usa la fecha de
+            // pago (no la de creación), así un encargo cobrado hoy sí aparece aunque
+            // se haya creado antes.
             var productosVendidos = ordenesHoy
-                .Where(o => o.TipoOrden != TipoOrden.Cotizacion
-                         && (o.Estado == EstadoOrden.Completado || o.Estado == EstadoOrden.Entregado))
+                .Where(o => o.TipoOrden != TipoOrden.Cotizacion)
                 .SelectMany(o => o.ItemsOrdenTrabajo)
                 .GroupBy(i => new {
                     Desc  = i.Descripcion ?? "—",
@@ -161,28 +204,30 @@ public partial class Caja
                 Incidentes               = incidentes.Where(i => !string.IsNullOrWhiteSpace(i.Descripcion) || i.MontoAfectado != 0).ToList()
             };
 
+            // El reporte SIEMPRE queda primero en la base de datos local (fuente de
+            // verdad). Firebase es solo una copia opcional y no debe bloquear el cierre.
+            await ReporteService.GuardarAsync(reporte);
+
             bool firebaseOk = false;
             if (firebaseConfigurado)
                 firebaseOk = await FirebaseService.EnviarReporteDiarioAsync(reporte);
 
-            // Marcar el día como cerrado: evita cierres duplicados aunque se
-            // navegue fuera y vuelva a la página.
-            Preferences.Set($"cierre_caja_{fechaDia:yyyy-MM-dd}", true);
+            // El día queda marcado como cerrado en la base de datos (reportes_diarios)
             cajaYaCerrada = true;
             exitoCierre   = true;
             mensajeCierre = firebaseConfigurado
                 ? (firebaseOk
-                    ? "Caja cerrada. Reporte enviado a Firebase correctamente."
-                    : "Caja cerrada. No se pudo enviar a Firebase — verifique conexión.")
-                : "Caja cerrada correctamente.";
+                    ? "Caja cerrada. Reporte guardado en la base de datos y enviado a Firebase."
+                    : "Caja cerrada. Reporte guardado en la base de datos (Firebase no disponible).")
+                : "Caja cerrada. Reporte guardado en la base de datos.";
 
             await Task.Delay(2000);
             mostrarConfirmCerrar = false;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             exitoCierre   = false;
-            mensajeCierre = $"Error al cerrar caja: {ex.Message}";
+            mensajeCierre = "No se pudo cerrar la caja. Inténtalo de nuevo.";
         }
         finally
         {
@@ -201,14 +246,37 @@ public partial class Caja
         mostrarHistorial  = true;
         reporteDetalle    = null;
         cargandoHistorial = true;
-        fechasConReporte  = await FirebaseService.ListarFechasConReporteAsync(30);
-        cargandoHistorial = false;
+        try
+        {
+            // Historial desde la base de datos local (sin red)
+            fechasConReporte = await ReporteService.ObtenerFechasConReporteAsync(30);
+        }
+        catch
+        {
+            fechasConReporte = new();
+            Notificacion.MostrarError("No se pudo consultar el historial de reportes.");
+        }
+        finally
+        {
+            cargandoHistorial = false;
+        }
     }
 
     private async Task VerReporteAsync(DateTime fecha)
     {
         cargandoHistorial = true;
-        reporteDetalle    = await FirebaseService.ObtenerReporteDiarioAsync(fecha);
-        cargandoHistorial = false;
+        try
+        {
+            reporteDetalle = await ReporteService.ObtenerPorFechaAsync(fecha);
+        }
+        catch
+        {
+            reporteDetalle = null;
+            Notificacion.MostrarError("No se pudo cargar el reporte del día.");
+        }
+        finally
+        {
+            cargandoHistorial = false;
+        }
     }
 }

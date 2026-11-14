@@ -5,6 +5,7 @@ namespace LogicaNegocio.Interfaces
     public interface IProductoService
     {
         Task<List<Producto>> ObtenerTodosAsync();
+        Task<(List<Producto> Items, int Total)> ObtenerPaginaAsync(string? termino, int? categoriaId, int pagina, int tamanoPagina);
         Task<Producto?> ObtenerPorIdAsync(int id);
         Task<List<Producto>> BuscarAsync(string termino);
         Task<List<Producto>> ObtenerActivosAsync();

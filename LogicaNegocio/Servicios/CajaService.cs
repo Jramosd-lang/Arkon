@@ -19,37 +19,63 @@ namespace LogicaNegocio.Servicios
             _contextFactory = contextFactory;
         }
 
+        /// <summary>
+        /// Un solo query GROUP BY método de pago para todo el día: total, efectivo,
+        /// tarjeta, otros y desglose se derivan de esta agregación en SQL.
+        /// SQLite no suma decimal: se suma double y se convierte con Moneda.DesdeDouble.
+        /// </summary>
+        public async Task<DesgloseCajaDia> ObtenerResumenDiaAsync(DateTime fecha)
+        {
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var (dia, sig) = Rango(fecha);
+
+            var desglose = await context.PagosOrden
+                .Where(p => p.Fecha >= dia && p.Fecha < sig)
+                .GroupBy(p => p.MetodoPago)
+                .Select(g => new { Metodo = g.Key, Total = g.Sum(x => (double?)x.Monto) ?? 0d })
+                .ToListAsync();
+
+            var ordenes = await context.PagosOrden
+                .Where(p => p.Fecha >= dia && p.Fecha < sig)
+                .Select(p => p.OrdenTrabajoId)
+                .Distinct()
+                .CountAsync();
+
+            return new DesgloseCajaDia
+            {
+                TotalDiario      = Moneda.DesdeDouble(desglose.Sum(x => x.Total)),
+                TotalEfectivo    = Moneda.DesdeDouble(desglose.Where(x => x.Metodo == MetodoPago.Efectivo).Sum(x => x.Total)),
+                TotalTarjeta     = Moneda.DesdeDouble(desglose.Where(x => x.Metodo == MetodoPago.Tarjeta).Sum(x => x.Total)),
+                CantidadOrdenes  = ordenes,
+                Desglose         = desglose.ToDictionary(x => x.Metodo, x => Moneda.DesdeDouble(x.Total))
+            };
+        }
+
         public async Task<decimal> ObtenerTotalDiarioAsync(DateTime fecha)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            var montos = await context.PagosOrden
+            return Moneda.DesdeDouble(await context.PagosOrden
                 .Where(p => p.Fecha >= dia && p.Fecha < sig)
-                .Select(p => p.Monto)
-                .ToListAsync();
-            return montos.Sum();
+                .SumAsync(p => (double?)p.Monto) ?? 0d);
         }
 
         public async Task<decimal> ObtenerTotalEfectivoAsync(DateTime fecha)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            var montos = await context.PagosOrden
+            return Moneda.DesdeDouble(await context.PagosOrden
                 .Where(p => p.Fecha >= dia && p.Fecha < sig && p.MetodoPago == MetodoPago.Efectivo)
-                .Select(p => p.Monto)
-                .ToListAsync();
-            return montos.Sum();
+                .SumAsync(p => (double?)p.Monto) ?? 0d);
         }
 
         public async Task<decimal> ObtenerTotalTarjetaAsync(DateTime fecha)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            var montos = await context.PagosOrden
+            return Moneda.DesdeDouble(await context.PagosOrden
                 .Where(p => p.Fecha >= dia && p.Fecha < sig && p.MetodoPago == MetodoPago.Tarjeta)
-                .Select(p => p.Monto)
-                .ToListAsync();
-            return montos.Sum();
+                .SumAsync(p => (double?)p.Monto) ?? 0d);
         }
 
         public async Task<int> ObtenerCantidadOrdenesAsync(DateTime fecha)
@@ -67,14 +93,12 @@ namespace LogicaNegocio.Servicios
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
             var (dia, sig) = Rango(fecha);
-            var pagos = await context.PagosOrden
+            var filas = await context.PagosOrden
                 .Where(p => p.Fecha >= dia && p.Fecha < sig)
-                .Select(p => new { p.MetodoPago, p.Monto })
-                .ToListAsync();
-
-            return pagos
                 .GroupBy(p => p.MetodoPago)
-                .ToDictionary(g => g.Key, g => g.Sum(x => x.Monto));
+                .Select(g => new { Metodo = g.Key, Total = g.Sum(x => (double?)x.Monto) ?? 0d })
+                .ToListAsync();
+            return filas.ToDictionary(x => x.Metodo, x => Moneda.DesdeDouble(x.Total));
         }
 
         private static (DateTime dia, DateTime siguiente) Rango(DateTime fecha)
@@ -82,5 +106,16 @@ namespace LogicaNegocio.Servicios
             var d = fecha.Date;
             return (d, d.AddDays(1));
         }
+    }
+
+    /// <summary>Agregados del día derivados de una sola consulta GROUP BY.</summary>
+    public record DesgloseCajaDia
+    {
+        public decimal TotalDiario { get; init; }
+        public decimal TotalEfectivo { get; init; }
+        public decimal TotalTarjeta { get; init; }
+        public decimal TotalOtros => TotalDiario - TotalEfectivo - TotalTarjeta;
+        public int CantidadOrdenes { get; init; }
+        public Dictionary<string, decimal> Desglose { get; init; } = new();
     }
 }

@@ -207,14 +207,17 @@ button:active, .rz-button:active, .btn-primary:active, .btn-secondary:active {
     to   { opacity: 1; transform: translateY(0)    scale(1); }
 }
 
-/* ── ENTRADA DE VISTA: fade sutil al montar páginas ── */
-.content, .main-content, .ven-inner, .inv-inner, .cfg-inner,
+/* ── ENTRADA DE VISTA: fade sutil al montar páginas ──
+   IMPORTANTE: sin transform. Un transform (aunque sea translateY(0)) en un
+   ancestro con animation-fill-mode: both lo convierte en "containing block"
+   y rompe el position:fixed de TODOS los modales dentro de la página. */
+.content, .main-content, .ven-inner, .inv-inner,
 .cot-body > *, .pos-main, .home-inner {
     animation: view-in 220ms ease-out both;
 }
 @keyframes view-in {
-    from { opacity: 0; transform: translateY(6px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to   { opacity: 1; }
 }
 
 /* ── SKELETON (carga > 300ms) ── */

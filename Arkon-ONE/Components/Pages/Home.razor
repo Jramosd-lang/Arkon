@@ -84,7 +84,7 @@
                     </div>
                     <div class="hoy-cell">
                         <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0 0 var(--space-1);">Ticket promedio mes</p>
-                        <p style="font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:0;">$ @resumen.TicketPromedioMes.ToString("N0")</p>
+                        <p style="font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:0;">@Moneda.MontoSinDecimales(resumen.TicketPromedioMes)</p>
                     </div>
                 </div>
 
@@ -94,11 +94,11 @@
                         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:var(--space-2);">
                             <div>
                                 <h3 class="chart-title">Pulso de ingresos</h3>
-                                <p class="chart-sub">Últimos 14 días — sede activa • Total: $ @ingresos14Dias.Sum(p => p.Valor).ToString("N2")</p>
+                                <p class="chart-sub">Últimos 14 días — sede activa • Total: @Moneda.Monto(ingresos14Dias.Sum(p => p.Valor))</p>
                             </div>
                             <div style="text-align:right;">
                                 <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-success); margin:0;">MEJOR DÍA</p>
-                                <p style="font-size:var(--font-size-sm); font-weight:800; color:var(--color-primary); margin:0;">$ @(ingresos14Dias.Any() ? ingresos14Dias.Max(p => p.Valor).ToString("N0") : "0")</p>
+                                <p style="font-size:var(--font-size-sm); font-weight:800; color:var(--color-primary); margin:0;">@(ingresos14Dias.Any() ? Moneda.MontoSinDecimales(ingresos14Dias.Max(p => p.Valor)) : "—")</p>
                             </div>
                         </div>
                         @((MarkupString)BuildLineChart(ingresos14Dias, "#004d5e", "#b2ebff", 640, 150))
@@ -140,7 +140,7 @@
                                             <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:2px 0 0; overflow:hidden; text-overflow:ellipsis; white-space:Nowrap;">@(o.Cliente?.PrimerNombre ?? "Sin cliente") @(o.Cliente?.PrimerApellido ?? "") • @o.FechaCreacion.ToString("dd MMM")</p>
                                         </div>
                                         <div style="text-align:right; flex-shrink:0;">
-                                            <p style="font-size:var(--font-size-sm); font-weight:800; color:var(--color-primary); margin:0;">$ @(o.TotalMonto?.ToString("N0") ?? "—")</p>
+                                            <p style="font-size:var(--font-size-sm); font-weight:800; color:var(--color-primary); margin:0;">@(o.TotalMonto is null ? "—" : Moneda.MontoSinDecimales(o.TotalMonto.Value))</p>
                                             <span class="badge-sm @EstadoBadgeClass(o.Estado)">@o.Estado</span>
                                         </div>
                                     </div>
@@ -175,7 +175,7 @@
                                             <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">@(o.Cliente?.PrimerNombre ?? "Sin cliente") @(o.Cliente?.PrimerApellido ?? "") • @o.FechaCreacion.ToString("dd MMM HH:mm")</p>
                                         </div>
                                         <div style="text-align:right;">
-                                            <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-primary); margin:0;">$ @(o.TotalMonto?.ToString("N2") ?? "0.00")</p>
+                                            <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-primary); margin:0;">@(o.TotalMonto is null ? "—" : Moneda.Monto(o.TotalMonto.Value))</p>
                                             <span class="badge-sm @EstadoBadgeClass(o.Estado)">@o.Estado</span>
                                         </div>
                                     </div>

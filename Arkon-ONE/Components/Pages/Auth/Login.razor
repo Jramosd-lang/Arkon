@@ -37,13 +37,13 @@
             <DataAnnotationsValidator />
 
             <div class="auth-input-group">
-                <label>Correo Electrónico</label>
-                <InputText @bind-Value="loginModel.Correo" type="email" placeholder="usuario@empresa.com" required />
+                <label for="login-correo">Correo Electrónico</label>
+                <InputText @bind-Value="loginModel.Correo" id="login-correo" type="email" placeholder="usuario@empresa.com" required />
             </div>
 
             <div class="auth-input-group">
-                <label>Contraseña</label>
-                <InputText @bind-Value="loginModel.Contrasena" type="password" placeholder="••••••••" required />
+                <label for="login-clave">Contraseña</label>
+                <InputText @bind-Value="loginModel.Contrasena" id="login-clave" type="password" placeholder="••••••••" required />
             </div>
 
             <button type="submit" class="btn-auth" disabled="@procesando">
@@ -103,9 +103,9 @@
                 errorMessage = "Correo o contraseña incorrectos.";
             }
         }
-        catch (Exception ex)
+        catch
         {
-            errorMessage = "Ocurrió un error: " + ex.Message;
+            errorMessage = "Ocurrió un error al iniciar sesión. Inténtalo de nuevo.";
         }
         finally
         {
@@ -115,7 +115,11 @@
 
     private class LoginModel
     {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Ingresa tu correo.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "El correo no tiene un formato válido.")]
         public string Correo { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Ingresa tu contraseña.")]
         public string Contrasena { get; set; } = "";
     }
 }

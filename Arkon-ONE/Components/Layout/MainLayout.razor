@@ -18,7 +18,26 @@
     <BuscadorGlobal />
 }
 
-@if (esRutaAuth)
+@if (errorMigracion)
+{
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--color-bg);">
+        <div style="background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);max-width:520px;width:100%;padding:var(--space-8);text-align:center;">
+            <div style="width:56px;height:56px;border-radius:50%;background:rgba(232,108,110,.12);display:flex;align-items:center;justify-content:center;margin:0 auto var(--space-4);">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <h1 style="margin:0 0 var(--space-2);font-size:var(--font-size-xl);font-weight:800;color:var(--color-text);">No se pudo iniciar la base de datos</h1>
+            <p style="margin:0 0 var(--space-2);color:var(--color-text-secondary);font-size:var(--font-size-sm);line-height:1.6;">@MauiProgram.ErrorMigracion</p>
+            <p style="margin:0 0 var(--space-5);color:var(--color-text-tertiary);font-size:var(--font-size-xs);">El detalle técnico quedó registrado en la carpeta <strong>logs</strong> de los datos de la aplicación.</p>
+            <div style="display:flex;gap:var(--space-2);justify-content:center;">
+                <button @onclick="ReintentarArranque" disabled="@reintentando"
+                        style="height:var(--height-button);padding:0 var(--space-6);border:none;border-radius:var(--radius-md);background:var(--color-primary);color:#fff;font-family:var(--font-family);font-size:var(--font-size-sm);font-weight:700;cursor:pointer;">
+                    @(reintentando ? "Reintentando…" : "Reintentar")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+else if (esRutaAuth)
 {
     <main>
         <ErrorBoundary @ref="_boundaryAuth" Context="ex">
@@ -30,7 +49,7 @@
                             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                         </div>
                         <h2 style="margin:0 0 var(--space-2);font-size:var(--font-size-xl);font-weight:800;color:var(--color-text);">Algo salió mal</h2>
-                        <p style="margin:0 0 var(--space-5);color:var(--color-text-secondary);font-size:var(--font-size-sm);line-height:1.6;">@ex.Message</p>
+                        <p style="margin:0 0 var(--space-5);color:var(--color-text-secondary);font-size:var(--font-size-sm);line-height:1.6;">Ocurrió un error inesperado. El detalle quedó registrado en el log de la aplicación.</p>
                         <button @onclick="Recuperar" style="height:var(--height-button);padding:0 var(--space-6);border:none;border-radius:var(--radius-md);background:var(--color-primary);color:#fff;font-family:var(--font-family);font-size:var(--font-size-sm);font-weight:700;cursor:pointer;">
                             Reintentar
                         </button>
@@ -76,7 +95,7 @@ else if (GlobalState.UsuarioActual != null)
                         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     </div>
                     <h2 style="margin:0 0 var(--space-2);font-size:var(--font-size-xl);font-weight:800;color:var(--color-text);">Algo salió mal</h2>
-                    <p style="margin:0 0 var(--space-5);color:var(--color-text-secondary);font-size:var(--font-size-sm);line-height:1.6;">@ex.Message</p>
+                    <p style="margin:0 0 var(--space-5);color:var(--color-text-secondary);font-size:var(--font-size-sm);line-height:1.6;">Ocurrió un error inesperado. El detalle quedó registrado en el log de la aplicación.</p>
                     <button @onclick="Recuperar" style="height:var(--height-button);padding:0 var(--space-6);border:none;border-radius:var(--radius-md);background:var(--color-primary);color:#fff;font-family:var(--font-family);font-size:var(--font-size-sm);font-weight:700;cursor:pointer;">
                         Reintentar
                     </button>
@@ -97,7 +116,7 @@ else if (GlobalState.UsuarioActual != null)
 else
 {
     <div style="display:flex; justify-content:center; align-items:center; height:100vh;">
-        <p>Redirigiendo...</p>
+        <p role="status">Cargando…</p>
     </div>
 }
 
@@ -120,6 +139,15 @@ else
     {
         GlobalState.OnChange += OnGlobalStateChanged;
         NavigationManager.LocationChanged += OnLocationChanged;
+
+        // Primer arranque: migraciones + configuración inicial.
+        // La ventana ya está visible; si falla, se muestra la pantalla de reintento.
+        if (MauiProgram.ArranquePendiente)
+        {
+            await MauiProgram.ReintentarArranqueAsync();
+            if (MauiProgram.ErrorMigracion is not null)
+                return;
+        }
 
         await CheckAuthAsync();
     }
@@ -152,6 +180,11 @@ else
 
     private async Task CheckAuthAsync()
     {
+        // Caché TTL: evitar 2 queries + SecureStorage en cada navegación.
+        // La revalidación estricta (usuario desactivado a mitad de sesión) ocurre como máximo cada 60 s.
+        if (_validacionOk && (DateTime.UtcNow - _ultimaValidacion).TotalSeconds < 60)
+            return;
+
         await using var db = await DbFactory.CreateDbContextAsync();
 
         // 1) Sede obligatoria ANTES de cualquier otra cosa
@@ -160,6 +193,7 @@ else
             var haySede = await db.Ubicaciones.AsNoTracking().AnyAsync();
             if (!haySede)
             {
+                _validacionOk = false;
                 NavigationManager.NavigateTo("/sede-setup");
                 return;
             }
@@ -167,6 +201,7 @@ else
 
         if (GlobalState.UsuarioActual == null && !esRutaAuth)
         {
+            _validacionOk = false;
             NavigationManager.NavigateTo("/login");
             return;
         }
@@ -175,11 +210,12 @@ else
             var userId = GlobalState.UsuarioActual.Id;
 
             // Revalidar la sesión contra la DB: un usuario desactivado a mitad de
-            // sesión debe perder acceso inmediatamente, no solo al reiniciar.
+            // sesión debe perder acceso, no solo al reiniciar.
             var activo = await db.Usuarios.AsNoTracking()
                 .AnyAsync(u => u.Id == userId && u.Estado == Estado.Activo);
             if (!activo)
             {
+                _validacionOk = false;
                 GlobalState.SetUsuario(null);
                 NavigationManager.NavigateTo("/login");
                 return;
@@ -188,8 +224,33 @@ else
             var pin = await SecureStorage.Default.GetAsync($"pin_caja_{userId}") ?? "";
             if (string.IsNullOrEmpty(pin))
             {
+                _validacionOk = false;
                 NavigationManager.NavigateTo("/pin-setup");
+                return;
             }
+        }
+
+        _ultimaValidacion = DateTime.UtcNow;
+        _validacionOk = true;
+    }
+
+    private DateTime _ultimaValidacion;
+    private bool _validacionOk;
+    private const int IntervaloValidacionSegundos = 60;
+
+    private bool errorMigracion => MauiProgram.ErrorMigracion is not null;
+    private bool reintentando;
+
+    private async Task ReintentarArranque()
+    {
+        reintentando = true;
+        StateHasChanged();
+        try { await MauiProgram.ReintentarArranqueAsync(); }
+        catch { /* el flag de error queda activo; el detalle está en el log */ }
+        finally
+        {
+            reintentando = false;
+            StateHasChanged();
         }
     }
 

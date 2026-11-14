@@ -1,4 +1,4 @@
-﻿using Arkon_ONE.Components.Shared;
+using Arkon_ONE.Components.Shared;
 using Entidades;
 using LogicaNegocio.Constantes;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +11,7 @@ public partial class Cotizaciones
     private record ClienteOpcion(int Id, string Nombre);
 
     private List<OrdenTrabajo> cotizaciones = new();
+    private int totalCotizaciones;
     private List<Producto> productos = new();
     private List<Cliente> clientes = new();
     private List<ClienteOpcion> clientesOpciones = new();
@@ -19,6 +20,7 @@ public partial class Cotizaciones
     private string mensajeError = "";
     private string mensajeExito = "";
     private string busquedaProducto = "";
+    private string busquedaCliente = "";
     private int clienteSeleccionadoId = 0;
     private DateTime? validaHasta = DateTime.Today.AddDays(15);
     private string notas = "Precios expresados en pesos colombianos (COP). Entrega en 3-5 días hábiles. Validez de la cotización indicada en el encabezado.";
@@ -35,10 +37,10 @@ public partial class Cotizaciones
     private Dictionary<int, int> stockPorVariante = new();
     private Dictionary<int, int> stockPorProducto = new();
 
-    // Agotado solo si requiere inventario, tiene al menos 1 existencia registrada, y está en 0
+    // Agotado si requiere inventario y no tiene stock (existencias en 0 o sin filas registradas)
     private bool EstaAgotado(Producto p) => p.RequiereInventario
-                                         && stockPorProducto.ContainsKey(p.Id)
-                                         && stockPorProducto[p.Id] <= 0;
+                                         && (!stockPorProducto.ContainsKey(p.Id)
+                                             || stockPorProducto[p.Id] <= 0);
 
     private async Task ConfirmarEliminarAsync(int id)
     {
@@ -81,7 +83,15 @@ public partial class Cotizaciones
 
     protected override async Task OnInitializedAsync()
     {
-        try { var emp = await EmpresaService.ObtenerAsync(); _ivaTasa = emp.IvaPorcentaje / 100m; } catch { }
+        try
+        {
+            var emp = await EmpresaService.ObtenerAsync();
+            _ivaTasa = emp.IvaPorcentaje / 100m;
+        }
+        catch
+        {
+            Notificacion.MostrarAdvertencia($"No se pudo leer la configuración de IVA de la empresa; se usa {Impuestos.IvaTasaPredeterminada * 100m:0.#}% por defecto.");
+        }
 
         productos = await ProductoService.ObtenerTodosAsync();
         clientes  = await ClienteService.ObtenerTodosAsync();
@@ -107,8 +117,9 @@ public partial class Cotizaciones
 
     private async Task CargarAsync()
     {
-        var todas = await OrdenTrabajoService.ObtenerTodosAsync();
-        cotizaciones = todas.Where(o => o.TipoOrden == TipoOrden.Cotizacion).ToList();
+        var resultado = await OrdenTrabajoService.ObtenerCotizacionesPaginaAsync(paginaActual, CotPorPagina, busquedaCliente);
+        cotizaciones = resultado.Items;
+        totalCotizaciones = resultado.Total;
 
         // Auto-expirar cotizaciones vencidas
         var hoy = DateTime.Now.Date;
@@ -122,10 +133,6 @@ public partial class Cotizaciones
             await OrdenTrabajoService.CambiarEstadoAsync(c.Id, EstadoOrden.Expirada);
             c.Estado = EstadoOrden.Expirada;
         }
-
-        await ImagenCache.PrecargarAsync(cotizaciones
-            .SelectMany(c => c.ItemsOrdenTrabajo ?? new List<ItemOrdenTrabajo>())
-            .Select(i => i.UrlImagenBordado));
     }
 
     private void NuevaCotizacion()
@@ -209,6 +216,11 @@ public partial class Cotizaciones
     private async Task GuardarCotizacionAsync()
     {
         if (procesando) return;
+        if (GlobalState.UsuarioActual is null)
+        {
+            mensajeError = "Tu sesión expiró. Inicia sesión de nuevo.";
+            return;
+        }
         mensajeError = "";
         if (!items.Any()) { mensajeError = "Agrega al menos un producto."; return; }
         procesando = true;
@@ -250,17 +262,14 @@ public partial class Cotizaciones
             mensajeExito = $"Cotización {creada.Numero} guardada.";
             CerrarForm();
             await CargarAsync();
-            await OcultarToastAsync();
+            Notificacion.MostrarExito($"Cotización {creada.Numero} guardada correctamente.");
         }
-        catch (Exception ex) { mensajeError = "Error: " + ex.Message; }
+        catch
+        {
+            mensajeError = "No se pudo guardar la cotización. Verifica los datos e inténtalo de nuevo.";
+            Notificacion.MostrarError(mensajeError);
+        }
         finally { procesando = false; }
-    }
-
-    private async Task OcultarToastAsync()
-    {
-        await Task.Delay(3500);
-        mensajeExito = "";
-        await InvokeAsync(StateHasChanged);
     }
 
     private async Task AbrirVistaAsync(int id)
@@ -290,16 +299,16 @@ public partial class Cotizaciones
         {
             var emp = empresaData ?? new ConfiguracionEmpresa();
             var ruta = await PdfService.GenerarCotizacionPdfAsync(cotizacionVista, emp);
-            try
-            {
-                await Share.Default.RequestAsync(new ShareFileRequest { Title = $"Cotización {cotizacionVista.Numero}", File = new ShareFile(ruta) });
-            }
-            catch { }
-            Notificacion.MostrarExito($"PDF generado: {Path.GetFileName(ruta)}");
+            var bytes = await File.ReadAllBytesAsync(ruta);
+            File.Delete(ruta);
+            var guardada = await Archivos.GuardarPdfAsync($"Cotizacion_{cotizacionVista.Numero}", bytes);
+            if (guardada is null) { Notificacion.MostrarInfo("Exportación cancelada."); return; }
+            Notificacion.MostrarExito($"PDF guardado: {Path.GetFileName(guardada)}");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            mensajeError = "Error generando PDF: " + ex.Message;
+
+            Notificacion.MostrarError("No se pudo generar el PDF de la cotización.");
         }
     }
 
@@ -314,7 +323,7 @@ public partial class Cotizaciones
             if (orig is null) return;
             if (orig.Estado != EstadoOrden.Cotizacion)
             {
-                mensajeError = "La cotización ya no está abierta.";
+                Notificacion.MostrarAdvertencia("La cotización ya no está abierta.");
                 return;
             }
 
@@ -328,11 +337,13 @@ public partial class Cotizaciones
             else
             {
                 ivaTasa = Impuestos.IvaTasaPredeterminada;
-                try { var emp = await EmpresaService.ObtenerAsync(); ivaTasa = emp.IvaPorcentaje / 100m; } catch { }
+                try { var emp = await EmpresaService.ObtenerAsync(); ivaTasa = emp.IvaPorcentaje / 100m; }
+                catch { Notificacion.MostrarAdvertencia($"No se pudo leer la configuración de IVA de la empresa; se usa {Impuestos.IvaTasaPredeterminada * 100m:0.#}% por defecto."); }
             }
             var ivaMonto = Math.Round((subtotal - descuento) * ivaTasa, 2, MidpointRounding.AwayFromZero);
             var nueva = new OrdenTrabajo
             {
+                ClaveOperacion         = $"COT-{orig.Id}",
                 ClienteId              = orig.ClienteId,
                 UsuarioId              = GlobalState.UsuarioActual?.Id ?? orig.UsuarioId,
                 TipoOrden              = orig.ClienteId.HasValue ? "encargo" : "venta",
@@ -360,33 +371,37 @@ public partial class Cotizaciones
                     Color            = i.Color,
                     Talla            = i.Talla,
                     UrlImagenBordado = i.UrlImagenBordado,
-                    Observaciones    = i.Observaciones
+                    Observaciones    = i.Observaciones,
+                    EsServicio       = i.EsServicio
                 }).ToList()
             };
 
             var creada = await OrdenTrabajoService.CrearAsync(nueva);
             orig.Estado = "convertida";
             await OrdenTrabajoService.ActualizarAsync(orig);
-            mensajeExito = $"Convertida a orden {creada.Numero}";
+            Notificacion.MostrarExito($"Cotización convertida a la orden {creada.Numero}.");
             await CargarAsync();
-            await OcultarToastAsync();
         }
-        catch (Exception ex)
+        catch
         {
-            mensajeError = "Error al convertir: " + ex.Message;
+            mensajeError = "No se pudo convertir la cotización en venta.";
+            Notificacion.MostrarError(mensajeError);
         }
         finally { procesando = false; }
     }
 
     private async Task EliminarAsync(int id)
     {
-        mensajeError = "";
         try
         {
             await OrdenTrabajoService.EliminarAsync(id);
+            Notificacion.MostrarExito("Cotización eliminada.");
             await CargarAsync();
         }
-        catch (Exception ex) { mensajeError = "Error al eliminar: " + ex.Message; }
+        catch
+        {
+            Notificacion.MostrarError("No se pudo eliminar la cotización.");
+        }
     }
 
     private string ImagenSrc(string? url)
@@ -405,8 +420,25 @@ public partial class Cotizaciones
             ("Total", cotizaciones.Count.ToString(), "", ""),
             ("Abiertas", cotizaciones.Count(c => c.Estado == "cotizacion").ToString(), "", "var(--color-warning)"),
             ("Convertidas", cotizaciones.Count(c => c.Estado == "convertida").ToString(), "", "var(--color-success)"),
-            ("Valor total", $"$ {cotizaciones.Sum(c => c.TotalMonto ?? 0):N2}", "", ""),
+            ("Valor total", Moneda.Monto(cotizaciones.Sum(c => c.TotalMonto ?? 0)), "", ""),
         };
+    }
+
+    private const int CotPorPagina = 12;
+    private int paginaActual = 1;
+    private List<OrdenTrabajo> cotizacionesPagina => cotizaciones;
+    private int TotalPaginas => Math.Max(1, (int)Math.Ceiling(totalCotizaciones / (double)CotPorPagina));
+
+    private async Task IrAPagina(int pagina)
+    {
+        paginaActual = Math.Clamp(pagina, 1, TotalPaginas);
+        await CargarAsync();
+    }
+
+    private async Task BuscarClienteAsync()
+    {
+        paginaActual = 1;
+        await CargarAsync();
     }
 
     private class ItemCotizacion

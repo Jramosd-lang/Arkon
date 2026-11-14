@@ -1,7 +1,10 @@
 @page "/caja"
+@inject NavigationManager NavigationManager
+@inject ServicioNotificacion Notificacion
 @inject ICajaService CajaService
 @inject IOrdenTrabajoService OrdenTrabajoService
 @inject IEmpresaService EmpresaService
+@inject IReporteService ReporteService
 @inject IFirebaseService FirebaseService
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
 
@@ -26,21 +29,21 @@
                 <!-- Panel principal: total + desglose 3 cols -->
                 <div class="caja-main-card">
                     <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:0;">Ingresos del día</p>
-                    <p class="caja-main-total">$ @totalDiario.ToString("N2")</p>
+                    <p class="caja-main-total">@Moneda.Monto(totalDiario)</p>
                     <p class="caja-main-sub">@cantidadOrdenes orden(es) procesada(s) hoy</p>
 
                     <div class="caja-split">
                         <div class="caja-mini">
                             <p class="caja-mini-label">Efectivo</p>
-                            <p class="caja-mini-value">$ @totalEfectivo.ToString("N2")</p>
+                            <p class="caja-mini-value">@Moneda.Monto(totalEfectivo)</p>
                         </div>
                         <div class="caja-mini">
                             <p class="caja-mini-label">Tarjeta</p>
-                            <p class="caja-mini-value">$ @totalTarjeta.ToString("N2")</p>
+                            <p class="caja-mini-value">@Moneda.Monto(totalTarjeta)</p>
                         </div>
                         <div class="caja-mini">
                             <p class="caja-mini-label">Otros</p>
-                            <p class="caja-mini-value">$ @totalOtros.ToString("N2")</p>
+                            <p class="caja-mini-value">@Moneda.Monto(totalOtros)</p>
                         </div>
                     </div>
                 </div>
@@ -58,7 +61,7 @@
                         {
                             <div class="caja-bar-label">
                                 <span style="text-transform:capitalize; color:var(--color-text);">@d.Key</span>
-                                <span style="font-weight:700; color:var(--color-primary);">$ @d.Value.ToString("N2")</span>
+                                <span style="font-weight:700; color:var(--color-primary);">@Moneda.Monto(d.Value)</span>
                             </div>
                             <div class="caja-bar-track">
                                 <div class="caja-bar-fill" style="width:@(PorcentajeMetodo(d.Value))%;"></div>
@@ -70,10 +73,10 @@
 
             <!-- Tabla órdenes del día -->
             <div class="caja-table-card">
-                <h3 class="caja-table-title">Órdenes del día</h3>
+                <h3 class="caja-table-title">Órdenes con cobros del día</h3>
                 @if (!ordenesHoy.Any())
                 {
-                    <p class="caja-empty">Sin órdenes registradas hoy.</p>
+                    <p class="caja-empty">Sin cobros registrados hoy.</p>
                 }
                 else
                 {
@@ -92,9 +95,9 @@
                                 {
                                     <tr>
                                         <td class="mono">@o.Numero</td>
-                                        <td>@o.FechaCreacion.ToString("HH:mm")</td>
+                                        <td>@Moneda.FechaHora(o.FechaCreacion)</td>
                                         <td style="text-transform:capitalize;">@(o.MetodoPago ?? "—")</td>
-                                        <td class="right">$ @(o.TotalMonto?.ToString("N2") ?? "0.00")</td>
+                                        <td class="right">@(o.TotalMonto is null ? "—" : Moneda.Monto(o.TotalMonto.Value))</td>
                                     </tr>
                                 }
                             </tbody>
@@ -170,7 +173,10 @@
             {
                 <p style="font-size:var(--font-size-sm); color:var(--color-danger); margin:0 0 var(--space-3);">@errorPin</p>
             }
-            <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="@(() => { mostrarPinModal = false; pinInput = ""; errorPin = ""; })" />
+            <div style="display:flex; justify-content:center; gap:var(--space-2); flex-wrap:wrap;">
+                <RadzenButton Text="Olvidé mi PIN" ButtonStyle="ButtonStyle.Light" Click="IrARecuperarPin" />
+                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="@(() => { mostrarPinModal = false; pinInput = ""; errorPin = ""; })" />
+            </div>
         </div>
     </div>
 }
@@ -186,15 +192,15 @@
             <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:var(--space-4) 0 var(--space-2);">Resumen financiero</p>
             <div class="caja-modal-row">
                 <span>Efectivo (en cajón)</span>
-                <span style="font-weight:700; color:var(--color-success);">$ @totalEfectivo.ToString("N2")</span>
+                <span style="font-weight:700; color:var(--color-success);">@Moneda.Monto(totalEfectivo)</span>
             </div>
             <div class="caja-modal-row">
                 <span>Tarjeta / Transferencia</span>
-                <span style="font-weight:700;">$ @(totalTarjeta + totalOtros).ToString("N2")</span>
+                <span style="font-weight:700;">@Moneda.Monto(totalTarjeta + totalOtros)</span>
             </div>
             <div class="caja-modal-row main">
                 <span>Total del día</span>
-                <span>$ @totalDiario.ToString("N2")</span>
+                <span>@Moneda.Monto(totalDiario)</span>
             </div>
             <div class="caja-modal-row" style="color:var(--color-text);">
                 <span>Órdenes procesadas</span>
@@ -237,7 +243,7 @@
                             }
                             <span style="color:var(--color-text-tertiary);"> ×@p.Qty</span>
                         </span>
-                        <span style="font-weight:700;">$ @p.Total.ToString("N2")</span>
+                        <span style="font-weight:700;">@Moneda.Monto(p.Total)</span>
                     </div>
                 }
             }
@@ -245,7 +251,7 @@
             @* Observaciones *@
             <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); margin:var(--space-4) 0 var(--space-2);">Observaciones del día</p>
             <RadzenTextArea @bind-Value="observacionesCierre"
-                            Placeholder="Ej: Se hizo descuento a cliente VIP, llegó tarde el proveedor..."
+                            Placeholder="Ej: Descuento a cliente VIP, faltante en efectivo..."
                             Rows="2"
                             Style="width:100%; font-size:var(--font-size-sm); resize:vertical;" />
 
@@ -323,10 +329,10 @@
                     <button style="background:none; border:none; color:var(--color-primary); font-size:var(--font-size-sm); font-weight:700; cursor:pointer; padding:0;" @onclick="@(() => reporteDetalle = null)">← Volver</button>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-bottom:var(--space-4);">
-                    <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Total</p><p style="font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:2px 0 0;">$ @reporteDetalle.TotalDiario.ToString("N0")</p></div>
+                    <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Total</p><p style="font-size:var(--font-size-xl); font-weight:800; color:var(--color-primary); margin:2px 0 0;">@Moneda.MontoSinDecimales(reporteDetalle.TotalDiario)</p></div>
                     <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Órdenes</p><p style="font-size:var(--font-size-xl); font-weight:800; color:var(--color-text); margin:2px 0 0;">@reporteDetalle.CantidadOrdenes</p></div>
-                    <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Efectivo</p><p style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:2px 0 0;">$ @reporteDetalle.TotalEfectivo.ToString("N0")</p></div>
-                    <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Tarjeta</p><p style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:2px 0 0;">$ @reporteDetalle.TotalTarjeta.ToString("N0")</p></div>
+                    <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Efectivo</p><p style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:2px 0 0;">@Moneda.MontoSinDecimales(reporteDetalle.TotalEfectivo)</p></div>
+                    <div style="background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-3);"><p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0; text-transform:uppercase; font-weight:700;">Tarjeta</p><p style="font-size:var(--font-size-lg); font-weight:700; color:var(--color-text); margin:2px 0 0;">@Moneda.MontoSinDecimales(reporteDetalle.TotalTarjeta)</p></div>
                 </div>
                 @if (reporteDetalle.ProductosVendidos.Any())
                 {
@@ -335,7 +341,7 @@
                     {
                         <div style="display:flex; justify-content:space-between; font-size:var(--font-size-sm); padding:var(--space-1) 0; border-bottom:1px solid var(--color-border);">
                             <span style="color:var(--color-text);">@p.Nombre @(p.Variante != "" ? $"({p.Variante})" : "")</span>
-                            <span style="color:var(--color-primary); font-weight:700;">×@p.CantidadTotal · $ @p.TotalVendido.ToString("N0")</span>
+                            <span style="color:var(--color-primary); font-weight:700;">×@p.CantidadTotal · @Moneda.MontoSinDecimales(p.TotalVendido)</span>
                         </div>
                     }
                 }

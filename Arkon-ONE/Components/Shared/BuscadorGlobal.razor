@@ -137,7 +137,7 @@
         catch (Exception ex)
         {
             _buscando = false;
-            Console.Error.WriteLine($"[Palette] {ex.Message}");
+            CrashLogger.Registrar("[Palette]", ex);
         }
     }
 
@@ -157,7 +157,6 @@
             ("Caja", "/caja", "🧮"),
             ("Métricas", "/metricas", "📊"),
             ("Compras", "/compras", "🚚"),
-            ("Análisis de productos", "/analisis-productos", "🔍"),
             ("Configuración", "/configuracion", "⚙"),
         };
         var secMatches = secciones
@@ -167,10 +166,8 @@
             .ToList();
         if (secMatches.Any()) grupos.Add(new GrupoPalabras("Secciones", secMatches));
 
-        // Órdenes por número
-        var ordenes = (await OrdenTrabajoService.ObtenerTodosAsync())
-            .Where(o => o.Numero.Contains(term, StringComparison.OrdinalIgnoreCase))
-            .Take(5)
+        // Órdenes por número (búsqueda en SQL, no en memoria)
+        var ordenes = (await OrdenTrabajoService.BuscarPorNumeroAsync(term, 5))
             .Select(o => new ItemPalabra(
                 $"{o.Numero} — {o.Estado}",
                 o.Cliente is null ? "Consumidor final" : $"{o.Cliente.PrimerNombre} {o.Cliente.PrimerApellido}",

@@ -10,8 +10,8 @@ namespace Arkon.Tests.Infraestructura
     /// <summary>
     /// Base de datos SQLite en memoria aislada por prueba: la conexión se abre en el
     /// constructor y se mantiene abierta mientras exista la instancia (xUnit crea una
-    /// instancia por método de prueba). El esquema (con seed HasData: roles 1-4,
-    /// permisos, catálogos) se genera con EnsureCreated, sin migraciones.
+    /// instancia por método de prueba). El esquema se genera con las migraciones
+    /// reales, incluyendo los seeds HasData (roles 1-4, permisos, catálogos).
     /// </summary>
     public sealed class TestDb : IDisposable
     {
@@ -33,7 +33,7 @@ namespace Arkon.Tests.Infraestructura
             Proveedor = servicios.BuildServiceProvider();
 
             using var db = CrearContexto();
-            db.Database.EnsureCreated();
+            db.Database.Migrate();
         }
 
         /// <summary>Contexto nuevo por llamada (siempre vía factory, nunca el contexto scoped del root).</summary>

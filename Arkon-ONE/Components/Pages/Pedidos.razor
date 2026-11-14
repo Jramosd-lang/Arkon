@@ -14,6 +14,7 @@
 @inject CacheImagenes ImagenCache
 @inject PdfService PdfService
 @inject ServicioNotificacion Notificacion
+@inject NavigationManager Nav
 @implements System.IAsyncDisposable
 
 <AuthGuard Seccion="pedidos">
@@ -45,9 +46,9 @@
                             TextProperty="Nombre"
                             ValueProperty="Id"
                             Style="min-width:180px; height:var(--height-input);" />
-            <button class="btn-constr" @onclick="AbrirConstructor" title="Crear prenda bordada personalizada">
+            <button class="btn-constr" @onclick="AbrirConstructor" title="Crear servicio de bordado personalizado">
                 <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Prenda personalizada
+                Servicio de bordado
             </button>
         </div>
 
@@ -178,26 +179,6 @@
                                     Style="width:100%; height:var(--height-input);" />
                 </div>
 
-                @if (mostrarFormClienteRapido)
-                {
-                    <div class="quick-cliente">
-                        <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-primary); text-transform:uppercase; margin:0 0 var(--space-2);">Agregar cliente rápido</p>
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-bottom:var(--space-2);">
-                            <RadzenTextBox @bind-Value="nuevoClienteNombre" Placeholder="Nombre *" Style="width:100%; height:var(--height-input);" />
-                            <RadzenTextBox @bind-Value="nuevoClienteApellido" Placeholder="Apellido *" Style="width:100%; height:var(--height-input);" />
-                        </div>
-                        <RadzenTextBox @bind-Value="nuevoClienteTelefono" Placeholder="Teléfono *" Style="width:100%; height:var(--height-input); margin-bottom:var(--space-2);" />
-                        <div style="display:flex; gap:var(--space-2);">
-                            <RadzenButton Text="Guardar" Click="GuardarClienteRapidoAsync" Style="flex:1;" />
-                            <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="@(() => mostrarFormClienteRapido = false)" />
-                        </div>
-                        @if (!string.IsNullOrEmpty(errorClienteRapido))
-                        {
-                            <p class="msg-error" style="margin-top:var(--space-1);">@errorClienteRapido</p>
-                        }
-                    </div>
-                }
-
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-top:var(--space-2);">
                     <div>
                         <label class="field-label">Entrega</label>
@@ -213,14 +194,9 @@
                 {
                     <div style="margin-top:var(--space-2);">
                         <label class="field-label">Forma de pago del anticipo</label>
-                        <RadzenDropDown TValue="string" @bind-Value="metodoAnticipo" Style="width:100%; height:var(--height-input);">
-                            <Items>
-                                <RadzenDropDownItem TValue="string" Text="Efectivo" Value="@MetodoPago.Efectivo" />
-                                <RadzenDropDownItem TValue="string" Text="Tarjeta" Value="@MetodoPago.Tarjeta" />
-                                <RadzenDropDownItem TValue="string" Text="Transferencia" Value="@MetodoPago.Transferencia" />
-                                <RadzenDropDownItem TValue="string" Text="Otro" Value="@MetodoPago.Otro" />
-                            </Items>
-                        </RadzenDropDown>
+                        <RadzenDropDown TValue="string" @bind-Value="metodoAnticipo"
+                                        Data="@MetodosPagoOpciones" TextProperty="Text" ValueProperty="Value"
+                                        Style="width:100%; height:var(--height-input);" />
                     </div>
                 }
             }
@@ -248,7 +224,7 @@
                                 {
                                     <p style="font-size:var(--font-size-xs); color:var(--color-primary); margin:0; font-weight:600;">@item.VariantLabel</p>
                                 }
-                                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">$ @item.Producto.PrecioBase.ToString("N2") c/u</p>
+                                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">$ @((item.EsServicioBordado ? item.PrecioServicio : item.Producto.PrecioBase).ToString("N2")) c/u</p>
                             </div>
                             <div style="display:flex; align-items:center; gap:var(--space-1);">
                                 <button class="cart-qty-btn" @onclick="() => DisminuirCantidad(item)">
@@ -267,42 +243,67 @@
                             </div>
                         </div>
 
-                        @if (tipoOrden == "encargo")
-                        {
-                            <div class="perso-block">
-                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2);">
+                        <div class="perso-block">
+                            @if (item.EsServicioBordado)
+                            {
+                                <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-success-text); margin:0; text-transform:uppercase; letter-spacing:0.06em;">
+                                    Servicio de bordado · sin producto
+                                </p>
+                            }
+                            else
+                            {
+                                @if (tipoOrden == "encargo")
+                                {
                                     <div>
                                         <label class="field-label">Color hilo</label>
                                         <RadzenTextBox @bind-Value="item.Color" Placeholder="Ej: Rojo" Style="width:100%; height:var(--height-input);" />
                                     </div>
+                                }
+
+                                <label style="display:flex; align-items:center; gap:6px; font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); cursor:pointer;">
+                                    <input type="checkbox" @bind="item.ConBordado" style="width:1rem; height:1rem; accent-color:var(--color-primary); cursor:pointer;" />
+                                    Agregar bordado
+                                </label>
+                                @if (item.ConBordado)
+                                {
+                                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2);">
+                                        <div>
+                                            <label class="field-label">Precio del bordado *</label>
+                                            <RadzenNumeric TValue="decimal" @bind-Value="item.PrecioBordado"
+                                                           Min="0" Step="1000" Placeholder="Ej: 5000" Style="width:100%; height:var(--height-input);" />
+                                        </div>
+                                        <div>
+                                            <label class="field-label">Posición</label>
+                                            <RadzenTextBox @bind-Value="item.PosicionBordado" Placeholder="Ej: Frente" Style="width:100%; height:var(--height-input);" />
+                                        </div>
+                                    </div>
                                     <div>
-                                        <label class="field-label">Imagen del bordado</label>
+                                        <label class="field-label">Imagen del diseño</label>
                                         <InputFile OnChange="@((e) => OnItemBordadoImageChange(e, item))" accept="image/*"
                                                    style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
-                                        @if (!string.IsNullOrEmpty(item.UrlImagenBordado))
-                                        {
-                                            <div style="display:flex; gap:var(--space-2); align-items:center; margin-top:6px;">
-                                                <button class="cart-qty-btn" title="Quitar imagen" @onclick="() => item.UrlImagenBordado = null">✕</button>
-                                                <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:Nowrap;">
-                                                    Imagen cargada
-                                                </span>
-                                            </div>
-                                        }
                                     </div>
-                                </div>
-                                <div>
-                                    <label class="field-label">Observaciones</label>
-                                    <RadzenTextBox @bind-Value="item.Observaciones" Placeholder="Detalles personalizados..." Style="width:100%; height:var(--height-input);" />
-                                </div>
-                                @if (!string.IsNullOrEmpty(item.UrlImagenBordado))
-                                {
-                                    <img src="@ImagenSrc(item.UrlImagenBordado)" alt="preview"
-                                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-                                         style="max-width:100%; max-height:72px; border-radius:var(--radius-sm); object-fit:contain;" />
-                                    <div style="display:none; align-items:center; justify-content:center; height:48px; background:var(--color-bg); border:1px dashed var(--color-border); border-radius:var(--radius-sm); font-size:var(--font-size-xs); color:var(--color-text-tertiary);">Sin imagen</div>
                                 }
+                            }
+
+                            <div>
+                                <label class="field-label">Observaciones</label>
+                                <RadzenTextBox @bind-Value="item.Observaciones" Placeholder="Ej: ya viene bordada, no bordar..." Style="width:100%; height:var(--height-input);" />
                             </div>
-                        }
+
+                            @if (!string.IsNullOrEmpty(item.UrlImagenBordado))
+                            {
+                                <div style="display:flex; gap:var(--space-2); align-items:center;">
+                                    <button class="cart-qty-btn" title="Quitar imagen" @onclick="() => item.UrlImagenBordado = null">✕</button>
+                                    <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:Nowrap;">
+                                        Imagen cargada
+                                    </span>
+                                </div>
+                                <img src="@ImagenSrc(item.UrlImagenBordado)" alt="preview"
+                                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                                     style="max-width:100%; max-height:72px; border-radius:var(--radius-sm); object-fit:contain;" />
+                                <div style="display:none; align-items:center; justify-content:center; height:48px; background:var(--color-bg); border:1px dashed var(--color-border); border-radius:var(--radius-sm); font-size:var(--font-size-xs); color:var(--color-text-tertiary);">Sin imagen</div>
+                            }
+                        </div>
                     </div>
                 }
             }
@@ -314,9 +315,12 @@
                 <span>Subtotal</span>
                 <span style="font-weight:600;">$ @Subtotal.ToString("N2")</span>
             </div>
-            <div class="total-row">
-                <span>IVA (@IvaPct%)</span>
-                <span style="font-weight:600;">$ @Iva.ToString("N2")</span>
+            <div class="total-row" style="align-items:center;">
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:var(--font-size-sm); color:var(--color-text-secondary);">
+                    <input type="checkbox" @bind="cobrarIva" style="width:1rem; height:1rem; accent-color:var(--color-primary); cursor:pointer;" />
+                    Cobrar IVA (@IvaPct%)
+                </label>
+                <span style="font-weight:600;">@Moneda.Monto(Iva)</span>
             </div>
             @if (tipoOrden == "encargo" && anticipo > 0)
             {
@@ -336,9 +340,10 @@
                     <label class="field-label">Método de pago</label>
                     <RadzenSelectBar TValue="string" @bind-Value="metodoPago" Style="width:100%; margin-top:var(--space-1);">
                         <Items>
-                            <RadzenSelectBarItem Text="Efectivo" Value='"efectivo"' />
-                            <RadzenSelectBarItem Text="Tarjeta" Value='"tarjeta"' />
-                            <RadzenSelectBarItem Text="Transferencia" Value='"transferencia"' />
+                            <RadzenSelectBarItem Text="Efectivo" Value="@MetodoPago.Efectivo" />
+                            <RadzenSelectBarItem Text="Tarjeta" Value="@MetodoPago.Tarjeta" />
+                            <RadzenSelectBarItem Text="Transferencia" Value="@MetodoPago.Transferencia" />
+                            <RadzenSelectBarItem Text="Otro" Value="@MetodoPago.Otro" />
                         </Items>
                     </RadzenSelectBar>
                 </div>
@@ -373,6 +378,76 @@
                   OnConfirmar="OnVarianteConfirmada"
                   OnCancelar="CerrarVariante" />
 
+@* ─── Modal Cliente Rápido ─── *@
+<FormModal Abierto="mostrarFormClienteRapido" Titulo="Nuevo cliente rápido" OnCerrar="CerrarFormClienteRapido" AnchoMax="720">
+    <ChildContent>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3);">
+            <div style="grid-column:1/-1;">
+                <label class="field-label">Tipo de cliente</label>
+                <RadzenSelectBar TValue="string" @bind-Value="nuevoClienteTipo" Style="width:100%;">
+                    <Items>
+                        <RadzenSelectBarItem Text="Individual" Value='"individual"' />
+                        <RadzenSelectBarItem Text="Empresa" Value='"empresa"' />
+                    </Items>
+                </RadzenSelectBar>
+            </div>
+
+            <div>
+                <label class="field-label" for="qc-nombre">Primer nombre *</label>
+                <RadzenTextBox @bind-Value="nuevoClienteNombre" Name="qc-nombre" Placeholder="Juan" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-nombre2">Segundo nombre</label>
+                <RadzenTextBox @bind-Value="nuevoClienteSegundoNombre" Name="qc-nombre2" Placeholder="Carlos" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-apellido">Primer apellido *</label>
+                <RadzenTextBox @bind-Value="nuevoClienteApellido" Name="qc-apellido" Placeholder="Pérez" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-apellido2">Segundo apellido</label>
+                <RadzenTextBox @bind-Value="nuevoClienteSegundoApellido" Name="qc-apellido2" Placeholder="Gómez" Style="width:100%; height:var(--height-input);" />
+            </div>
+
+            <div>
+                <label class="field-label" for="qc-tipo-id">Tipo de documento</label>
+                <RadzenDropDown TValue="string" @bind-Value="nuevoClienteTipoIdentificacion"
+                                Data="@TiposIdentificacion" Name="qc-tipo-id"
+                                Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-num-id">Número de identificación (RUI)</label>
+                <RadzenTextBox @bind-Value="nuevoClienteNumeroIdentificacion" Name="qc-num-id" Placeholder="Ej: 1234567890" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-fiscal">Identificación fiscal (NIT)</label>
+                <RadzenTextBox @bind-Value="nuevoClienteIdentificacionFiscal" Name="qc-fiscal" Placeholder="Opcional" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-correo">Correo</label>
+                <RadzenTextBox @bind-Value="nuevoClienteCorreo" Name="qc-correo" Placeholder="correo@empresa.com" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-telefono">Teléfono *</label>
+                <RadzenTextBox @bind-Value="nuevoClienteTelefono" Name="qc-telefono" Placeholder="3001234567" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div style="grid-column:1/-1;">
+                <label class="field-label" for="qc-comercial">Nombre comercial</label>
+                <RadzenTextBox @bind-Value="nuevoClienteNombreComercial" Name="qc-comercial" Placeholder="Mi Empresa S.A." Style="width:100%; height:var(--height-input);" />
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorClienteRapido))
+        {
+            <p class="msg-error" style="margin-top:var(--space-3);">@errorClienteRapido</p>
+        }
+    </ChildContent>
+    <Footer>
+        <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarFormClienteRapido" Disabled="@guardandoClienteRapido" />
+        <RadzenButton Text="@(guardandoClienteRapido ? "Guardando..." : "Guardar cliente")" Click="GuardarClienteRapidoAsync" Disabled="@guardandoClienteRapido" />
+    </Footer>
+</FormModal>
+
 @* ─── Modal Constructor de Prenda Personalizada ─── *@
 @if (mostrarConstructor)
 {
@@ -380,7 +455,7 @@
         <div class="cnstr-modal" @onclick:stopPropagation="true">
 
             <div class="cnstr-hdr">
-                <h2>Constructor de prenda personalizada</h2>
+                <h2>Servicio de bordado personalizado</h2>
                 <button @onclick="CerrarConstructor" style="background:none; border:none; cursor:pointer; color:var(--color-text-tertiary); font-size:1.25rem; padding:4px; line-height:1;">✕</button>
             </div>
 
@@ -418,6 +493,13 @@
                                        Style="width:120px; height:var(--height-input);" />
                     </div>
 
+                    <div>
+                        <label class="field-label" for="cnstr-precio">Precio del servicio de bordado *</label>
+                        <RadzenNumeric TValue="decimal" @bind-Value="constructorPrecio" Name="cnstr-precio"
+                                       Min="0" Step="1000" Placeholder="Ej: 25000"
+                                       Style="width:100%; height:var(--height-input);" />
+                    </div>
+
                     @foreach (var slot in constructorBordados)
                     {
                         <div class="cnstr-slot">
@@ -439,17 +521,17 @@
                                     <img src="@slot.Base64" alt="diseño @slot.Numero" class="cnstr-img-prev" />
                                 }
                             </div>
+                            <div>
+                                <label class="field-label">Observaciones</label>
+                                <RadzenTextBox @bind-Value="slot.Observaciones" Placeholder="Ej: solo contorno, hilo blanco..."
+                                               Style="width:100%; height:var(--height-input);" />
+                            </div>
                         </div>
                     }
 
-                    <div>
-                        <span class="cnstr-sec-lbl">Datos del cliente</span>
-                        <div style="display:flex; flex-direction:column; gap:var(--space-2);">
-                            <RadzenTextBox @bind-Value="constructorClienteNombre" Placeholder="Nombre *" Style="width:100%; height:var(--height-input);" />
-                            <RadzenTextBox @bind-Value="constructorClienteTelefono" Placeholder="Número de teléfono *" Style="width:100%; height:var(--height-input);" />
-                            <RadzenTextBox @bind-Value="constructorClienteCorreo" Placeholder="Correo electrónico" Style="width:100%; height:var(--height-input);" />
-                        </div>
-                    </div>
+                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:0;">
+                        El cliente se selecciona en el panel de resumen de compra a la derecha.
+                    </p>
 
                     @if (!string.IsNullOrEmpty(constructorError))
                     {

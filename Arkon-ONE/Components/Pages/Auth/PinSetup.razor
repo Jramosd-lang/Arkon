@@ -2,24 +2,26 @@
 @using LogicaNegocio.Servicios
 @inject GlobalState GlobalState
 @inject NavigationManager NavigationManager
+@inject IUsuarioService UsuarioService
+@inject ILogService LogService
 
 <div class="pin-root">
     <div class="pin-card">
         <div class="pin-icon">
             <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
-        <h1 class="pin-title">@(esCambio || requiereAnterior ? "Cambiar PIN de Caja" : "Crear PIN de Caja")</h1>
+        <h1 class="pin-title">@(DebeValidarPinAnterior ? "Cambiar PIN de Caja" : pinRestablecido ? "Crear nuevo PIN de Caja" : "Crear PIN de Caja")</h1>
         <p class="pin-sub">
-            @if (esCambio)
+            @if (DebeValidarPinAnterior)
             { <span>Ingresa tu PIN actual y luego el nuevo PIN.</span> }
-            else if (requiereAnterior)
-            { <span>Ya tienes un PIN. Ingresa el actual para poder cambiarlo.</span> }
+            else if (pinRestablecido)
+            { <span>El PIN anterior fue invalidado por un supervisor. Crea uno nuevo para volver a autorizar cierres de caja.</span> }
             else
             { <span>Hola @(GlobalState.UsuarioActual?.PrimerNombre ?? "")! Crea tu PIN de 4 dígitos para autorizar el cierre de caja.</span> }
         </p>
 
         @* Paso actual *@
-        @if ((esCambio || requiereAnterior) && paso == 0)
+        @if (DebeValidarPinAnterior && paso == 0)
         {
             <span class="pin-label">PIN actual</span>
         }
@@ -66,15 +68,55 @@
             }
         </div>
 
-        @if (!esCambio && !requiereAnterior || paso > 0)
+        @if (!DebeValidarPinAnterior || paso > 0)
         {
             <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">El PIN protege el cierre de caja. Sólo el cajero autorizado puede cerrarlo.</p>
+        }
+        @if (DebeValidarPinAnterior)
+        {
+            <button type="button" @onclick="AbrirRestablecimiento"
+                    style="margin-top:var(--space-3); background:none; border:none; color:var(--color-primary); font:inherit; font-size:var(--font-size-sm); font-weight:700; cursor:pointer;">Olvidé mi PIN</button>
         }
     </div>
 </div>
 
+<FormModal Abierto="mostrarRestablecimiento" Titulo="Restablecer PIN de caja" OnCerrar="CerrarRestablecimiento" AnchoMax="480">
+    <ChildContent>
+        <p style="margin:0 0 var(--space-4); font-size:var(--font-size-sm); color:var(--color-text-secondary);">
+            Un administrador o gerente debe validar sus credenciales para restablecer el PIN. El PIN anterior no se puede recuperar.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:var(--space-3);">
+            <div>
+                <label class="field-label" for="pin-supervisor-correo">Correo del supervisor</label>
+                <input id="pin-supervisor-correo" @bind="correoSupervisor" type="email" autocomplete="username"
+                       style="width:100%; box-sizing:border-box; height:var(--height-input); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:0 var(--space-3); background:var(--color-surface);" />
+            </div>
+            <div>
+                <label class="field-label" for="pin-supervisor-clave">Contraseña del supervisor</label>
+                <input id="pin-supervisor-clave" @bind="contrasenaSupervisor" type="password" autocomplete="current-password"
+                       style="width:100%; box-sizing:border-box; height:var(--height-input); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:0 var(--space-3); background:var(--color-surface);" />
+            </div>
+            <div>
+                <label class="field-label" for="pin-motivo">Motivo</label>
+                <input id="pin-motivo" @bind="motivoRestablecimiento" maxlength="100" placeholder="Ej: PIN olvidado por el cajero"
+                       style="width:100%; box-sizing:border-box; height:var(--height-input); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:0 var(--space-3); background:var(--color-surface);" />
+            </div>
+            @if (!string.IsNullOrEmpty(errorRestablecimiento))
+            {
+                <p role="alert" style="margin:0; color:var(--color-danger-text); font-size:var(--font-size-sm);">@errorRestablecimiento</p>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarRestablecimiento" Disabled="@restableciendo" />
+        <RadzenButton Text="@(restableciendo ? "Validando…" : "Restablecer PIN")" Click="AutorizarRestablecimientoAsync" Disabled="@restableciendo" />
+    </Footer>
+</FormModal>
+
 @code {
     [Parameter][SupplyParameterFromQuery] public bool esCambio { get; set; } = false;
+    [Parameter][SupplyParameterFromQuery] public bool recuperar { get; set; } = false;
+    [Parameter][SupplyParameterFromQuery] public int? usuarioObjetivo { get; set; }
 
     private string pinActual  = "";   // dígitos del paso actual
     private string pinNuevo   = "";   // guardado del primer paso
@@ -82,16 +124,29 @@
     private int    paso       = 0;    // 0=primer pin, 1=confirmar (o 0=actual, 1=nuevo, 2=confirmar)
     private string mensajeError = "";
     private bool   requiereAnterior = false;   // ya existe PIN: exigirlo antes de sobrescribir
+    private bool pinRestablecido;
+    private bool mostrarRestablecimiento;
+    private bool restableciendo;
+    private string correoSupervisor = "";
+    private string contrasenaSupervisor = "";
+    private string motivoRestablecimiento = "";
+    private string errorRestablecimiento = "";
+    private const int MaxIntentosPin = 5;
+
+    private int UsuarioPinId => usuarioObjetivo is > 0 ? usuarioObjetivo.Value : GlobalState.UsuarioActual?.Id ?? 0;
+    private bool EsRestablecimientoDeOtroUsuario => usuarioObjetivo is > 0 && usuarioObjetivo != GlobalState.UsuarioActual?.Id;
+    private bool DebeValidarPinAnterior => (esCambio || requiereAnterior) && !pinRestablecido;
 
     protected override async Task OnInitializedAsync()
     {
         if (!esCambio)
         {
-            var userId = GlobalState.UsuarioActual?.Id ?? 0;
+            var userId = UsuarioPinId;
             var existente = await SecureStorage.Default.GetAsync($"pin_caja_{userId}") ?? "";
             if (!string.IsNullOrEmpty(existente))
                 requiereAnterior = true;
         }
+        if (recuperar) AbrirRestablecimiento();
     }
 
     private async Task PulsarDigito(string d)
@@ -111,19 +166,29 @@
 
     private async Task AvanzarPasoAsync()
     {
-        var userId = GlobalState.UsuarioActual?.Id ?? 0;
+        var userId = UsuarioPinId;
 
-        if (esCambio || requiereAnterior)
+        if (DebeValidarPinAnterior)
         {
             if (paso == 0)
             {
-                var pinGuardado = await SecureStorage.Default.GetAsync($"pin_caja_{userId}") ?? "";
-                if (pinActual != pinGuardado)
+                if (await EstaBloqueadoAsync(userId))
                 {
-                    mensajeError = "PIN actual incorrecto.";
+                    mensajeError = "El PIN está bloqueado. Solicita a un administrador o gerente que lo restablezca.";
                     pinActual = "";
                     return;
                 }
+                var pinGuardado = await SecureStorage.Default.GetAsync($"pin_caja_{userId}") ?? "";
+                if (pinActual != pinGuardado)
+                {
+                    var intentos = await RegistrarIntentoFallidoAsync(userId);
+                    mensajeError = intentos >= MaxIntentosPin
+                        ? "PIN bloqueado tras 5 intentos. Solicita un restablecimiento supervisado."
+                        : $"PIN actual incorrecto. Te quedan {MaxIntentosPin - intentos} intento(s).";
+                    pinActual = "";
+                    return;
+                }
+                await LimpiarIntentosAsync(userId);
                 pinAntiguo = pinActual;
                 pinActual  = "";
                 paso = 1;
@@ -144,6 +209,7 @@
                     return;
                 }
                 await SecureStorage.Default.SetAsync($"pin_caja_{userId}", pinNuevo);
+                await LimpiarIntentosAsync(userId);
                 NavigationManager.NavigateTo(esCambio ? "/configuracion" : "/");
             }
         }
@@ -165,8 +231,104 @@
                     return;
                 }
                 await SecureStorage.Default.SetAsync($"pin_caja_{userId}", pinNuevo);
+                await LimpiarIntentosAsync(userId);
                 NavigationManager.NavigateTo("/");
             }
         }
+    }
+
+    private void AbrirRestablecimiento()
+    {
+        mostrarRestablecimiento = true;
+        errorRestablecimiento = "";
+        contrasenaSupervisor = "";
+    }
+
+    private void CerrarRestablecimiento()
+    {
+        if (restableciendo) return;
+        mostrarRestablecimiento = false;
+        errorRestablecimiento = "";
+        contrasenaSupervisor = "";
+    }
+
+    private async Task AutorizarRestablecimientoAsync()
+    {
+        if (restableciendo) return;
+        errorRestablecimiento = "";
+        if (string.IsNullOrWhiteSpace(correoSupervisor) || string.IsNullOrWhiteSpace(contrasenaSupervisor) || string.IsNullOrWhiteSpace(motivoRestablecimiento))
+        {
+            errorRestablecimiento = "Ingresa el correo, la contraseña y el motivo del restablecimiento.";
+            return;
+        }
+
+        restableciendo = true;
+        try
+        {
+            var supervisor = await UsuarioService.AutenticarAsync(correoSupervisor.Trim(), contrasenaSupervisor);
+            if (supervisor is null || supervisor.RolId is not 1 and not 4)
+            {
+                errorRestablecimiento = "Las credenciales no corresponden a un administrador o gerente activo.";
+                return;
+            }
+
+            var objetivo = await UsuarioService.ObtenerPorIdAsync(UsuarioPinId);
+            if (objetivo is null)
+            {
+                errorRestablecimiento = "No se encontró el usuario cuyo PIN se desea restablecer.";
+                return;
+            }
+
+            SecureStorage.Default.Remove($"pin_caja_{UsuarioPinId}");
+            await LimpiarIntentosAsync(UsuarioPinId);
+            await LogService.RegistrarAsync(
+                "Seguridad",
+                "PIN de caja restablecido con autorización de supervisor",
+                $"Afectado #{objetivo.Id}; supervisor #{supervisor.Id}; motivo: {motivoRestablecimiento.Trim()}",
+                supervisor.Id);
+
+            if (EsRestablecimientoDeOtroUsuario)
+            {
+                NavigationManager.NavigateTo("/configuracion");
+                return;
+            }
+
+            pinRestablecido = true;
+            requiereAnterior = false;
+            esCambio = false;
+            paso = 0;
+            pinActual = "";
+            pinNuevo = "";
+            CerrarRestablecimiento();
+        }
+        catch
+        {
+            errorRestablecimiento = "No se pudo restablecer el PIN. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            restableciendo = false;
+        }
+    }
+
+    private static async Task<bool> EstaBloqueadoAsync(int usuarioId)
+        => (await SecureStorage.Default.GetAsync($"pin_caja_bloqueado_{usuarioId}") ?? "") == "1";
+
+    private static async Task<int> RegistrarIntentoFallidoAsync(int usuarioId)
+    {
+        var texto = await SecureStorage.Default.GetAsync($"pin_caja_intentos_{usuarioId}");
+        _ = int.TryParse(texto, out var intentos);
+        intentos++;
+        await SecureStorage.Default.SetAsync($"pin_caja_intentos_{usuarioId}", intentos.ToString());
+        if (intentos >= MaxIntentosPin)
+            await SecureStorage.Default.SetAsync($"pin_caja_bloqueado_{usuarioId}", "1");
+        return intentos;
+    }
+
+    private static Task LimpiarIntentosAsync(int usuarioId)
+    {
+        SecureStorage.Default.Remove($"pin_caja_intentos_{usuarioId}");
+        SecureStorage.Default.Remove($"pin_caja_bloqueado_{usuarioId}");
+        return Task.CompletedTask;
     }
 }

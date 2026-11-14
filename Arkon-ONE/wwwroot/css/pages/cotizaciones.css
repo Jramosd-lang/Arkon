@@ -1,4 +1,4 @@
-﻿/* Cotizaciones.razor — estilos de página */
+/* Cotizaciones.razor — estilos de página */
     .cot-body { min-height:100vh; background:var(--color-bg); padding-top:5rem; }
     .cot-inner { max-width:90rem; margin:0 auto; padding:var(--space-6); }
 
@@ -8,10 +8,8 @@
     .cot-header-row { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:var(--space-6); flex-wrap:wrap; gap:var(--space-4); }
 
     /* Formulario nueva cotización */
-    .cot-form-card { background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-6); box-shadow:var(--shadow-sm); margin-bottom:var(--space-6); }
     .cot-form-grid { display:grid; grid-template-columns:1.2fr 1fr; gap:var(--space-6); }
     @media (max-width: 1100px) { .cot-form-grid { grid-template-columns:1fr; } }
-    .cot-form-title { font-size:var(--font-size-lg); font-weight:800; color:var(--color-primary); margin:0; }
     .field-label { font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.06em; display:block; margin-bottom:var(--space-1); }
     .subtle-toggle { display:flex; align-items:center; gap:8px; font-size:var(--font-size-xs); color:var(--color-text-secondary); user-select:none; }
     .subtle-toggle input { width:16px; height:16px; }

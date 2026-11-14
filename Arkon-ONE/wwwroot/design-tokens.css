@@ -3,17 +3,24 @@
    Font: Manrope  |  Primary: #00A86B  |  Coral: #E86C6E
    ═══════════════════════════════════════════════ */
 
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+/* Fuente self-hosted (funciona 100% offline; variable 200-800, cubre todos los pesos usados) */
+@font-face {
+  font-family: 'Manrope';
+  src: url('fonts/Manrope.ttf') format('truetype-variations');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
 /* ══════════════════════════════
    LIGHT THEME (default)
    Clean forest-green palette
    ══════════════════════════════ */
 :root {
-  /* Brand */
-  --color-primary:        #00A86B;
-  --color-primary-hover:  #009960;
-  --color-primary-muted:  rgba(0,168,107,.11);
-  --color-primary-subtle: rgba(0,168,107,.06);
+  /* Brand — primario oscurecido a #007A4D para garantizar ≥4.5:1 con texto blanco (WCAG AA) */
+  --color-primary:        #007A4D;
+  --color-primary-hover:  #00693F;
+  --color-primary-muted:  rgba(0,122,77,.11);
+  --color-primary-subtle: rgba(0,122,77,.06);
   --color-secondary:      #1B4D3E;
   --color-tertiary:       #E86C6E;
 
@@ -22,6 +29,14 @@
   --color-warning:  #d97706;
   --color-danger:   #E86C6E;
   --color-info:     #0284c7;
+
+  /* Variantes de texto pequeño sobre fondos claros (≥4.5:1 sobre surface/blanco).
+     Usar en badges, labels y texto informativo; los vivos quedan para fondos/iconos/bordes. */
+  --color-success-text: #007A4D;
+  --color-warning-text: #b45309;
+  --color-danger-text:  #b91c1c;
+  --color-info-text:    #0369a1;
+  --color-primary-ink:  #005C3A;
 
   /* Light surfaces */
   --color-bg:             #edf5f0;   /* soft green-tinted page bg */
@@ -82,6 +97,12 @@
   --color-warning:  #fbbf24;
   --color-danger:   #F08082;
   --color-info:     #7dd3fc;
+
+  --color-success-text: #4ade80;
+  --color-warning-text: #fbbf24;
+  --color-danger-text:  #fca5a5;
+  --color-info-text:    #7dd3fc;
+  --color-primary-ink:  #4ade80;
 
   --color-bg:             #0f1110;
   --color-surface:        #181e1b;

@@ -1,0 +1,114 @@
+﻿@* ══════════════════════════════════════════════════════════════
+   FormModal — modal de formulario reutilizable.
+   Un solo patrón para todos los formularios de agregar/modificar:
+   overlay + role="dialog" + foco automático al primer campo.
+   Solo se cierra mediante los botones explícitos del formulario.
+   Uso:
+     <FormModal Abierto="@mostrarForm" Titulo="Nuevo usuario" OnCerrar="CerrarForm">
+         <... campos ...>
+         <Footer>
+             <button>Cancelar</button>
+             <button>Guardar</button>
+         </Footer>
+     </FormModal>
+   ══════════════════════════════════════════════════════════════ *@
+@inject IJSRuntime JS
+
+@if (Abierto)
+{
+    <div id="@_overlayId" class="fm-overlay">
+        <div class="fm-modal" @onclick:stopPropagation="true" role="dialog" aria-modal="true" aria-labelledby="@_tituloId" style="max-width:@(AnchoMax)px;">
+            <div class="fm-header">
+                <h2 id="@_tituloId" class="fm-titulo">@Titulo</h2>
+            </div>
+            <div class="fm-cuerpo">@ChildContent</div>
+            @if (Footer is not null)
+            {
+                <div class="fm-pie">@Footer</div>
+            }
+        </div>
+    </div>
+}
+
+<style>
+    .fm-overlay {
+        /* El encabezado de la app es fijo (4rem). Reservar este espacio evita
+           que el título del modal quede detrás de él en formularios extensos. */
+        position: fixed;
+        top: calc(4rem + var(--space-3)); right: 0; bottom: var(--space-3); left: 0;
+        z-index: 12000;
+        isolation: isolate;
+        background: var(--overlay-bg, rgba(0,0,0,.5));
+        display: flex; align-items: center; justify-content: center;
+        padding: var(--space-2) var(--space-4);
+        animation: fm-fade var(--trans-fast, 120ms) both;
+    }
+    .fm-modal {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-lg);
+        max-height: 100%;
+        min-height: 0;
+        display: flex; flex-direction: column;
+        animation: fm-slide var(--trans-base, 200ms) both;
+    }
+    .fm-header {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: var(--space-4) var(--space-5);
+        border-bottom: 1px solid var(--color-border);
+        flex-shrink: 0;
+    }
+    .fm-titulo {
+        margin: 0; font-size: var(--font-size-lg); font-weight: 800;
+        color: var(--color-text); font-family: var(--font-family);
+    }
+    .fm-cuerpo { padding: var(--space-5); overflow-y: auto; }
+    .fm-pie {
+        background: var(--color-surface);
+        display: flex; justify-content: flex-end; gap: var(--space-2);
+        padding: var(--space-4) var(--space-5);
+        border-top: 1px solid var(--color-border);
+        flex-shrink: 0;
+    }
+    @@keyframes fm-fade { from { opacity: 0; } to { opacity: 1; } }
+    @@keyframes fm-slide { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    @@media (max-width: 600px) {
+        .fm-overlay { top: var(--space-3); bottom: calc(var(--bnav-h) + var(--space-3)); padding: 0 var(--space-2); }
+        .fm-modal { max-height: 100%; }
+    }
+</style>
+
+@code {
+    [Parameter, EditorRequired] public bool Abierto { get; set; }
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter] public int AnchoMax { get; set; } = 540;
+    [Parameter, EditorRequired] public EventCallback OnCerrar { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+
+    private readonly string _overlayId = $"fm-{Guid.NewGuid():N}";
+    private readonly string _tituloId = $"fm-titulo-{Guid.NewGuid():N}";
+    private bool _abiertoAntes;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Abierto && !_abiertoAntes)
+        {
+            _abiertoAntes = true;
+            try { await JS.InvokeVoidAsync("arkonKeys.focusFirstIn", _overlayId); }
+            catch { /* JS aún no disponible */ }
+        }
+        else if (!Abierto)
+        {
+            _abiertoAntes = false;
+        }
+    }
+
+    /// <summary>Los formularios se cierran exclusivamente desde sus botones de acción.</summary>
+    [Parameter] public bool PermitirCierre { get; set; } = true;
+}

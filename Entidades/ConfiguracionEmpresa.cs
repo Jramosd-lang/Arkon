@@ -57,6 +57,11 @@ namespace Entidades
         [Column("pie_factura")]
         public string? PieFactura { get; set; }
 
+        /// <summary>Símbolo de moneda mostrado en toda la UI (ej. "$").</summary>
+        [MaxLength(5)]
+        [Column("simbolo_moneda")]
+        public string SimboloMoneda { get; set; } = "$";
+
         /// <summary>Ancho de papel del ticket térmico en mm (80 = estándar, 58 = mini).</summary>
         [Column("ticket_ancho_mm")]
         public int TicketAnchoMm { get; set; } = 80;

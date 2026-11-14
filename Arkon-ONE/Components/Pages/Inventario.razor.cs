@@ -1,6 +1,9 @@
+using LogicaNegocio.Constantes;
 using Entidades;
+using Arkon_ONE.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Radzen;
 
 namespace Arkon_ONE.Components.Pages;
 
@@ -18,6 +21,8 @@ public partial class Inventario
     private string terminoBusqueda = "";
     private int categoriaFiltroId = 0;
     private decimal valorTotal = 0;
+    private int totalProductos;
+    private const int TamanoPagina = 20;
 
     // ─── Editar modal ───
     private bool mostrarEditar    = false;
@@ -61,23 +66,31 @@ public partial class Inventario
             mensajeEditar = "Selecciona una categoría.";
             return;
         }
+        if (productoEditar.PrecioBase <= 0)
+        {
+            exitoEditar   = false;
+            mensajeEditar = "El precio de venta debe ser mayor a 0.";
+            return;
+        }
+        if (productoEditar.CostoEstimado > 0 && productoEditar.CostoEstimado >= productoEditar.PrecioBase)
+        {
+            exitoEditar   = false;
+            mensajeEditar = $"El costo estimado ({Moneda.Monto(productoEditar.CostoEstimado)}) no puede ser mayor o igual al precio de venta ({Moneda.Monto(productoEditar.PrecioBase)}). ¿Los pusiste al revés? Precio = lo que cobra el cliente; costo = lo que te cuesta a ti.";
+            return;
+        }
 
         guardandoEditar = true;
         try
         {
             await ProductoService.ActualizarAsync(productoEditar);
-            // Refresh list in memory
-            productos = await ProductoService.ObtenerActivosAsync();
-            productosFiltrados = productos;
-            Filtrar();
-            valorTotal    = productos.Sum(p => p.PrecioBase);
+            await Filtrar();
             exitoEditar   = true;
             mensajeEditar = "Producto actualizado correctamente.";
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             exitoEditar   = false;
-            mensajeEditar = $"Error: {ex.Message}";
+            mensajeEditar = "No se pudo guardar la edición del producto. Inténtalo de nuevo.";
         }
         finally
         {
@@ -91,25 +104,19 @@ public partial class Inventario
         var file = e.File;
         if (file is null) return;
 
-        using var ms = new MemoryStream();
-        using var stream = file.OpenReadStream(maxAllowedSize: 6_291_456);
-        await stream.CopyToAsync(ms);
-        var bytes = ms.ToArray();
+        if (file.Size > ServicioImagenes.TamanoMaximoCarga)
+        {
+            Notificacion.MostrarAdvertencia($"La imagen supera el límite de 6 MB ({file.Size / 1_048_576.0:0.0} MB). Elige una más ligera o comprímela.");
+            return;
+        }
 
         try
         {
-            var dir = Path.Combine(FileSystem.AppDataDirectory, "imagenes", "productos");
-            Directory.CreateDirectory(dir);
-            var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
-            if (string.IsNullOrEmpty(ext)) ext = "png";
-            var nombre = $"prod_{DateTime.Now:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
-            var ruta = Path.Combine(dir, nombre);
-            await File.WriteAllBytesAsync(ruta, bytes);
-            productoEditar.UrlImagen = ruta;
+            productoEditar.UrlImagen = await Imagenes.GuardarOptimizadaAsync(file, "productos", "prod");
         }
         catch
         {
-            productoEditar.UrlImagen = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+            Notificacion.MostrarError("No se pudo cargar la imagen. Inténtalo de nuevo o elige otro archivo.");
         }
 
         await InvokeAsync(StateHasChanged);
@@ -157,16 +164,13 @@ public partial class Inventario
 
     protected override async Task OnInitializedAsync()
     {
-        productos = await ProductoService.ObtenerActivosAsync();
-        productosFiltrados = productos;
-        await ImagenCache.PrecargarAsync(productos.Select(p => p.UrlImagen));
         categorias = await CategoriaService.ObtenerTodasAsync();
-        valorTotal = productos.Sum(p => p.PrecioBase);
 
         categoriasOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Todas las categorías") };
         categoriasOpciones.AddRange(categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)));
         categoriasSoloOpciones = categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)).ToList();
 
+        await CargarPaginaProductosAsync(new LoadDataArgs { Skip = 0, Top = TamanoPagina });
         await RefrescarStockAsync();
 
         cargando = false;
@@ -187,24 +191,41 @@ public partial class Inventario
 
     private int StockTotal(Producto p) => stockPorProducto.GetValueOrDefault(p.Id, 0);
 
-    private void OnBusquedaInput(ChangeEventArgs e)
+    private int _busquedaVersion;
+
+    private async Task OnBusquedaInput(ChangeEventArgs e)
     {
         terminoBusqueda = e.Value?.ToString() ?? "";
-        Filtrar();
+        var version = ++_busquedaVersion;
+
+        try
+        {
+            // Debounce: al teclear rápido solo se consulta la última versión.
+            await Task.Delay(200);
+            if (version != _busquedaVersion) return;
+            await CargarPaginaProductosAsync(new LoadDataArgs { Skip = 0, Top = TamanoPagina });
+        }
+        catch (Exception ex)
+        {
+            Services.CrashLogger.Registrar("[Inventario] Búsqueda de productos", ex);
+        }
     }
 
-    private void Filtrar()
+    private async Task Filtrar()
     {
-        IEnumerable<Producto> q = productos;
-        if (categoriaFiltroId > 0)
-            q = q.Where(p => p.CategoriaId == categoriaFiltroId);
-        if (!string.IsNullOrWhiteSpace(terminoBusqueda))
-        {
-            var t = terminoBusqueda.Trim().ToLower();
-            q = q.Where(p => p.Nombre.ToLower().Contains(t)
-                          || (p.CodigoSku != null && p.CodigoSku.ToLower().Contains(t)));
-        }
-        productosFiltrados = q.ToList();
+        await CargarPaginaProductosAsync(new LoadDataArgs { Skip = 0, Top = TamanoPagina });
+    }
+
+    private async Task CargarPaginaProductosAsync(LoadDataArgs args)
+    {
+        var tamano = Math.Clamp(args.Top ?? TamanoPagina, 1, 200);
+        var pagina = (args.Skip ?? 0) / tamano + 1;
+        var resultado = await ProductoService.ObtenerPaginaAsync(terminoBusqueda, categoriaFiltroId, pagina, tamano);
+        productos = resultado.Items;
+        productosFiltrados = productos;
+        totalProductos = resultado.Total;
+        valorTotal = productos.Sum(p => p.PrecioBase);
+        await ImagenCache.PrecargarAsync(productos.Select(p => p.UrlImagen));
     }
 
     private void AbrirAjuste(Producto p)
@@ -262,10 +283,10 @@ public partial class Inventario
             cantidadAjuste      = 1;
             observacionesAjuste = "";
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             exitoAjuste   = false;
-            mensajeAjuste = $"Error: {ex.Message}";
+            mensajeAjuste = "No se pudo registrar el ajuste de inventario. Inténtalo de nuevo.";
         }
         finally
         {
@@ -280,7 +301,7 @@ public partial class Inventario
         {
             ("Total productos",   productos.Count.ToString(), "", ""),
             ("Categorías",        categorias.Count.ToString(), "", ""),
-            ("Valor inventario",  $"$ {valorTotal:N2}", "Precio base × activos", ""),
+            ("Valor inventario",  Moneda.Monto(valorTotal), "Precio base × activos", ""),
             ("Sin stock",         sinStock.ToString(), sinStock > 0 ? "requieren reposición" : "todo disponible",
              sinStock > 0 ? "var(--color-danger)" : ""),
         };

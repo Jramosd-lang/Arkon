@@ -57,6 +57,14 @@ namespace Entidades
         [Column("observaciones")]
         public string? Observaciones { get; set; }
 
+        /// <summary>
+        /// Cargo de servicio (bordado agregado a un producto): no descuenta stock
+        /// y su precio completo es margen. Lleva ProductoId del producto decorado
+        /// para atribuir la ganancia de bordados en los informes.
+        /// </summary>
+        [Column("es_servicio")]
+        public bool EsServicio { get; set; }
+
         // 🔥 Navegación
 
         public OrdenTrabajo OrdenTrabajo { get; set; } = null!;

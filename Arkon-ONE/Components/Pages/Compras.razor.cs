@@ -7,353 +7,209 @@ namespace Arkon_ONE.Components.Pages;
 
 public partial class Compras
 {
-    private static class EstadoCompra
-    {
-        public const string Pendiente = "pendiente";
-        public const string Parcial   = "parcial";
-        public const string Recibida  = "recibida";
-        public const string Cancelada = "cancelada";
-    }
+    // ─── Insumos y gastos (módulo único de compras) ───
+    private List<Insumo> insumos = new();
+    private List<CompraInsumo> comprasInsumos = new();
+    private decimal gastoTotalPeriodo;
+    private string gastoRango = "mes";
+    private Dictionary<string, decimal> gastoPorInsumo = new();
 
-    private record EstadoOpcion(string Label, string Value);
-    private static readonly List<EstadoOpcion> estadosOpciones = new()
-    {
-        new("Todos los estados", ""),
-        new("Pendientes",  EstadoCompra.Pendiente),
-        new("Parcialmente recibidas", EstadoCompra.Parcial),
-        new("Recibidas",   EstadoCompra.Recibida),
-        new("Canceladas",  EstadoCompra.Cancelada),
-    };
-
-    // â”€â”€â”€ Lista â”€â”€â”€
-    private List<OrdenCompra> todasOrdenes    = new();
-    private List<OrdenCompra> ordenesFiltradas = new();
+    private bool creandoInsumo = false;
+    private int compraInsumoId = 0;
+    private string nuevoInsumoNombre = "";
+    private string nuevoInsumoUnidad = "unidad";
+    private decimal compraCantidad = 1;
+    private decimal compraPrecioUnit = 0;
+    private string compraObs = "";
+    private bool guardandoCompra = false;
+    private string mensajeGastos = "";
     private bool cargando = true;
-    private string busqueda    = "";
-    private string filtroEstado = "";
 
-    private const int TamanoPagina = 15;
-    private int paginaActual = 1;
-    private int TotalPaginas => (int)Math.Ceiling(ordenesFiltradas.Count / (double)TamanoPagina);
-    private IEnumerable<OrdenCompra> OrdenesPagina =>
-        ordenesFiltradas.Skip((paginaActual - 1) * TamanoPagina).Take(TamanoPagina);
-    private void CambiarPagina(int p) { if (p >= 1 && p <= TotalPaginas) paginaActual = p; }
+    private int editInsumoId = 0;
+    private string editInsumoNombre = "";
+    private string editInsumoUnidad = "";
 
-    private void Filtrar()
-    {
-        IEnumerable<OrdenCompra> q = todasOrdenes;
-        if (!string.IsNullOrEmpty(filtroEstado))
-            q = q.Where(o => o.Estado == filtroEstado);
-        if (!string.IsNullOrWhiteSpace(busqueda))
-        {
-            var t = busqueda.Trim().ToLower();
-            q = q.Where(o => (o.Numero ?? "").ToLower().Contains(t)
-                          || (o.Proveedor?.NombreComercial ?? "").ToLower().Contains(t)
-                          || (o.Proveedor?.PrimerNombre ?? "").ToLower().Contains(t));
-        }
-        ordenesFiltradas = q.ToList();
-        paginaActual = 1;
-    }
-
-    private void OnBusquedaInput(ChangeEventArgs e) { busqueda = e.Value?.ToString() ?? ""; Filtrar(); }
-
-    // â”€â”€â”€ Init â”€â”€â”€
     protected override async Task OnInitializedAsync()
     {
-        Nav.LocationChanged += OnLocationChanged;
-        await CargarAsync();
-    }
-
-    private async void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
-    {
         try
         {
-            if (new Uri(e.Location).AbsolutePath.Equals("/compras", StringComparison.OrdinalIgnoreCase))
-            {
-                await CargarAsync();
-                await InvokeAsync(StateHasChanged);
-            }
+            await CargarGastosAsync();
         }
-        catch (Exception ex)
+        catch
         {
-            Console.Error.WriteLine($"[Compras] Carga al navegar falló: {ex}");
+            Notificacion.MostrarError("No se pudieron cargar los insumos y gastos.");
+        }
+        finally
+        {
+            cargando = false;
         }
     }
 
-    private async Task CargarAsync()
+    private (DateTime Desde, DateTime Hasta) RangoGasto() => gastoRango switch
     {
-        todasOrdenes = await OrdenCompraService.ObtenerTodasAsync();
-        proveedores  = await OrdenCompraService.ObtenerProveedoresAsync();
-        var existencias = await InventarioService.ObtenerExistenciasAsync();
-        variantesDisponibles = existencias.Select(e => e.Variante)
-            .Where(v => v is not null)
-            .DistinctBy(v => v.Id)
-            .ToList();
-        Filtrar();
-        cargando = false;
-    }
-
-    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
-
-    // â”€â”€â”€ Stats â”€â”€â”€
-    private List<(string, string, string, string)> GetStats()
-    {
-        var totalCosto = todasOrdenes.Sum(o => o.TotalMonto ?? 0);
-        return new List<(string, string, string, string)>
-        {
-            ("Total OC",     todasOrdenes.Count.ToString(), "", ""),
-            ("Pendientes",   todasOrdenes.Count(o => o.Estado == EstadoCompra.Pendiente).ToString(), "", "var(--color-warning)"),
-            ("Parciales",    todasOrdenes.Count(o => o.Estado == EstadoCompra.Parcial).ToString(), "", "var(--color-primary)"),
-            ("Costo total",  $"$ {totalCosto:N0}", "histórico", ""),
-        };
-    }
-
-    private static string BadgeClass(string? estado) => estado switch
-    {
-        EstadoCompra.Recibida  => "badge-recibida",
-        EstadoCompra.Parcial   => "badge-parcial",
-        EstadoCompra.Cancelada => "badge-cancelada",
-        _                      => "badge-pendiente"
+        "semana" => (DateTime.Today.AddDays(-6), DateTime.Now),
+        "mes"    => (new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1), DateTime.Now),
+        _        => (new DateTime(DateTime.Now.Year, 1, 1), DateTime.Now)
     };
 
-    // â”€â”€â”€ Proveedores â”€â”€â”€
-    private List<Proveedor> proveedores = new();
-    private bool mostrarNuevoProveedor = false;
-    private bool guardandoProv = false;
-    private string mensajeProv = "";
-    private Proveedor nuevoProv = new() { Estado = Estado.Activo, Correo = "", Telefono = "", PrimerNombre = "", PrimerApellido = "" };
-
-    private void AbrirNuevoProveedor()
+    private async Task CargarGastosAsync()
     {
-        nuevoProv = new() { Estado = Estado.Activo, Correo = "", Telefono = "", PrimerNombre = "", PrimerApellido = "" };
-        mensajeProv = "";
-        mostrarNuevoProveedor = true;
+        var (desde, hasta) = RangoGasto();
+        insumos = await GastoService.ObtenerInsumosAsync(incluirInactivos: false);
+        comprasInsumos = await GastoService.ObtenerComprasAsync(desde, hasta);
+        gastoTotalPeriodo = await GastoService.ObtenerTotalGastosAsync(desde, hasta);
+        gastoPorInsumo = await GastoService.ObtenerGastoPorInsumoAsync(desde, hasta);
     }
 
-    private async Task GuardarProveedorAsync()
+    private Task CambiarGastoRango(string r)
     {
-        if (string.IsNullOrWhiteSpace(nuevoProv.PrimerNombre) || string.IsNullOrWhiteSpace(nuevoProv.Telefono) || string.IsNullOrWhiteSpace(nuevoProv.Correo))
-        {
-            mensajeProv = "Nombre, teléfono y correo son obligatorios.";
-            return;
-        }
-        guardandoProv = true;
+        gastoRango = r;
+        return CargarGastosAsync();
+    }
+
+    private string GastoRangoTexto => gastoRango switch
+    {
+        "semana" => "Últimos 7 días",
+        "mes"    => "Mes actual",
+        _        => "Año actual"
+    };
+
+    private decimal TotalCompraForm => Math.Round(compraCantidad * compraPrecioUnit, 2, MidpointRounding.AwayFromZero);
+
+    private async Task RegistrarCompraAsync()
+    {
+        if (guardandoCompra) return;
+        mensajeGastos = "";
         try
         {
-            await OrdenCompraService.CrearProveedorAsync(nuevoProv);
-            proveedores = await OrdenCompraService.ObtenerProveedoresAsync();
-            formProveedorId = nuevoProv.Id;
-            mostrarNuevoProveedor = false;
-        }
-        catch (Exception ex) { mensajeProv = $"Error: {ex.Message}"; }
-        finally { guardandoProv = false; }
-    }
-
-    // â”€â”€â”€ Variantes disponibles â”€â”€â”€
-    private List<VarianteProducto> variantesDisponibles = new();
-
-    // â”€â”€â”€ Form nueva OC â”€â”€â”€
-    private bool mostrarForm    = false;
-    private bool guardando      = false;
-    private bool exitoForm      = false;
-    private string mensajeForm  = "";
-    private int formProveedorId = 0;
-    private DateTime? formFechaEstimada;
-    private string formCondiciones = "";
-    private List<ItemForm> formItems = new();
-    private int itemVarianteId = 0;
-    private int itemCantidad   = 1;
-    private decimal itemCosto  = 0;
-
-    private record ItemForm(int VarianteId, string NombreProducto, int Cantidad, decimal CostoUnitario);
-
-    private void AbrirNueva()
-    {
-        formProveedorId   = proveedores.Count > 0 ? proveedores[0].Id : 0;
-        formFechaEstimada = DateTime.Today.AddDays(7);
-        formCondiciones   = "";
-        formItems         = new();
-        itemVarianteId    = variantesDisponibles.Count > 0 ? variantesDisponibles[0].Id : 0;
-        itemCantidad      = 1;
-        itemCosto         = 0;
-        mensajeForm       = "";
-        exitoForm         = false;
-        mostrarForm       = true;
-    }
-
-    private void CerrarForm() { mostrarForm = false; mensajeForm = ""; }
-
-    private void AgregarItem()
-    {
-        if (itemVarianteId == 0 || itemCantidad <= 0 || itemCosto <= 0)
-        {
-            mensajeForm = "Selecciona variante, cantidad y costo para agregar.";
-            return;
-        }
-        mensajeForm = "";
-        var v = variantesDisponibles.FirstOrDefault(x => x.Id == itemVarianteId);
-        var nombre = v is null ? $"Variante #{itemVarianteId}"
-            : $"{v.Producto?.Nombre} {(v.Talla != null ? $"· {v.Talla}" : "")} {(v.Color != null ? $"· {v.Color}" : "")}".Trim();
-        formItems.Add(new ItemForm(itemVarianteId, nombre, itemCantidad, itemCosto));
-        itemCantidad = 1;
-        itemCosto    = 0;
-    }
-
-    private async Task GuardarOrdenAsync()
-    {
-        mensajeForm = "";
-        if (formProveedorId == 0) { mensajeForm = "Selecciona un proveedor."; return; }
-        if (!formItems.Any()) { mensajeForm = "Agrega al menos un producto."; return; }
-
-        guardando = true;
-        try
-        {
-            var sede = (await InventarioService.ObtenerExistenciasAsync())
-                .FirstOrDefault()?.UbicacionId ?? 1;
-
-            var items = formItems.Select(i => new ItemOrdenCompra
+            int insumoId;
+            if (creandoInsumo)
             {
-                VarianteId       = i.VarianteId,
-                CantidadOrdenada = i.Cantidad,
-                CantidadRecibida = 0,
-                CostoUnitario    = i.CostoUnitario,
-                SubtotalMonto    = i.CostoUnitario * i.Cantidad,
-            }).ToList();
-
-            var subtotal = items.Sum(i => i.SubtotalMonto ?? 0);
-            var orden = new OrdenCompra
+                if (string.IsNullOrWhiteSpace(nuevoInsumoNombre))
+                {
+                    mensajeGastos = "Escribe el nombre del nuevo insumo.";
+                    return;
+                }
+                var creado = await GastoService.CrearInsumoAsync(nuevoInsumoNombre, nuevoInsumoUnidad);
+                insumoId = creado.Id;
+            }
+            else
             {
-                Estado                  = EstadoCompra.Pendiente,
-                ProveedorId             = formProveedorId,
-                UbicacionDestinoId      = sede,
-                UsuarioId               = GlobalState.UsuarioActual?.Id ?? 1,
-                FechaEstimadaRecepcion  = formFechaEstimada,
-                CondicionesPago         = formCondiciones,
-                SubtotalMonto           = subtotal,
-                TotalMonto              = subtotal,
-                ItemsOrdenCompra        = items,
-            };
+                insumoId = compraInsumoId;
+                if (insumoId == 0)
+                {
+                    mensajeGastos = "Selecciona un insumo (o crea uno nuevo).";
+                    return;
+                }
+            }
 
-            await OrdenCompraService.CrearAsync(orden);
-            todasOrdenes = await OrdenCompraService.ObtenerTodasAsync();
-            Filtrar();
-            exitoForm   = true;
-            mensajeForm = $"Orden {orden.Numero} creada correctamente.";
-            formItems   = new();
+            await GastoService.RegistrarCompraAsync(insumoId, compraCantidad, compraPrecioUnit, compraObs);
+            Notificacion.MostrarExito("Compra registrada.");
+            compraCantidad = 1;
+            compraPrecioUnit = 0;
+            compraObs = "";
+            await CargarGastosAsync();
         }
-        catch (Exception ex) { exitoForm = false; mensajeForm = $"Error: {ex.Message}"; }
-        finally { guardando = false; }
-    }
-
-    // â”€â”€â”€ Detalle â”€â”€â”€
-    private OrdenCompra? ordenDetalle;
-
-    private async Task AbrirDetalle(OrdenCompra o)
-    {
-        ordenDetalle = await OrdenCompraService.ObtenerPorIdAsync(o.Id);
-    }
-
-    // â”€â”€â”€ Cancelar â”€â”€â”€
-    private async Task CancelarOrdenAsync(int id)
-    {
-        await OrdenCompraService.CambiarEstadoAsync(id, EstadoCompra.Cancelada);
-        todasOrdenes = await OrdenCompraService.ObtenerTodasAsync();
-        Filtrar();
-    }
-
-    // â”€â”€â”€ Recepción â”€â”€â”€
-    private bool mostrarRecepcion    = false;
-    private bool guardandoRecepcion  = false;
-    private bool exitoRecepcion      = false;
-    private string mensajeRecepcion  = "";
-    private string observacionesRecepcion = "";
-    private OrdenCompra? ordenRecepcion;
-    private List<ItemRecepcion> recepcionItems = new();
-
-    private class ItemRecepcion
-    {
-        public int    ItemId            { get; init; }
-        public int    VarianteId        { get; init; }
-        public string NombreProducto    { get; init; } = "";
-        public int    CantidadOrdenada  { get; init; }
-        public int    CantidadRecibida  { get; set; }
-        public int    CantidadAhora     { get; set; }
-    }
-
-    private async Task AbrirRecepcion(OrdenCompra o)
-    {
-        ordenRecepcion = await OrdenCompraService.ObtenerPorIdAsync(o.Id);
-        if (ordenRecepcion is null) return;
-        recepcionItems = ordenRecepcion.ItemsOrdenCompra.Select(it => new ItemRecepcion
+        catch (InvalidOperationException ex)
         {
-            ItemId           = it.Id,
-            VarianteId       = it.VarianteId,
-            NombreProducto   = $"{it.Variante?.Producto?.Nombre} {(it.Variante?.Talla != null ? $"· {it.Variante.Talla}" : "")} {(it.Variante?.Color != null ? $"· {it.Variante.Color}" : "")}".Trim(),
-            CantidadOrdenada = it.CantidadOrdenada,
-            CantidadRecibida = it.CantidadRecibida,
-            CantidadAhora    = 0,
-        }).ToList();
-        observacionesRecepcion = "";
-        mensajeRecepcion       = "";
-        exitoRecepcion         = false;
-        mostrarRecepcion       = true;
+            mensajeGastos = ex.Message;
+        }
+        catch
+        {
+            mensajeGastos = "No se pudo registrar la compra.";
+            Notificacion.MostrarError(mensajeGastos);
+        }
+        finally
+        {
+            guardandoCompra = false;
+        }
     }
 
-    private void CerrarRecepcion() { mostrarRecepcion = false; ordenRecepcion = null; }
-
-    private async Task ConfirmarRecepcionAsync()
+    private async Task EliminarCompraAsync(CompraInsumo compra)
     {
-        if (guardandoRecepcion) return;
-        mensajeRecepcion = "";
-        guardandoRecepcion = true;
+        var ok = await Confirmacion.Confirmar("¿Eliminar compra?",
+            $"Se eliminará el registro de {compra.Insumo?.Nombre} por {Moneda.Monto(compra.Total)}.", "Eliminar");
+        if (!ok) return;
         try
         {
-            var userId = GlobalState.UsuarioActual?.Id ?? 1;
-
-            var ordenActualizada = await OrdenCompraService.RegistrarRecepcionAsync(
-                ordenRecepcion!.Id,
-                recepcionItems.Where(i => i.CantidadAhora > 0).Select(i => (i.ItemId, i.CantidadAhora)),
-                userId,
-                observacionesRecepcion);
-
-            ordenRecepcion = ordenActualizada;
-            foreach (var it in recepcionItems)
-                it.CantidadAhora = 0;
-
-            todasOrdenes = await OrdenCompraService.ObtenerTodasAsync();
-            Filtrar();
-            exitoRecepcion   = true;
-            mensajeRecepcion = $"Recepción registrada. Estado: {ordenActualizada.Estado}.";
+            await GastoService.EliminarCompraAsync(compra.Id);
+            Notificacion.MostrarExito("Compra eliminada.");
+            await CargarGastosAsync();
         }
-        catch (Exception ex) { exitoRecepcion = false; mensajeRecepcion = $"Error: {ex.Message}"; }
-        finally { guardandoRecepcion = false; }
-    }
-
-    private async Task ExportarOcPdfAsync(OrdenCompra? orden)
-    {
-        if (orden is null) return;
-        var empresa = await EmpresaService.ObtenerAsync();
-        var ruta    = await PdfService.GenerarOrdenCompraAsync(orden, empresa);
-        try { await Share.Default.RequestAsync(new ShareFileRequest { Title = "Orden de Compra PDF", File = new ShareFile(ruta) }); }
-        catch { }
-    }
-
-    private async Task ExportarCsvAsync()
-    {
-        var filas = ordenesFiltradas.Select(o => new[]
+        catch
         {
-            o.Numero,
-            CsvExporter.FechaCorta(o.FechaCreacion),
-            $"{o.Proveedor?.PrimerNombre} {o.Proveedor?.PrimerApellido}".Trim(),
-            o.Estado,
-            $"{o.ItemsOrdenCompra?.Count ?? 0}",
-            CsvExporter.Num(o.SubtotalMonto ?? 0),
-            CsvExporter.Num(o.TotalMonto ?? 0),
-            o.FechaEstimadaRecepcion.HasValue ? CsvExporter.FechaCorta(o.FechaEstimadaRecepcion.Value) : "",
-        });
-        var ruta = await CsvExporter.GuardarAsync("compras",
-            new[] { "Número", "Fecha", "Proveedor", "Estado", "Items", "Subtotal", "Total", "Fecha Estimada" }, filas);
-        try { await Share.Default.RequestAsync(new ShareFileRequest { Title = "Exportar compras", File = new ShareFile(ruta) }); }
-        catch { }
+            Notificacion.MostrarError("No se pudo eliminar la compra.");
+        }
+    }
+
+    private void IniciarEditarInsumo(Insumo i)
+    {
+        editInsumoId = i.Id;
+        editInsumoNombre = i.Nombre;
+        editInsumoUnidad = i.Unidad;
+    }
+
+    private async Task GuardarEditarInsumoAsync()
+    {
+        if (editInsumoId == 0) return;
+        try
+        {
+            await GastoService.ActualizarInsumoAsync(editInsumoId, editInsumoNombre, editInsumoUnidad);
+            editInsumoId = 0;
+            Notificacion.MostrarExito("Insumo actualizado.");
+            await CargarGastosAsync();
+        }
+        catch
+        {
+            Notificacion.MostrarError("No se pudo actualizar el insumo.");
+        }
+    }
+
+    private async Task DesactivarInsumoAsync(Insumo i)
+    {
+        var ok = await Confirmacion.Confirmar("¿Desactivar insumo?",
+            $"{i.Nombre} dejará de aparecer para nuevas compras. Su histórico se conserva.", "Desactivar");
+        if (!ok) return;
+        try
+        {
+            await GastoService.DesactivarInsumoAsync(i.Id);
+            Notificacion.MostrarExito("Insumo desactivado.");
+            await CargarGastosAsync();
+        }
+        catch
+        {
+            Notificacion.MostrarError("No se pudo desactivar el insumo.");
+        }
+    }
+
+    private decimal PctGastoInsumo(decimal total)
+        => gastoTotalPeriodo <= 0 ? 0 : (int)Math.Round(total / gastoTotalPeriodo * 100);
+
+    private async Task ExportarGastosCsvAsync()
+    {
+        try
+        {
+            var (desde, hasta) = RangoGasto();
+            var compras = await GastoService.ObtenerComprasAsync(desde, hasta);
+            var filas = compras.Select(c => new[]
+            {
+                CsvExporter.Fecha(c.Fecha),
+                c.Insumo?.Nombre ?? "",
+                c.Insumo?.Unidad ?? "",
+                CsvExporter.Num(c.Cantidad),
+                CsvExporter.Num(c.PrecioUnitario),
+                CsvExporter.Num(c.Total),
+                c.Observaciones ?? ""
+            });
+            var contenido = CsvExporter.ConstruirCsv(
+                new[] { "Fecha", "Insumo", "Unidad", "Cantidad", "PrecioUnitario", "Total", "Observaciones" }, filas);
+            var ruta = await Archivos.GuardarCsvAsync("gastos", contenido);
+            if (ruta is null) { Notificacion.MostrarInfo("Exportación cancelada."); return; }
+            Notificacion.MostrarExito($"CSV guardado: {Path.GetFileName(ruta)}");
+        }
+        catch
+        {
+            Notificacion.MostrarError("No se pudo exportar el CSV de gastos.");
+        }
     }
 }

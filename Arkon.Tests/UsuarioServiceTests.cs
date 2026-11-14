@@ -99,5 +99,58 @@ namespace Arkon.Tests
             Assert.Equal(hashOriginal, enDb.ContrasenaHash);
             Assert.Equal("NombreCambiado", enDb.PrimerNombre);
         }
+
+        [Fact]
+        public async Task Eliminar_NoPermiteDesactivarAlUltimoAdministradorActivo()
+        {
+            var servicio = Db.Servicio<UsuarioService>();
+            var admin = await servicio.CrearAsync(new Usuario
+            {
+                PrimerNombre = "Único",
+                PrimerApellido = "Admin",
+                Correo = $"{Guid.NewGuid():N}@prueba.local",
+                Telefono = "3007778899",
+                RolId = 1,
+                Estado = Estado.Activo,
+            }, "clave123");
+
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => servicio.EliminarAsync(admin.Id));
+
+            Assert.Equal("No se puede desactivar al último administrador activo.", error.Message);
+            Assert.Equal(Estado.Activo, (await servicio.ObtenerPorIdAsync(admin.Id))!.Estado);
+        }
+
+        [Fact]
+        public async Task Actualizar_NoPermiteQuitarRolAlUltimoAdministradorActivo()
+        {
+            var servicio = Db.Servicio<UsuarioService>();
+            var admin = await servicio.CrearAsync(new Usuario
+            {
+                PrimerNombre = "Único",
+                PrimerApellido = "Admin",
+                Correo = $"{Guid.NewGuid():N}@prueba.local",
+                Telefono = "3008889900",
+                RolId = 1,
+                Estado = Estado.Activo,
+            }, "clave123");
+
+            var cambio = new Usuario
+            {
+                Id = admin.Id,
+                PrimerNombre = admin.PrimerNombre,
+                PrimerApellido = admin.PrimerApellido,
+                Correo = admin.Correo,
+                Telefono = admin.Telefono,
+                RolId = 2,
+                Estado = Estado.Activo,
+            };
+
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => servicio.ActualizarAsync(cambio));
+
+            Assert.Equal("No se puede quitar el último administrador activo.", error.Message);
+            Assert.Equal(1, (await servicio.ObtenerPorIdAsync(admin.Id))!.RolId);
+        }
     }
 }

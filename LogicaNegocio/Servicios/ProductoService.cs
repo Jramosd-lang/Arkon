@@ -26,6 +26,28 @@ namespace LogicaNegocio.Servicios
                 .ToListAsync();
         }
 
+        public async Task<(List<Producto> Items, int Total)> ObtenerPaginaAsync(
+            string? termino, int? categoriaId, int pagina, int tamanoPagina)
+        {
+            pagina = Math.Max(1, pagina);
+            tamanoPagina = Math.Clamp(tamanoPagina, 1, 200);
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var query = context.Productos.AsNoTracking()
+                .Where(p => p.Estado == Estado.Activo && p.FechaEliminacion == null);
+            if (categoriaId is > 0)
+                query = query.Where(p => p.CategoriaId == categoriaId.Value);
+            if (!string.IsNullOrWhiteSpace(termino))
+            {
+                var patron = $"%{termino.Trim()}%";
+                query = query.Where(p => EF.Functions.Like(p.Nombre, patron)
+                    || (p.CodigoSku != null && EF.Functions.Like(p.CodigoSku, patron)));
+            }
+            var total = await query.CountAsync();
+            var items = await query.Include(p => p.Categoria).OrderBy(p => p.Nombre)
+                .Skip((pagina - 1) * tamanoPagina).Take(tamanoPagina).ToListAsync();
+            return (items, total);
+        }
+
         public async Task<Producto?> ObtenerPorIdAsync(int id)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
@@ -73,51 +95,21 @@ namespace LogicaNegocio.Servicios
                 .ToListAsync();
         }
 
-        public async Task<Producto> CrearAsync(Producto producto)
-        {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-            producto.FechaAdicion = DateTime.Now;
-            context.Productos.Add(producto);
-            await context.SaveChangesAsync();
-
-            if (producto.RequiereInventario)
-            {
-                var variante = new VarianteProducto
-                {
-                    ProductoId = producto.Id,
-                    Nombre = "Estándar",
-                    Estado = Estado.Activo
-                };
-                context.VariantesProductos.Add(variante);
-                await context.SaveChangesAsync();
-
-                var ubicacion = await context.Ubicaciones
-                    .FirstOrDefaultAsync(u => u.EsPrincipal)
-                    ?? await context.Ubicaciones.FirstOrDefaultAsync();
-                if (ubicacion is not null)
-                {
-                    context.ExistenciasInventario.Add(new ExistenciaInventario
-                    {
-                        VarianteId = variante.Id,
-                        UbicacionId = ubicacion.Id,
-                        CantidadDisponible = 0,
-                        FechaActualizacion = DateTime.Now
-                    });
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            return producto;
-        }
+        public Task<Producto> CrearAsync(Producto producto)
+            => throw new InvalidOperationException(
+                "Todo producto debe crearse mediante CrearConVariantesAsync con al menos una variante válida.");
 
         public async Task<Producto> CrearConVariantesAsync(Producto producto, List<string> tallas, List<string> colores)
         {
+            if (!tallas.Any() || !colores.Any())
+                throw new ArgumentException("El producto debe tener al menos una talla y un color para crear una variante válida.");
+
             await using var context = await _contextFactory.CreateDbContextAsync();
-            // Contar TODAS las productos de la categoría (incluidos soft-deleted):
-            // el índice único de codigo_sku cubre también las filas eliminadas.
-            var numSecuencial = await context.Productos
-                .Where(p => p.CategoriaId == producto.CategoriaId)
-                .CountAsync() + 1;
+            await using var tx = await context.Database.BeginTransactionAsync();
+            // codigo_sku es único en toda la tabla, no por categoría. Contar todos
+            // (también los eliminados lógicamente) evita reutilizar CAT-001 al crear
+            // el primer producto de una categoría nueva.
+            var numSecuencial = await context.Productos.CountAsync() + 1;
 
             producto.CodigoSku = $"CAT-{numSecuencial:D3}";
             producto.FechaAdicion = DateTime.Now;
@@ -149,52 +141,58 @@ namespace LogicaNegocio.Servicios
             }
             await context.SaveChangesAsync();
 
-            if (producto.RequiereInventario && tallas.Count > 0 && colores.Count > 0)
+            if (tallas.Count > 0 && colores.Count > 0)
             {
                 var ubicacion = await context.Ubicaciones
                     .FirstOrDefaultAsync(u => u.EsPrincipal)
                     ?? await context.Ubicaciones.FirstOrDefaultAsync();
 
+                // Abreviaturas ya guardadas: un query cada una en vez de dos por par talla×color
+                var tallaAbrevs = await context.TallasProductos
+                    .Where(t => t.ProductoId == producto.Id)
+                    .ToDictionaryAsync(t => t.Nombre, t => t.CodigoAbreviado);
+                var colorAbrevs = await context.ColoresProductos
+                    .Where(c => c.ProductoId == producto.Id)
+                    .ToDictionaryAsync(c => c.Nombre, c => c.CodigoAbreviado);
+
+                // Un solo SaveChanges para TODAS las variantes (antes: 1 por par)
+                var variantes = new List<VarianteProducto>();
                 foreach (var talla in tallas)
                 {
                     foreach (var color in colores)
                     {
-                        var tallaAbrev = (await context.TallasProductos
-                            .FirstOrDefaultAsync(t => t.ProductoId == producto.Id && t.Nombre == talla))?.CodigoAbreviado ?? talla;
-                        var colorAbrev = (await context.ColoresProductos
-                            .FirstOrDefaultAsync(c => c.ProductoId == producto.Id && c.Nombre == color))?.CodigoAbreviado ?? color;
+                        var tallaAbrev = tallaAbrevs.GetValueOrDefault(talla, talla);
+                        var colorAbrev = colorAbrevs.GetValueOrDefault(color, color);
 
-                        var variante = new VarianteProducto
+                        variantes.Add(new VarianteProducto
                         {
                             ProductoId = producto.Id,
                             Nombre = $"{talla} - {color}",
                             Talla = talla,
                             Color = color,
-                            CodigoVariante = $"{tallaAbrev}-{colorAbrev}",
+                            // El índice de código de variante es global; incluir el producto evita
+                            // colisiones como "NO-AZ" entre productos distintos.
+                            CodigoVariante = $"V{producto.Id}-{tallaAbrev}-{colorAbrev}",
                             Estado = Estado.Activo
-                        };
-                        context.VariantesProductos.Add(variante);
-                        await context.SaveChangesAsync();
-
-                        if (ubicacion is not null)
-                        {
-                            context.ExistenciasInventario.Add(new ExistenciaInventario
-                            {
-                                VarianteId = variante.Id,
-                                UbicacionId = ubicacion.Id,
-                                CantidadDisponible = 0,
-                                FechaActualizacion = DateTime.Now
-                            });
-                        }
+                        });
                     }
                 }
+                context.VariantesProductos.AddRange(variantes);
                 await context.SaveChangesAsync();
-            }
-            else if (producto.RequiereInventario)
-            {
-                await CrearVarianteEstandarAsync(context, producto.Id);
-            }
 
+                if (ubicacion is not null)
+                {
+                    context.ExistenciasInventario.AddRange(variantes.Select(v => new ExistenciaInventario
+                    {
+                        VarianteId = v.Id,
+                        UbicacionId = ubicacion.Id,
+                        CantidadDisponible = 0,
+                        FechaActualizacion = DateTime.Now
+                    }));
+                    await context.SaveChangesAsync();
+                }
+            }
+            await tx.CommitAsync();
             return producto;
         }
 
@@ -264,6 +262,7 @@ namespace LogicaNegocio.Servicios
         {
             if (!tallasNombres.Any() || !coloresNombres.Any()) return;
             await using var context = await _contextFactory.CreateDbContextAsync();
+            await using var tx = await context.Database.BeginTransactionAsync();
 
             context.ChangeTracker.Clear();
 
@@ -317,7 +316,7 @@ namespace LogicaNegocio.Servicios
                         Nombre         = $"{t} - {c}",
                         Talla          = t,
                         Color          = c,
-                        CodigoVariante = $"{tallaMap[t]}-{colorMap[c]}",
+                        CodigoVariante = $"V{productoId}-{tallaMap[t]}-{colorMap[c]}",
                         Estado         = "activo"
                     };
                     nuevas.Add(nv);
@@ -337,6 +336,7 @@ namespace LogicaNegocio.Servicios
                 await context.SaveChangesAsync();
             }
 
+            await tx.CommitAsync();
             context.ChangeTracker.Clear();
         }
 
@@ -352,7 +352,21 @@ namespace LogicaNegocio.Servicios
         public async Task<Producto> ActualizarAsync(Producto producto)
         {
             await using var context = await _contextFactory.CreateDbContextAsync();
+            var anterior = await context.Productos.AsNoTracking()
+                .Where(p => p.Id == producto.Id)
+                .Select(p => new { p.PrecioBase, p.Nombre })
+                .FirstOrDefaultAsync();
             context.Productos.Update(producto);
+            if (anterior is not null && anterior.PrecioBase != producto.PrecioBase)
+            {
+                context.LogEventos.Add(new LogEvento
+                {
+                    FechaHora = DateTime.Now,
+                    Categoria = "Catálogo",
+                    Mensaje = "Precio base de producto actualizado",
+                    Detalle = $"{anterior.Nombre}: {anterior.PrecioBase:N0} → {producto.PrecioBase:N0}"
+                });
+            }
             await context.SaveChangesAsync();
             return producto;
         }

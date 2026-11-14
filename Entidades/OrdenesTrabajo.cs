@@ -70,6 +70,11 @@ namespace Entidades
         [Column("usuario_id")]
         public int UsuarioId { get; set; }
 
+        /// <summary>Identificador único de la acción de guardado; evita duplicados por doble clic o reintento.</summary>
+        [MaxLength(36)]
+        [Column("clave_operacion")]
+        public string? ClaveOperacion { get; set; }
+
         // 🔥 Navegación
 
         public Cliente? Cliente { get; set; }

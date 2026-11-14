@@ -1,3 +1,4 @@
+using Arkon_ONE.Services;
 using Entidades;
 using LogicaNegocio.Constantes;
 using LogicaNegocio.DTOs;
@@ -51,7 +52,7 @@ public partial class Home
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[Home] Carga al navegar falló: {ex}");
+            CrashLogger.Registrar("[Home] Carga al navegar", ex);
         }
     }
 
@@ -59,21 +60,17 @@ public partial class Home
     {
         resumen        = await DashboardService.ObtenerResumenAsync();
         ingresos14Dias = await DashboardService.ObtenerIngresosUltimosDiasAsync(14);
-        var todasCargadas = await OrdenTrabajoService.ObtenerTodosAsync();
+        // Consultas acotadas en BD: el dashboard no carga todo el histórico.
+        ordenesActivas = await OrdenTrabajoService.ObtenerVentasPorEstadosAsync(
+            new[] { EstadoOrden.Pendiente, EstadoOrden.EnProceso }, 8);
+        ordenesRecientes = await OrdenTrabajoService.ObtenerVentasPorEstadosAsync(
+            new[] { EstadoOrden.Completado, EstadoOrden.Entregado }, 6);
         productosBajoStock = await InventarioService.ObtenerBajoStockAsync();
-        var todas     = todasCargadas.Where(o => o.TipoOrden != TipoOrden.Cotizacion).ToList();
-        // Cola activa: pendientes + en proceso (más recientes primero, urgentes al tope)
-        ordenesActivas  = todas
-            .Where(o => o.Estado == EstadoOrden.Pendiente || o.Estado == EstadoOrden.EnProceso)
+        // Cola activa: pendientes + en proceso, urgentes al tope.
+        ordenesActivas = ordenesActivas
             .OrderByDescending(o => o.Prioridad is "alta" or "urgente")
             .ThenByDescending(o => o.FechaCreacion)
             .Take(8)
-            .ToList();
-        // Actividad: últimas completadas/entregadas
-        ordenesRecientes = todas
-            .Where(o => o.Estado == EstadoOrden.Completado || o.Estado == EstadoOrden.Entregado)
-            .OrderByDescending(o => o.FechaCreacion)
-            .Take(6)
             .ToList();
         cargando = false;
     }
@@ -84,8 +81,8 @@ public partial class Home
     {
         return new List<(string, string, string, string)>
         {
-            ("Ingresos hoy", $"$ {resumen.IngresosHoy:N0}", $"{resumen.OrdenesHoy} orden(es)", ""),
-            ("Ingresos mes", $"$ {resumen.IngresosMes:N0}", $"{resumen.OrdenesMes} completadas", "var(--color-success)"),
+            ("Ingresos hoy", Moneda.MontoSinDecimales(resumen.IngresosHoy), $"{resumen.OrdenesHoy} orden(es)", ""),
+            ("Ingresos mes", Moneda.MontoSinDecimales(resumen.IngresosMes), $"{resumen.OrdenesMes} completadas", "var(--color-success)"),
             ("Clientes activos", resumen.ClientesActivos.ToString(), "", ""),
             ("Productos", resumen.ProductosActivos.ToString(), resumen.ProductosBajoStock > 0 ? $"{resumen.ProductosBajoStock} bajo stock" : "", resumen.ProductosBajoStock > 0 ? "var(--color-danger)" : ""),
         };
@@ -138,7 +135,7 @@ public partial class Home
             var gy = padT + plotH * g / 4.0;
             sb.Append($"<line x1='{padL}' y1='{F(gy)}' x2='{padL + plotW}' y2='{F(gy)}' stroke='#e2e8f0' stroke-width='1' />");
         }
-        sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='9' fill='#94a3b8' text-anchor='end'>${max.ToString("N0")}</text>");
+        sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='9' fill='#94a3b8' text-anchor='end'>{Moneda.MontoSinDecimales((decimal)max)}</text>");
         sb.Append($"<text x='{padL - 4}' y='{padT + plotH}' font-size='9' fill='#94a3b8' text-anchor='end'>$0</text>");
         sb.Append($"<polygon points='{area.ToString().TrimEnd()}' fill='{fill}' opacity='0.35' />");
         sb.Append($"<polyline points='{points.ToString().TrimEnd()}' fill='none' stroke='{stroke}' stroke-width='2' stroke-linejoin='round' />");
@@ -173,7 +170,7 @@ public partial class Home
             var gy = padT + plotH * g / 4.0;
             sb.Append($"<line x1='{padL}' y1='{F(gy)}' x2='{padL + plotW}' y2='{F(gy)}' stroke='#e2e8f0' stroke-width='1' />");
         }
-        sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='9' fill='#94a3b8' text-anchor='end'>${max.ToString("N0")}</text>");
+        sb.Append($"<text x='{padL - 4}' y='{padT + 8}' font-size='9' fill='#94a3b8' text-anchor='end'>{Moneda.MontoSinDecimales((decimal)max)}</text>");
 
         for (int i = 0; i < n; i++)
         {

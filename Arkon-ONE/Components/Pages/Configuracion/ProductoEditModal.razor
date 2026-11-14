@@ -3,7 +3,9 @@
 @inject ICategoriaService CategoriaService
 @inject ICatalogoVarianteService CatalogoVarianteService
 @inject Arkon_ONE.Services.ServicioConfirmacion Confirmacion
+@inject Arkon_ONE.Services.ServicioNotificacion Notificacion
 @inject Arkon_ONE.Services.CacheImagenes ImagenCache
+@inject Arkon_ONE.Services.ServicioImagenes Imagenes
 @using Microsoft.Maui.Storage
 
 @if (Visible && productoEditando != null)
@@ -39,11 +41,11 @@
                                     Style="width:100%; height:var(--height-input);" />
                 </div>
                 <div>
-                    <label class="field-label">Precio Base (COP) *</label>
+                    <label class="field-label">Precio de venta (al público) *</label>
                     <RadzenNumeric TValue="decimal" @bind-Value="productoEditando.PrecioBase" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
                 </div>
                 <div>
-                    <label class="field-label">Costo Estimado (COP)</label>
+                    <label class="field-label">Costo estimado (lo que te cuesta a ti)</label>
                     <RadzenNumeric TValue="decimal" @bind-Value="productoEditando.CostoEstimado" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
                 </div>
             </div>
@@ -275,9 +277,9 @@
             productoEditando = await ProductoService.ObtenerPorIdAsync(ProductoId);
             mensajeErrorEditarProducto = "";
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            mensajeErrorEditarProducto = "Error al cargar el producto: " + ex.Message;
+            mensajeErrorEditarProducto = "No se pudo cargar el producto.";
         }
         var categorias = await CategoriaService.ObtenerTodasAsync();
         categoriasProductoOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Seleccionar categoría...") };
@@ -301,25 +303,19 @@
         var file = e.File;
         if (file is null) return;
 
-        using var ms = new MemoryStream();
-        using var stream = file.OpenReadStream(maxAllowedSize: 6_291_456);
-        await stream.CopyToAsync(ms);
-        var bytes = ms.ToArray();
+        if (file.Size > ServicioImagenes.TamanoMaximoCarga)
+        {
+            Notificacion.MostrarAdvertencia($"La imagen supera el límite de 6 MB ({file.Size / 1_048_576.0:0.0} MB). Elige una más ligera o comprímela.");
+            return;
+        }
 
         try
         {
-            var dir = Path.Combine(FileSystem.AppDataDirectory, "imagenes", "productos");
-            Directory.CreateDirectory(dir);
-            var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
-            if (string.IsNullOrEmpty(ext)) ext = "png";
-            var nombre = $"prod_{DateTime.Now:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
-            var ruta = Path.Combine(dir, nombre);
-            await File.WriteAllBytesAsync(ruta, bytes);
-            productoEditando.UrlImagen = ruta;
+            productoEditando.UrlImagen = await Imagenes.GuardarOptimizadaAsync(file, "productos", "prod");
         }
         catch
         {
-            productoEditando.UrlImagen = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+            Notificacion.MostrarError("No se pudo cargar la imagen. Inténtalo de nuevo o elige otro archivo.");
         }
 
         await InvokeAsync(StateHasChanged);
@@ -331,36 +327,22 @@
         var file = e.File;
         if (file is null) return;
 
-        using var ms = new MemoryStream();
-        using var stream = file.OpenReadStream(maxAllowedSize: 6_291_456);
-        await stream.CopyToAsync(ms);
-        var bytes = ms.ToArray();
-
-        string? rutaFinal;
-        try
+        if (file.Size > ServicioImagenes.TamanoMaximoCarga)
         {
-            var dir = Path.Combine(FileSystem.AppDataDirectory, "imagenes", "variantes");
-            Directory.CreateDirectory(dir);
-            var ext = Path.GetExtension(file.Name).TrimStart('.').ToLower();
-            if (string.IsNullOrEmpty(ext)) ext = "png";
-            var nombre = $"var_{v.Id}_{DateTime.Now:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.{ext}";
-            var ruta = Path.Combine(dir, nombre);
-            await File.WriteAllBytesAsync(ruta, bytes);
-            rutaFinal = ruta;
-        }
-        catch
-        {
-            rutaFinal = $"data:{file.ContentType};base64,{Convert.ToBase64String(bytes)}";
+            Notificacion.MostrarAdvertencia($"La imagen supera el límite de 6 MB ({file.Size / 1_048_576.0:0.0} MB). Elige una más ligera o comprímela.");
+            return;
         }
 
         try
         {
+            var rutaFinal = await Imagenes.GuardarOptimizadaAsync(file, "variantes", "var");
+
             await ProductoService.ActualizarImagenVarianteAsync(v.Id, rutaFinal);
             v.UrlImagen = rutaFinal;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            mensajeErrorEditarProducto = "Error al guardar la imagen de la variante: " + ex.Message;
+            mensajeErrorEditarProducto = "No se pudo guardar la imagen de la variante.";
         }
         await InvokeAsync(StateHasChanged);
     }
@@ -373,9 +355,9 @@
             v.UrlImagen = null;
             await InvokeAsync(StateHasChanged);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            mensajeErrorEditarProducto = "Error al quitar la imagen de la variante: " + ex.Message;
+            mensajeErrorEditarProducto = "No se pudo quitar la imagen de la variante.";
         }
     }
 
@@ -412,9 +394,9 @@
             productoEditando = await ProductoService.ObtenerPorIdAsync(productoEditando.Id);
             await OnLog.InvokeAsync(("Variantes agregadas", $"+{n} variantes en \"{productoEditando?.Nombre}\""));
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            mensajeErrorEditarProducto = "Error al agregar las variantes: " + ex.Message;
+            mensajeErrorEditarProducto = "No se pudieron agregar las variantes. Verifica que las combinaciones no existan ya.";
         }
         finally { guardandoVariantes = false; }
     }
@@ -428,9 +410,9 @@
             if (productoEditando != null)
                 productoEditando = await ProductoService.ObtenerPorIdAsync(productoEditando.Id);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            mensajeErrorEditarProducto = "Error al eliminar la variante: " + ex.Message;
+            mensajeErrorEditarProducto = "No se pudo eliminar la variante.";
         }
     }
 
@@ -462,7 +444,12 @@
         }
         if (productoEditando.PrecioBase <= 0)
         {
-            mensajeErrorEditarProducto = "El precio base debe ser mayor a 0.";
+            mensajeErrorEditarProducto = "El precio de venta debe ser mayor a 0.";
+            return;
+        }
+        if (productoEditando.CostoEstimado > 0 && productoEditando.CostoEstimado >= productoEditando.PrecioBase)
+        {
+            mensajeErrorEditarProducto = $"El costo estimado ({Moneda.Monto(productoEditando.CostoEstimado)}) no puede ser mayor o igual al precio de venta ({Moneda.Monto(productoEditando.PrecioBase)}). ¿Los pusiste al revés?";
             return;
         }
 
@@ -474,9 +461,9 @@
             await OnSaved.InvokeAsync(nombreGuardado);
             productoEditando = null;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            mensajeErrorEditarProducto = "Error al guardar el producto: " + ex.Message;
+            mensajeErrorEditarProducto = "No se pudo guardar el producto. Inténtalo de nuevo.";
         }
         finally
         {

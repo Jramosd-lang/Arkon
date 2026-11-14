@@ -6,10 +6,23 @@
 @inject GlobalState GlobalState
 @inject NavigationManager NavigationManager
 
-<!-- Styling here is heavily inspired by modern glowing / liquid effects for a WOW factor -->
+@if (yaConfigurada)
+{
 <div class="auth-layout">
+    <div class="reg-card" style="text-align:center;">
+        <h1 class="reg-title">La aplicación ya está configurada</h1>
+        <p style="color:var(--color-text-secondary); font-size:var(--font-size-sm); line-height:1.6;">
+            Ya existe una cuenta de administrador. Por seguridad, el registro público está deshabilitado.
+        </p>
+        <a href="/login" class="auth-link" style="display:inline-block; margin-top:var(--space-4); font-weight:700;">Iniciar sesión</a>
+    </div>
+</div>
+}
+else
+{
+<div class="auth-layout">
+<div class="reg-card">
 
-    <div class="reg-card">
         <h1 class="reg-title">Crea tu cuenta</h1>
         <p class="reg-subtitle">Unete y comienza a administrar con Arkon-ONE</p>
 
@@ -20,39 +33,40 @@
 
         <EditForm Model="regModel" OnValidSubmit="RegistrarUsuario">
             <DataAnnotationsValidator />
+            <ValidationSummary style="font-size:var(--font-size-xs); color:var(--color-danger-text); margin:0 0 1rem;" />
 
             <div class="grid-2">
                 <div class="input-grp">
-                    <label>Primer Nombre *</label>
-                    <InputText @bind-Value="regModel.PrimerNombre" placeholder="Ej. Juan" required />
+                    <label for="reg-nombre">Primer Nombre *</label>
+                    <InputText @bind-Value="regModel.PrimerNombre" id="reg-nombre" placeholder="Ej. Juan" required />
                 </div>
                 <div class="input-grp">
-                    <label>Segundo Nombre</label>
-                    <InputText @bind-Value="regModel.SegundoNombre" placeholder="Ej. Carlos" />
+                    <label for="reg-nombre2">Segundo Nombre</label>
+                    <InputText @bind-Value="regModel.SegundoNombre" id="reg-nombre2" placeholder="Ej. Carlos" />
                 </div>
                 <div class="input-grp">
-                    <label>Primer Apellido *</label>
-                    <InputText @bind-Value="regModel.PrimerApellido" placeholder="Ej. Pérez" required />
+                    <label for="reg-apellido">Primer Apellido *</label>
+                    <InputText @bind-Value="regModel.PrimerApellido" id="reg-apellido" placeholder="Ej. Pérez" required />
                 </div>
                 <div class="input-grp">
-                    <label>Segundo Apellido</label>
-                    <InputText @bind-Value="regModel.SegundoApellido" placeholder="Ej. Gómez" />
+                    <label for="reg-apellido2">Segundo Apellido</label>
+                    <InputText @bind-Value="regModel.SegundoApellido" id="reg-apellido2" placeholder="Ej. Gómez" />
                 </div>
             </div>
 
             <div class="input-grp">
-                <label>Correo Electrónico *</label>
-                <InputText @bind-Value="regModel.Correo" type="email" placeholder="usuario@empresa.com" required />
+                <label for="reg-correo">Correo Electrónico *</label>
+                <InputText @bind-Value="regModel.Correo" id="reg-correo" type="email" placeholder="usuario@empresa.com" required />
             </div>
 
             <div class="grid-2">
                 <div class="input-grp">
-                    <label>Teléfono *</label>
-                    <InputText @bind-Value="regModel.Telefono" placeholder="Ej. 12345678" required />
+                    <label for="reg-telefono">Teléfono *</label>
+                    <InputText @bind-Value="regModel.Telefono" id="reg-telefono" placeholder="Ej. 3001234567" required />
                 </div>
                 <div class="input-grp">
-                    <label>Contraseña *</label>
-                    <InputText @bind-Value="regModel.Contrasena" type="password" placeholder="Mín. 6 caracteres" required />
+                    <label for="reg-clave">Contraseña *</label>
+                    <InputText @bind-Value="regModel.Contrasena" id="reg-clave" type="password" placeholder="Mín. 8 caracteres" required />
                 </div>
             </div>
 
@@ -62,20 +76,30 @@
         </EditForm>
 
         <p style="text-align:center; color:#94a3b8; font-size:0.875rem; margin-top:2rem; position: relative; z-index: 2;">
-            ¿Ya tienes cuenta? <a href="/login" style="color:#2dd4bf; text-decoration:none; font-weight:600;">Inicia sesión</a>
+            ¿Ya tienes cuenta? <a href="/login" style="color:var(--color-primary); text-decoration:underline; font-weight:600;">Inicia sesión</a>
         </p>
     </div>
 </div>
+}
 
 @code {
     private RegistroModel regModel = new();
     private bool procesando = false;
     private string mensaje = "";
     private string claseMensaje = "";
+    private bool yaConfigurada = false;
 
     protected override async Task OnInitializedAsync()
     {
-        // If already logged in, redirect
+        // Si la app ya tiene usuarios, el registro abierto sería un agujero de
+        // sesión: cualquiera podría crear una cuenta (y ser logueado) sin credenciales.
+        var usuarios = await UsuarioService.ObtenerTodosAsync();
+        if (usuarios.Any())
+        {
+            yaConfigurada = true;
+            return;
+        }
+
         if (GlobalState.UsuarioActual != null)
         {
             NavigationManager.NavigateTo("/");
@@ -84,14 +108,15 @@
 
     private async Task RegistrarUsuario()
     {
+        if (yaConfigurada) return;
         procesando = true;
         mensaje = "";
 
         try
         {
-            if (string.IsNullOrWhiteSpace(regModel.PrimerNombre) || 
-                string.IsNullOrWhiteSpace(regModel.PrimerApellido) || 
-                string.IsNullOrWhiteSpace(regModel.Correo) || 
+            if (string.IsNullOrWhiteSpace(regModel.PrimerNombre) ||
+                string.IsNullOrWhiteSpace(regModel.PrimerApellido) ||
+                string.IsNullOrWhiteSpace(regModel.Correo) ||
                 string.IsNullOrWhiteSpace(regModel.Telefono) ||
                 string.IsNullOrWhiteSpace(regModel.Contrasena))
             {
@@ -99,8 +124,8 @@
                 return;
             }
 
-            var usuarios = await UsuarioService.ObtenerTodosAsync();
-            int rolIdAsignado = usuarios.Any() ? 2 : 1; // primer usuario = Admin (1), resto = Vendedor (2)
+            // Registro solo disponible para la configuración inicial (primer usuario = Admin)
+            int rolIdAsignado = 1;
 
             var nuevoUsuario = new Usuario
             {
@@ -129,9 +154,9 @@
         {
             MostrarMensaje("Ese correo ya está registrado. Usa otro correo o inicia sesión con tu PIN/contraseña.", false);
         }
-        catch (Exception ex)
+        catch
         {
-            MostrarMensaje($"Error al crear cuenta: {ex.Message}", false);
+            MostrarMensaje("No se pudo crear la cuenta. Inténtalo de nuevo (si el correo ya existe, inicia sesión).", false);
         }
         finally
         {
@@ -147,12 +172,26 @@
 
     private class RegistroModel
     {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El primer nombre es obligatorio.")]
         public string PrimerNombre { get; set; } = "";
+
         public string SegundoNombre { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El primer apellido es obligatorio.")]
         public string PrimerApellido { get; set; } = "";
+
         public string SegundoApellido { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El correo es obligatorio.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "El correo no tiene un formato válido.")]
         public string Correo { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El teléfono es obligatorio.")]
+        [System.ComponentModel.DataAnnotations.Phone(ErrorMessage = "El teléfono no tiene un formato válido.")]
         public string Telefono { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "La contraseña es obligatoria.")]
+        [System.ComponentModel.DataAnnotations.MinLength(8, ErrorMessage = "La contraseña debe tener al menos 8 caracteres.")]
         public string Contrasena { get; set; } = "";
     }
 }

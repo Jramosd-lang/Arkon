@@ -23,7 +23,7 @@ public partial class CrearProducto
     private string mensaje = "";
 
     private List<CategoriaProducto> categorias = new();
-    private static readonly string[] unidades = { "unidad", "metro", "kilo", "gramo", "litro", "caja", "par", "rollo", "paquete" };
+    private static readonly string[] unidades = LogicaNegocio.Constantes.UnidadesMedida.Todas;
 
     protected override async Task OnInitializedAsync()
     {
@@ -73,7 +73,19 @@ public partial class CrearProducto
         if (categoriaId == 0)
         {
             exito = false;
-            mensaje = "Selecciona una categorÃ­a.";
+            mensaje = "Selecciona una categoría.";
+            return;
+        }
+        if (precioBase <= 0)
+        {
+            exito = false;
+            mensaje = "El precio base debe ser mayor a 0.";
+            return;
+        }
+        if (costoEstimado > 0 && costoEstimado >= precioBase)
+        {
+            exito = false;
+            mensaje = $"El costo estimado ({LogicaNegocio.Constantes.Moneda.Monto(costoEstimado)}) no puede ser mayor o igual al precio de venta ({LogicaNegocio.Constantes.Moneda.Monto(precioBase)}). ¿Los pusiste al revés? Precio = lo que cobra el cliente; costo = lo que te cuesta a ti.";
             return;
         }
 
@@ -104,10 +116,10 @@ public partial class CrearProducto
             nombre = ""; descripcion = ""; precioBase = 0; costoEstimado = 0;
             requiereInventario = true; tallas.Clear(); colores.Clear();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             exito = false;
-            mensaje = $"Error: {ex.Message}";
+            
         }
         finally
         {

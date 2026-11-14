@@ -4,6 +4,8 @@
 @inject IInventarioService InventarioService
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
 @inject CacheImagenes ImagenCache
+@inject ServicioImagenes Imagenes
+@inject ServicioNotificacion Notificacion
 
 <AuthGuard Seccion="inventario">
 <div class="inv-body">
@@ -48,6 +50,8 @@
                 <div class="inv-grid-wrap">
                     <RadzenDataGrid TItem="Producto"
                                     Data="@productosFiltrados"
+                                    Count="@totalProductos"
+                                    LoadData="@CargarPaginaProductosAsync"
                                     AllowSorting="true"
                                     AllowColumnResize="true"
                                     Striped="true"
@@ -80,7 +84,7 @@
 
                             <RadzenDataGridColumn TItem="Producto" Property="PrecioBase" Title="Precio" Width="110px" TextAlign="TextAlign.Right">
                                 <Template Context="p">
-                                    <span style="font-weight:700; color:var(--color-primary);">$ @p.PrecioBase.ToString("N2")</span>
+                                    <span style="font-weight:700; color:var(--color-primary);">@Moneda.Monto(p.PrecioBase)</span>
                                 </Template>
                             </RadzenDataGridColumn>
 
@@ -110,12 +114,15 @@
                                 <Template Context="p">
                                     <div style="display:flex; gap:var(--space-1); justify-content:flex-end;">
                                         @* Edit *@
+                                        @if (GlobalState.PuedeEditar("inventario"))
+                                        {
                                         <button class="inv-act-btn" @onclick="() => AbrirEditarAsync(p.Id)" title="Editar producto">
                                             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                                             Editar
                                         </button>
+                                        }
                                         @* Stock *@
-                                        @if (p.RequiereInventario)
+                                        @if (p.RequiereInventario && GlobalState.PuedeEditar("inventario"))
                                         {
                                             <button class="inv-act-btn inv-act-stock" @onclick="() => AbrirAjuste(p)" title="Ajustar stock">
                                                 <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -130,7 +137,7 @@
                 </div>
 
                 <div class="inv-footer">
-                    Mostrando @productosFiltrados.Count de @productos.Count productos
+                    Mostrando @productosFiltrados.Count de @totalProductos productos
                 </div>
             </div>
         }
@@ -199,13 +206,13 @@
             @* Precios *@
             <div class="edit-grid-2">
                 <div>
-                    <label class="edit-label">Precio base $</label>
+                    <label class="edit-label">Precio de venta (al público) $ *</label>
                     <RadzenNumeric TValue="decimal" @bind-Value="productoEditar.PrecioBase"
                                    Min="0" Step="1000"
                                    Style="width:100%; height:var(--height-input);" />
                 </div>
                 <div>
-                    <label class="edit-label">Costo estimado $</label>
+                    <label class="edit-label">Costo estimado (lo que te cuesta) $</label>
                     <RadzenNumeric TValue="decimal" @bind-Value="productoEditar.CostoEstimado"
                                    Min="0" Step="1000"
                                    Style="width:100%; height:var(--height-input);" />
@@ -350,7 +357,7 @@
             <div style="margin-bottom:var(--space-4);">
                 <label style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); display:block; margin-bottom:var(--space-1);">Observaciones (opcional)</label>
                 <RadzenTextBox @bind-Value="observacionesAjuste"
-                               Placeholder="Ej: Compra proveedor, Merma, Devolución..."
+                               Placeholder="Ej: Compra inicial, Merma, Devolución..."
                                Style="width:100%; height:var(--height-input);" />
             </div>
 

@@ -20,6 +20,34 @@ namespace LogicaNegocio.Constantes
         public const string Cotizacion  = "cotizacion";
     }
 
+    /// <summary>Única fuente de verdad para los cambios de estado de una orden.</summary>
+    public static class FlujoEstadoOrden
+    {
+        private static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> Transiciones =
+            new Dictionary<string, IReadOnlySet<string>>
+            {
+                [EstadoOrden.Pendiente]  = new HashSet<string> { EstadoOrden.EnProceso, EstadoOrden.Cancelado },
+                [EstadoOrden.EnProceso]  = new HashSet<string> { EstadoOrden.Completado, EstadoOrden.Entregado, EstadoOrden.Cancelado },
+                [EstadoOrden.Completado] = new HashSet<string> { EstadoOrden.Entregado, EstadoOrden.Cancelado },
+                [EstadoOrden.Entregado]  = new HashSet<string>(),
+                [EstadoOrden.Cancelado]  = new HashSet<string>(),
+                [EstadoOrden.Cotizacion] = new HashSet<string> { EstadoOrden.Convertida, EstadoOrden.Expirada, EstadoOrden.Cancelado },
+                [EstadoOrden.Convertida] = new HashSet<string>(),
+                [EstadoOrden.Expirada]   = new HashSet<string>(),
+            };
+
+        public static bool PuedeCambiar(string? actual, string? nuevo)
+            => !string.IsNullOrWhiteSpace(actual)
+            && !string.IsNullOrWhiteSpace(nuevo)
+            && (actual == nuevo || (Transiciones.TryGetValue(actual, out var permitidos) && permitidos.Contains(nuevo)));
+
+        public static void ValidarCambio(string? actual, string? nuevo)
+        {
+            if (!PuedeCambiar(actual, nuevo))
+                throw new InvalidOperationException($"Transición inválida: {actual ?? "(sin estado)"} → {nuevo ?? "(sin estado)"}.");
+        }
+    }
+
     public static class TipoOrden
     {
         public const string Venta       = "venta";

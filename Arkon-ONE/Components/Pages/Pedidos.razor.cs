@@ -33,9 +33,7 @@ public partial class Pedidos
     private string constructorColorNombre = "Blanco";
     private int constructorCantBordados = 1;
     private List<BordadoSlot> constructorBordados = new();
-    private string constructorClienteNombre = "";
-    private string constructorClienteTelefono = "";
-    private string constructorClienteCorreo = "";
+    private decimal constructorPrecio = 0;
     private string constructorError = "";
 
     private static readonly (string Nombre, string Hex)[] ColoresPrenda =
@@ -100,15 +98,44 @@ public partial class Pedidos
 
     // Quick-add cliente
     private bool mostrarFormClienteRapido = false;
+    private bool guardandoClienteRapido = false;
+    private string nuevoClienteTipo = "individual";
     private string nuevoClienteNombre = "";
+    private string nuevoClienteSegundoNombre = "";
     private string nuevoClienteApellido = "";
+    private string nuevoClienteSegundoApellido = "";
+    private string nuevoClienteTipoIdentificacion = "RUI";
+    private string nuevoClienteNumeroIdentificacion = "";
+    private string nuevoClienteIdentificacionFiscal = "";
+    private string nuevoClienteCorreo = "";
     private string nuevoClienteTelefono = "";
+    private string nuevoClienteNombreComercial = "";
     private string errorClienteRapido = "";
+
+    private static readonly string[] TiposIdentificacion =
+    {
+        "RUI", "Cédula de ciudadanía", "NIT", "Cédula de extranjería", "Pasaporte"
+    };
+
+    private sealed record MetodoPagoOpcion(string Value, string Text);
+    private static readonly MetodoPagoOpcion[] MetodosPagoOpciones =
+    {
+        new(MetodoPago.Efectivo, "Efectivo"),
+        new(MetodoPago.Tarjeta, "Tarjeta"),
+        new(MetodoPago.Transferencia, "Transferencia"),
+        new(MetodoPago.Otro, "Otro"),
+    };
 
     private decimal _ivaTasa = Impuestos.IvaTasaPredeterminada;
 
-    private decimal Subtotal => carrito.Sum(i => i.Producto.PrecioBase * i.Cantidad);
-    private decimal Iva => Math.Round(Subtotal * _ivaTasa, 2, MidpointRounding.AwayFromZero);
+// Subtotal incluye los bordados agregados a productos con inventario y los
+// servicios de bordado directos (que no se cobran como producto).
+private decimal Subtotal => carrito.Sum(i => i.Producto.PrecioBase * i.Cantidad
+                                         + (i.ConBordado ? i.PrecioBordado * i.Cantidad : 0m)
+                                         + (i.EsServicioBordado ? i.PrecioServicio * i.Cantidad : 0m));
+// IVA opcional: el checkbox "Cobrar IVA" del panel decide si la venta lleva IVA
+private bool cobrarIva = true;
+private decimal Iva => cobrarIva ? Math.Round(Subtotal * _ivaTasa, 2, MidpointRounding.AwayFromZero) : 0m;
     private decimal Total => Subtotal + Iva;
     private decimal SaldoFinal => tipoOrden == TipoOrden.Encargo ? Total - anticipo : Total;
     private string IvaPct => (_ivaTasa * 100m).ToString("0");
@@ -128,24 +155,13 @@ public partial class Pedidos
         }
         catch { /* fallback 19 % */ }
 
-        // Build stock dict
-        var existencias = await InventarioService.ObtenerExistenciasAsync();
-        stockPorProducto = existencias
-            .Where(e => e.Variante is not null)
-            .GroupBy(e => e.Variante!.ProductoId)
-            .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
-        stockPorVariante = existencias
-            .GroupBy(e => e.VarianteId)
-            .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
-        existenciasPorProducto = existencias
-            .Where(e => e.Variante is not null)
-            .GroupBy(e => e.Variante!.ProductoId)
-            .ToDictionary(g => g.Key, g => g.ToList());
+        await CargarStockAsync();
 
         categoriasOpciones = new List<CategoriaOpcion> { new CategoriaOpcion(0, "Todas las categorías") };
         categoriasOpciones.AddRange(categorias.Select(c => new CategoriaOpcion(c.Id, c.Nombre)));
 
         RefrescarClientesOpciones();
+        Nav.LocationChanged += OnNavegacion;
 
         cargando = false;
 
@@ -215,6 +231,7 @@ public partial class Pedidos
     {
         try
         {
+            Nav.LocationChanged -= OnNavegacion;
             await JS.InvokeVoidAsync("arkonKeys.unregisterPage");
         }
         catch (JSDisconnectedException) { }
@@ -239,6 +256,22 @@ public partial class Pedidos
         {
             var prod = productosOriginal.FirstOrDefault(p => p.Id == item.ProductoId)
                     ?? new Producto { Id = item.ProductoId ?? 0, Nombre = item.Descripcion ?? "", PrecioBase = item.PrecioUnitario };
+
+            if (item.EsServicio && !item.ProductoId.HasValue)
+            {
+                carrito.Add(new ItemCarrito
+                {
+                    Producto = new Producto { Id = 0, Nombre = item.Descripcion ?? "Servicio de bordado", PrecioBase = 0, RequiereInventario = false },
+                    Cantidad = item.Cantidad,
+                    Color = item.Color,
+                    UrlImagenBordado = item.UrlImagenBordado,
+                    Observaciones = item.Observaciones,
+                    EsServicioBordado = true,
+                    PrecioServicio = item.PrecioUnitario,
+                });
+                continue;
+            }
+
             carrito.Add(new ItemCarrito
             {
                 Producto = prod,
@@ -406,9 +439,120 @@ public partial class Pedidos
 
     private void RemoverDelCarrito(ItemCarrito item) => carrito.Remove(item);
 
+    /// <summary>
+    /// Mapea el carrito a ítems de la orden. Los bordados agregados a productos
+    /// con inventario se crean como LÍNEA DE SERVICIO aparte (EsServicio): no
+    /// descuentan stock, su precio completo es margen y llevan el ProductoId del
+    /// producto decorado para atribuir la ganancia en los informes.
+    /// </summary>
+    private List<ItemOrdenTrabajo> CrearItemsDesdeCarrito()
+    {
+        var estadoItems = tipoOrden == TipoOrden.Encargo ? EstadoOrden.Pendiente : EstadoOrden.Entregado;
+
+        var items = carrito.Where(i => !i.EsServicioBordado).Select(i => new ItemOrdenTrabajo
+        {
+            Descripcion = string.IsNullOrEmpty(i.VariantLabel)
+                            ? i.Producto.Nombre
+                            : $"{i.Producto.Nombre} ({i.VariantLabel})",
+            Cantidad = i.Cantidad,
+            PrecioUnitario = i.Producto.PrecioBase,
+            DescuentoMonto = 0,
+            SubtotalMonto = i.Producto.PrecioBase * i.Cantidad,
+            Estado = estadoItems,
+            ProductoId = i.Producto.Id > 0 ? i.Producto.Id : (int?)null,
+            VarianteProductoId = i.VarianteProductoId,
+            Talla = i.Talla,
+            Color = !string.IsNullOrEmpty(i.Color) ? i.Color : null,
+            UrlImagenBordado = tipoOrden == TipoOrden.Encargo ? i.UrlImagenBordado : null,
+            Observaciones = i.Observaciones
+        }).ToList();
+
+        foreach (var i in carrito.Where(c => c.ConBordado && c.PrecioBordado > 0))
+        {
+            var posicion = string.IsNullOrWhiteSpace(i.PosicionBordado) ? "" : $" - {i.PosicionBordado}";
+            items.Add(new ItemOrdenTrabajo
+            {
+                Descripcion = $"Bordado {i.Producto.Nombre}{posicion}",
+                Cantidad = i.Cantidad,
+                PrecioUnitario = i.PrecioBordado,
+                DescuentoMonto = 0,
+                SubtotalMonto = i.PrecioBordado * i.Cantidad,
+                Estado = estadoItems,
+                ProductoId = i.Producto.Id > 0 ? i.Producto.Id : (int?)null,
+                UrlImagenBordado = i.UrlImagenBordado,
+                Observaciones = i.Observaciones,
+                EsServicio = true
+            });
+        }
+
+        // El servicio de bordado directo no lleva producto: el ítem es un servicio
+        // (ProductoId null, valor de producto 0) y su precio va como servicio.
+        foreach (var i in carrito.Where(c => c.EsServicioBordado && c.PrecioServicio > 0))
+        {
+            items.Add(new ItemOrdenTrabajo
+            {
+                Descripcion = i.Producto.Nombre,
+                Cantidad = i.Cantidad,
+                PrecioUnitario = i.PrecioServicio,
+                DescuentoMonto = 0,
+                SubtotalMonto = i.PrecioServicio * i.Cantidad,
+                Estado = estadoItems,
+                ProductoId = null,
+                Color = !string.IsNullOrEmpty(i.Color) ? i.Color : null,
+                UrlImagenBordado = tipoOrden == TipoOrden.Encargo ? i.UrlImagenBordado : null,
+                Observaciones = i.Observaciones,
+                EsServicio = true
+            });
+        }
+
+        return items;
+    }
+
+    /// <summary>Recarga los diccionarios de stock desde la BD (tras vender, ajustar o navegar de vuelta).</summary>
+    private async Task CargarStockAsync()
+    {
+        var existencias = await InventarioService.ObtenerExistenciasAsync();
+        stockPorProducto = existencias
+            .Where(e => e.Variante is not null)
+            .GroupBy(e => e.Variante!.ProductoId)
+            .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
+        stockPorVariante = existencias
+            .GroupBy(e => e.VarianteId)
+            .ToDictionary(g => g.Key, g => g.Sum(e => e.CantidadDisponible));
+        existenciasPorProducto = existencias
+            .Where(e => e.Variante is not null)
+            .GroupBy(e => e.Variante!.ProductoId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+    }
+
+    private void OnNavegacion(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        try
+        {
+            var ruta = new Uri(e.Location).AbsolutePath;
+            if (ruta.Equals("/pedidos", StringComparison.OrdinalIgnoreCase))
+            {
+                _ = InvokeAsync(async () =>
+                {
+                    try
+                    {
+                        await CargarStockAsync();
+                        StateHasChanged();
+                    }
+                    catch (Exception ex) { Services.CrashLogger.Registrar("[Pedidos] Recarga de stock", ex); }
+                });
+            }
+        }
+        catch (Exception ex) { Services.CrashLogger.Registrar("[Pedidos] OnNavegacion", ex); }
+    }
+
     private async Task ProcesarOrdenAsync()
     {
         if (procesando) return;
+        if (GlobalState.UsuarioActual is null)
+        {
+            mensajeError = "Tu sesión expiró. Inicia sesión de nuevo para registrar la orden.";return;
+        }
         mensajeError = "";
         mensajeExito = "";
 
@@ -425,6 +569,13 @@ public partial class Pedidos
         if (tipoOrden == TipoOrden.Encargo && anticipo > Total)
         {
             mensajeError = $"El anticipo (${anticipo:N0}) no puede ser mayor al total (${Total:N0}).";
+            return;
+        }
+
+           // Bordados agregados sin precio: no se pueden registrar.
+        foreach (var item in carrito.Where(c => c.ConBordado && c.PrecioBordado <= 0))
+        {
+            mensajeError = $"Ingresa el precio del bordado de {item.Producto.Nombre}.";
             return;
         }
 
@@ -461,7 +612,7 @@ public partial class Pedidos
                 Prioridad = Prioridad.Normal,
                 MetodoPago = tipoOrden == TipoOrden.Venta ? metodoPago : null,
                 SubtotalMonto = Subtotal,
-                IvaPorcentaje = _ivaTasa * 100m,
+                IvaPorcentaje = cobrarIva ? _ivaTasa * 100m : 0m,
                 IvaMonto = Iva,
                 DescuentoMonto = 0,
                 AnticipoPagado = tipoOrden == TipoOrden.Encargo ? anticipo : Total,
@@ -469,23 +620,7 @@ public partial class Pedidos
                 FechaCompromisoEntrega = tipoOrden == TipoOrden.Encargo ? fechaCompromiso : null,
                 FechaEntrega = tipoOrden == TipoOrden.Venta ? DateTime.Now : null,
                 Descripcion = $"{(tipoOrden == TipoOrden.Encargo ? "Encargo" : "Venta")} con {carrito.Sum(i => i.Cantidad)} producto(s)",
-                ItemsOrdenTrabajo = carrito.Select(i => new ItemOrdenTrabajo
-                {
-                    Descripcion = string.IsNullOrEmpty(i.VariantLabel)
-                                    ? i.Producto.Nombre
-                                    : $"{i.Producto.Nombre} ({i.VariantLabel})",
-                    Cantidad = i.Cantidad,
-                    PrecioUnitario = i.Producto.PrecioBase,
-                    DescuentoMonto = 0,
-                    SubtotalMonto = i.Producto.PrecioBase * i.Cantidad,
-                    Estado = tipoOrden == TipoOrden.Encargo ? EstadoOrden.Pendiente : EstadoOrden.Entregado,
-                    ProductoId = i.Producto.Id > 0 ? i.Producto.Id : (int?)null,
-                    VarianteProductoId = i.VarianteProductoId,
-                    Talla = i.Talla,
-                    Color = !string.IsNullOrEmpty(i.Color) ? i.Color : (tipoOrden == TipoOrden.Encargo ? i.Color : null),
-                    UrlImagenBordado = tipoOrden == TipoOrden.Encargo ? i.UrlImagenBordado : null,
-                    Observaciones = tipoOrden == TipoOrden.Encargo ? i.Observaciones : null
-                }).ToList()
+                ItemsOrdenTrabajo = CrearItemsDesdeCarrito(),
             };
 
             OrdenTrabajo creada;
@@ -527,6 +662,9 @@ public partial class Pedidos
             carrito.Clear();
             clienteSeleccionadoId = 0;
             anticipo = 0;
+
+            // El stock cambió (venta registrada o edición): refrescar el panel
+            await CargarStockAsync();
         }
         catch (Exception ex)
         {
@@ -541,30 +679,88 @@ public partial class Pedidos
     private void AbrirFormClienteRapido()
     {
         mostrarFormClienteRapido = true;
+        guardandoClienteRapido = false;
+        nuevoClienteTipo = "individual";
         nuevoClienteNombre = "";
+        nuevoClienteSegundoNombre = "";
         nuevoClienteApellido = "";
+        nuevoClienteSegundoApellido = "";
+        nuevoClienteTipoIdentificacion = "RUI";
+        nuevoClienteNumeroIdentificacion = "";
+        nuevoClienteIdentificacionFiscal = "";
+        nuevoClienteCorreo = "";
         nuevoClienteTelefono = "";
+        nuevoClienteNombreComercial = "";
         errorClienteRapido = "";
     }
 
+    private void CerrarFormClienteRapido()
+    {
+        if (guardandoClienteRapido) return;
+        mostrarFormClienteRapido = false;
+        errorClienteRapido = "";
+    }
+
+    private static string NormalizarTelefono(string? telefono)
+    {
+        var digitos = new string((telefono ?? string.Empty).Where(char.IsDigit).ToArray());
+        return digitos.Length == 12 && digitos.StartsWith("57", StringComparison.Ordinal)
+            ? digitos[2..]
+            : digitos;
+    }
+
+    private static string? TextoOpcional(string? valor)
+        => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+
     private async Task GuardarClienteRapidoAsync()
     {
+        if (guardandoClienteRapido) return;
         errorClienteRapido = "";
-        if (string.IsNullOrWhiteSpace(nuevoClienteNombre) || string.IsNullOrWhiteSpace(nuevoClienteApellido) || string.IsNullOrWhiteSpace(nuevoClienteTelefono))
+
+        if (string.IsNullOrWhiteSpace(nuevoClienteNombre) || string.IsNullOrWhiteSpace(nuevoClienteApellido))
         {
-            errorClienteRapido = "Nombre, apellido y teléfono son obligatorios.";
+            errorClienteRapido = "Nombre y apellido son obligatorios.";
             return;
         }
+        if (string.IsNullOrWhiteSpace(nuevoClienteTelefono))
+        {
+            errorClienteRapido = "El teléfono es obligatorio.";
+            return;
+        }
+
+        var telefono = NormalizarTelefono(nuevoClienteTelefono);
+        if (telefono.Length != 10 || !telefono.StartsWith('3'))
+        {
+            errorClienteRapido = "El teléfono debe tener 10 dígitos e iniciar con 3 (ej: 3001234567).";
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(nuevoClienteCorreo)
+            && (!nuevoClienteCorreo.Contains('@') || !nuevoClienteCorreo.Contains('.')))
+        {
+            errorClienteRapido = "El correo no tiene un formato válido.";
+            return;
+        }
+
+        guardandoClienteRapido = true;
         try
         {
+            var numeroId = TextoOpcional(nuevoClienteNumeroIdentificacion);
             var nuevo = new Cliente
             {
+                TipoCliente = nuevoClienteTipo,
                 PrimerNombre = nuevoClienteNombre.Trim(),
+                SegundoNombre = TextoOpcional(nuevoClienteSegundoNombre),
                 PrimerApellido = nuevoClienteApellido.Trim(),
-                Telefono = nuevoClienteTelefono.Trim(),
-                Correo = "",
-                TipoCliente = "individual",
-                Estado = "activo"
+                SegundoApellido = TextoOpcional(nuevoClienteSegundoApellido),
+                TipoIdentificacion = TextoOpcional(nuevoClienteTipoIdentificacion),
+                NumeroIdentificacion = numeroId,
+                IdentificacionFiscal = TextoOpcional(nuevoClienteIdentificacionFiscal) ?? numeroId,
+                Correo = nuevoClienteCorreo.Trim(),
+                Telefono = telefono,
+                NombreComercial = TextoOpcional(nuevoClienteNombreComercial),
+                Estado = "activo",
+                EstadoTratamiento = "activo",
+                FechaAutorizacionDatos = DateTime.Now
             };
             var creado = await ClienteService.CrearAsync(nuevo);
             clientes = await ClienteService.ObtenerTodosAsync();
@@ -576,6 +772,10 @@ public partial class Pedidos
         {
             errorClienteRapido = "No se pudo guardar: " + ex.Message;
         }
+        finally
+        {
+            guardandoClienteRapido = false;
+        }
     }
 
     private class BordadoSlot
@@ -585,6 +785,7 @@ public partial class Pedidos
         public string? Base64 { get; set; }
         public string? NombreArchivo { get; set; }
         public string? RutaArchivo { get; set; }
+        public string? Observaciones { get; set; }
     }
 
     private class ItemCarrito
@@ -597,6 +798,13 @@ public partial class Pedidos
         public string? UrlImagenBordado { get; set; }
         public string? Observaciones { get; set; }
         public bool EsProductoPersonalizado { get; set; }
+        // Bordado agregado a un producto (línea de servicio aparte, no descuenta stock)
+        public bool ConBordado { get; set; }
+        public decimal PrecioBordado { get; set; }
+        public string PosicionBordado { get; set; } = "";
+        // Servicio de bordado directo: no hay producto, el valor del producto es 0.
+        public bool EsServicioBordado { get; set; }
+        public decimal PrecioServicio { get; set; }
 
         public string VariantLabel
         {
@@ -620,10 +828,11 @@ public partial class Pedidos
     private async Task ExportarFacturaPdf()
     {
         if (facturaOrden is null) return;
+        string? ruta = null;
         try
         {
             var emp = facturaEmpresa ?? new ConfiguracionEmpresa();
-            var ruta = await PdfService.GenerarFacturaAsync(facturaOrden, emp);
+            ruta = await PdfService.GenerarFacturaAsync(facturaOrden, emp);
             try
             {
                 await Share.Default.RequestAsync(new ShareFileRequest { Title = $"Factura {facturaOrden.Numero}", File = new ShareFile(ruta) });
@@ -634,6 +843,13 @@ public partial class Pedidos
         catch (Exception ex)
         {
             mensajeError = "Error generando PDF: " + ex.Message;
+        }
+        finally
+        {
+            if (ruta is not null)
+            {
+                try { File.Delete(ruta); } catch { /* compartido o en uso: la limpieza diaria lo retira */ }
+            }
         }
     }
 
@@ -676,9 +892,7 @@ public partial class Pedidos
         constructorColorNombre = "Blanco";
         constructorCantBordados = 1;
         constructorBordados = new List<BordadoSlot> { new BordadoSlot { Numero = 1 } };
-        constructorClienteNombre = "";
-        constructorClienteTelefono = "";
-        constructorClienteCorreo = "";
+        constructorPrecio = 0;
         constructorError = "";
         mostrarConstructor = true;
     }
@@ -769,13 +983,11 @@ public partial class Pedidos
     private void AgregarConstructorAlCarrito()
     {
         constructorError = "";
-        if (string.IsNullOrWhiteSpace(constructorClienteNombre) || string.IsNullOrWhiteSpace(constructorClienteTelefono))
+        if (constructorPrecio <= 0)
         {
-            constructorError = "Nombre y teléfono del cliente son requeridos.";
+            constructorError = "Ingresa el precio del servicio de bordado.";
             return;
         }
-
-        tipoOrden = "encargo";
 
         var tipoPrendaLabel = constructorTipoPrenda switch
         {
@@ -784,24 +996,22 @@ public partial class Pedidos
             _          => "Camisa"
         };
 
-        var posiciones = constructorBordados
-            .Where(b => !string.IsNullOrWhiteSpace(b.Posicion))
-            .Select(b => $"#{b.Numero} {b.Posicion}");
+        var detalles = constructorBordados
+            .Where(b => !string.IsNullOrWhiteSpace(b.Posicion) || !string.IsNullOrWhiteSpace(b.Observaciones))
+            .Select(b => $"#{b.Numero} {b.Posicion}{(!string.IsNullOrWhiteSpace(b.Observaciones) ? $": {b.Observaciones}" : "")}");
 
         var obs = $"{tipoPrendaLabel} · Color: {constructorColorNombre} · " +
-                  string.Join(", ", posiciones) +
-                  $" | {constructorClienteNombre} | Tel: {constructorClienteTelefono}";
-        if (!string.IsNullOrEmpty(constructorClienteCorreo))
-            obs += $" | {constructorClienteCorreo}";
+                  string.Join(", ", detalles);
         if (obs.Length > 490) obs = obs[..490];
 
         var primerSlot = constructorBordados.FirstOrDefault(b => !string.IsNullOrEmpty(b.Base64) || !string.IsNullOrEmpty(b.RutaArchivo));
         var primeraImg = primerSlot?.RutaArchivo ?? primerSlot?.Base64;
 
+        // El valor del producto es 0: el cobro va íntegro como servicio de bordado.
         var prodVirtual = new Producto
         {
             Id = 0,
-            Nombre = $"Bordado - {tipoPrendaLabel}",
+            Nombre = $"Servicio de bordado - {tipoPrendaLabel}",
             PrecioBase = 0,
             RequiereInventario = false,
             UnidadMedida = "un",
@@ -816,7 +1026,9 @@ public partial class Pedidos
             UrlImagenBordado = primeraImg,
             Observaciones = obs,
             Color = constructorColorNombre,
-            EsProductoPersonalizado = true
+            EsProductoPersonalizado = true,
+            EsServicioBordado = true,
+            PrecioServicio = constructorPrecio
         });
 
         mostrarConstructor = false;

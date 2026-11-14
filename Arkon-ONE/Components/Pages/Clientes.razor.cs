@@ -1,5 +1,7 @@
 using Entidades;
 using LogicaNegocio.Constantes;
+using Arkon_ONE.Services;
+using Radzen;
 
 namespace Arkon_ONE.Components.Pages;
 
@@ -7,16 +9,24 @@ public partial class Clientes
 {
     private List<Cliente> clientes = new();
     private List<Cliente> clientesFiltrados = new();
+    private int totalClientes;
+    private const int TamanoPagina = 10;
     private bool cargando = true;
     private bool mostrarFormCliente = false;
-    private string filtroEstado = "";
+    private string filtroEstado = Estado.Activo;
     private string terminoBusqueda = "";
     private string mensajeError = "";
 
-    private Cliente nuevoCliente = new() { Estado = "activo", TipoCliente = "individual" };
+    private Cliente nuevoCliente = new() { Estado = "activo", TipoCliente = "individual", TipoIdentificacion = "RUI" };
+    private static readonly string[] TiposIdentificacion =
+    {
+        "RUI", "Cédula de ciudadanía", "NIT", "Cédula de extranjería", "Pasaporte"
+    };
     private int editandoId = 0;
+    private bool guardandoCliente = false;
     private string mensajeTelefono = "";
     private bool telefonoValido = false;
+    private bool aceptaTratamientoDatos;
     private Cliente? clienteDetalle;
     private List<OrdenTrabajo> ordenesCliente = new();
 
@@ -45,44 +55,59 @@ public partial class Clientes
     // ─────────────────────────────────────
 
     private string TituloForm => editandoId > 0 ? "Editar Cliente" : "Nuevo Cliente";
-    private string TextoBotonGuardar => editandoId > 0 ? "Guardar Cambios" : "Guardar Cliente";
+    private string TextoBotonGuardar => guardandoCliente ? "Guardando…" : (editandoId > 0 ? "Guardar Cambios" : "Guardar Cliente");
 
     private record EstadoOpcion(string Label, string Value);
     private static readonly List<EstadoOpcion> estadosOpciones = new()
     {
-        new("Estado: Todos", ""),
         new("Activo", "activo"),
+        new("Todos (administrativo)", ""),
         new("Inactivo", "inactivo")
     };
+    private IEnumerable<EstadoOpcion> EstadosDisponibles => GlobalState.EsAdminOGerente
+        ? estadosOpciones : estadosOpciones.Where(e => e.Value == Estado.Activo);
 
     protected override async Task OnInitializedAsync()
     {
-        await CargarClientesAsync();
-        cargando = false;
+        try
+        {
+            await CargarClientesAsync();
+        }
+        catch (Exception)
+        {
+            Notificacion.MostrarError("No se pudieron cargar los clientes.");
+        }
+        finally
+        {
+            cargando = false;
+        }
     }
 
     private async Task CargarClientesAsync()
     {
-        clientes = await ClienteService.ObtenerTodosAsync();
-        FiltrarClientes();
+        await CargarPaginaClientesAsync(new LoadDataArgs { Skip = 0, Top = TamanoPagina });
     }
 
-    private void FiltrarClientes()
+    private async Task CargarPaginaClientesAsync(LoadDataArgs args)
     {
+        var tamano = Math.Clamp(args.Top ?? TamanoPagina, 1, 200);
+        var pagina = (args.Skip ?? 0) / tamano + 1;
+        var resultado = await ClienteService.ObtenerPaginaAsync(filtroEstado, terminoBusqueda, pagina, tamano);
+        clientes = resultado.Items;
         clientesFiltrados = clientes;
-        if (!string.IsNullOrWhiteSpace(filtroEstado))
-            clientesFiltrados = clientesFiltrados.Where(c => c.Estado == filtroEstado).ToList();
-        if (!string.IsNullOrWhiteSpace(terminoBusqueda))
-        {
-            var t = terminoBusqueda.ToLower();
-            clientesFiltrados = clientesFiltrados.Where(c =>
-                c.PrimerNombre.ToLower().Contains(t) ||
-                c.PrimerApellido.ToLower().Contains(t) ||
-                c.Correo.ToLower().Contains(t) ||
-                c.Telefono.Contains(t) ||
-                (c.NombreComercial ?? "").ToLower().Contains(t)
-            ).ToList();
-        }
+        totalClientes = resultado.Total;
+    }
+
+    private async Task CambiarFiltroAsync()
+    {
+        if (!GlobalState.EsAdminOGerente && filtroEstado != Estado.Activo)
+            filtroEstado = Estado.Activo;
+        await CargarClientesAsync();
+    }
+
+    private async Task FiltrarClientes()
+    {
+        await CargarClientesAsync();
     }
 
     private List<(string, string, string, string)> GetClientesStats()
@@ -99,38 +124,74 @@ public partial class Clientes
 
     private void CancelarFormCliente()
     {
+        if (guardandoCliente) return;
         mostrarFormCliente = false;
         mensajeError = string.Empty;
         mensajeTelefono = "";
         telefonoValido  = false;
+        aceptaTratamientoDatos = false;
         editandoId = 0;
-        nuevoCliente = new() { Estado = "activo", TipoCliente = "individual" };
+        nuevoCliente = new() { Estado = "activo", TipoCliente = "individual", TipoIdentificacion = "RUI" };
     }
 
     private async Task GuardarClienteAsync()
     {
-        mensajeError = "";
-        if (string.IsNullOrWhiteSpace(nuevoCliente.PrimerNombre) ||
-            string.IsNullOrWhiteSpace(nuevoCliente.PrimerApellido) ||
-            string.IsNullOrWhiteSpace(nuevoCliente.Correo) ||
-            string.IsNullOrWhiteSpace(nuevoCliente.Telefono))
+        if (guardandoCliente) return;
+
+        var errores = new List<ErrorValidacion>();
+        if (editandoId == 0 && !aceptaTratamientoDatos)
+            errores.Add(new ErrorValidacion("Debes registrar la autorización de tratamiento de datos.", "cli-autorizacion", "Autorización"));
+        if (string.IsNullOrWhiteSpace(nuevoCliente.PrimerNombre))
+            errores.Add(new ErrorValidacion("El primer nombre es obligatorio.", "cli-nombre", "Primer Nombre"));
+        if (string.IsNullOrWhiteSpace(nuevoCliente.PrimerApellido))
+            errores.Add(new ErrorValidacion("El primer apellido es obligatorio.", "cli-apellido", "Primer Apellido"));
+        if (string.IsNullOrWhiteSpace(nuevoCliente.Correo))
+            errores.Add(new ErrorValidacion("El correo es obligatorio.", "cli-correo", "Correo"));
+        else if (!nuevoCliente.Correo.Contains('@') || !nuevoCliente.Correo.Contains('.'))
+            errores.Add(new ErrorValidacion("El correo no tiene un formato válido (ej: correo@empresa.com).", "cli-correo", "Correo"));
+        if (string.IsNullOrWhiteSpace(nuevoCliente.Telefono))
+            errores.Add(new ErrorValidacion("El teléfono es obligatorio.", "cli-telefono", "Teléfono"));
+        else if (!ValidarTelefono(nuevoCliente.Telefono))
+            errores.Add(new ErrorValidacion("El teléfono debe ser un número colombiano de 10 dígitos que inicie con 3 (ej: 3001234567).", "cli-telefono", "Teléfono"));
+
+        if (errores.Count > 0)
         {
-            mensajeError = "Los campos marcados con * son obligatorios.";
+            await Validacion.MostrarAsync(errores);
             return;
         }
-        if (editandoId > 0)
+
+        guardandoCliente = true;
+        try
         {
-            nuevoCliente.Id = editandoId;
-            await ClienteService.ActualizarAsync(nuevoCliente);
+            if (editandoId > 0)
+            {
+                nuevoCliente.Id = editandoId;
+                await ClienteService.ActualizarAsync(nuevoCliente);
+                Notificacion.MostrarExito("Cliente actualizado correctamente.");
+            }
+            else
+            {
+                nuevoCliente.FechaAutorizacionDatos = DateTime.Now;
+                await ClienteService.CrearAsync(nuevoCliente);
+                Notificacion.MostrarExito($"Cliente {nuevoCliente.PrimerNombre} {nuevoCliente.PrimerApellido} creado correctamente.");
+            }
+            CancelarFormCliente();
+            await CargarClientesAsync();
         }
-        else
+        catch (InvalidOperationException ex)
         {
-            await ClienteService.CrearAsync(nuevoCliente);
+            mensajeError = ex.Message;
+            Notificacion.MostrarAdvertencia(mensajeError);
         }
-        nuevoCliente = new() { Estado = "activo", TipoCliente = "individual" };
-        editandoId = 0;
-        mostrarFormCliente = false;
-        await CargarClientesAsync();
+        catch (Exception)
+        {
+            mensajeError = "No se pudo guardar el cliente. Revisa los datos e inténtalo de nuevo (el correo no debe estar registrado por otro cliente).";
+            Notificacion.MostrarError(mensajeError);
+        }
+        finally
+        {
+            guardandoCliente = false;
+        }
     }
 
     private void EditarCliente(Cliente c)
@@ -138,18 +199,60 @@ public partial class Clientes
         editandoId = c.Id;
         nuevoCliente = new Cliente
         {
-            Id = c.Id, PrimerNombre = c.PrimerNombre, PrimerApellido = c.PrimerApellido,
-            Correo = c.Correo, Telefono = c.Telefono, NombreComercial = c.NombreComercial,
-            TipoCliente = c.TipoCliente, Estado = c.Estado
+            Id = c.Id,
+            TipoCliente = c.TipoCliente,
+            PrimerNombre = c.PrimerNombre,
+            SegundoNombre = c.SegundoNombre,
+            PrimerApellido = c.PrimerApellido,
+            SegundoApellido = c.SegundoApellido,
+            CostoUnitario = c.CostoUnitario,
+            TipoReferencia = c.TipoReferencia,
+            Notas = c.Notas,
+            NombreComercial = c.NombreComercial,
+            IdentificacionFiscal = c.IdentificacionFiscal,
+            TipoIdentificacion = c.TipoIdentificacion,
+            NumeroIdentificacion = c.NumeroIdentificacion,
+            Correo = c.Correo,
+            Telefono = c.Telefono,
+            NotasInternas = c.NotasInternas,
+            DescuentoPorcentaje = c.DescuentoPorcentaje,
+            Estado = c.Estado,
+            FechaAfiliacion = c.FechaAfiliacion,
+            FechaAutorizacionDatos = c.FechaAutorizacionDatos,
+            FechaInactivacion = c.FechaInactivacion,
+            MotivoInactivacion = c.MotivoInactivacion,
+            InactivadoPorUsuarioId = c.InactivadoPorUsuarioId,
+            FechaUltimaOperacion = c.FechaUltimaOperacion,
+            FechaRevisionRetencion = c.FechaRevisionRetencion,
+            EstadoTratamiento = c.EstadoTratamiento,
+            BloqueadoComercial = c.BloqueadoComercial,
+            FechaSolicitudSupresion = c.FechaSolicitudSupresion
         };
         mostrarFormCliente = true;
         mensajeError = "";
+        ValidarTelefonoActual();
     }
 
     private async Task VerClienteAsync(Cliente c)
     {
         clienteDetalle = c;
-        ordenesCliente = await OrdenTrabajoService.ObtenerPorClienteAsync(c.Id);
+        if (c.Estado == Estado.Inactivo && GlobalState.EsAdminOGerente)
+        {
+            await LogService.RegistrarAsync(
+                "Privacidad",
+                "Consulta administrativa de cliente inactivo",
+                $"Cliente #{c.Id}",
+                GlobalState.UsuarioActual?.Id);
+        }
+        try
+        {
+            ordenesCliente = await OrdenTrabajoService.ObtenerPorClienteAsync(c.Id);
+        }
+        catch
+        {
+            ordenesCliente = new();
+            Notificacion.MostrarError("No se pudo cargar el historial de órdenes del cliente.");
+        }
     }
 
     private void CerrarDetalle()
@@ -167,14 +270,29 @@ public partial class Clientes
 
     private async Task ToggleEstadoAsync(Cliente c)
     {
-        c.Estado = c.Estado == Estado.Activo ? Estado.Inactivo : Estado.Activo;
-        await ClienteService.ActualizarAsync(c);
-        FiltrarClientes();
-    }
+        var desactivando = c.Estado == Estado.Activo;
+        var confirmado = await Confirmacion.Confirmar(
+            desactivando ? "Desactivar cliente" : "Activar cliente",
+            desactivando
+                ? $"El cliente {c.PrimerNombre} {c.PrimerApellido} quedará inactivo y no aparecerá en los listados de venta, pero su historial se conserva."
+                : $"El cliente {c.PrimerNombre} {c.PrimerApellido} volverá a estar activo.",
+            desactivando ? "Desactivar" : "Activar");
 
-    private async Task EliminarClienteAsync(int id)
-    {
-        await ClienteService.EliminarAsync(id);
-        await CargarClientesAsync();
+        if (!confirmado) return;
+
+        try
+        {
+            if (desactivando)
+                await ClienteService.InactivarAsync(c.Id, GlobalState.UsuarioActual?.Id, "Inactivación administrativa desde Clientes.");
+            else
+                await ClienteService.ReactivarAsync(c.Id, GlobalState.UsuarioActual?.Id);
+            await LogService.RegistrarAsync("Privacidad", desactivando ? "Cliente inactivado y bloqueado para uso comercial" : "Cliente reactivado", $"Cliente #{c.Id}", GlobalState.UsuarioActual?.Id);
+            Notificacion.MostrarExito(desactivando ? "Cliente desactivado." : "Cliente activado.");
+            await CargarClientesAsync();
+        }
+        catch
+        {
+            Notificacion.MostrarError("No se pudo cambiar el estado del cliente.");
+        }
     }
 }

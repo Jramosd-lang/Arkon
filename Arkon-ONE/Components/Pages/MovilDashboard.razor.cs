@@ -5,7 +5,6 @@ namespace Arkon_ONE.Components.Pages;
 
 public partial class MovilDashboard
 {
-    private bool firebaseConfigurado;
     private bool cargando = true;
     private bool cargandoDetalle = false;
 
@@ -17,7 +16,6 @@ public partial class MovilDashboard
     protected override async Task OnInitializedAsync()
     {
         if (GlobalState.UsuarioActual == null) { Nav.NavigateTo("/login"); return; }
-        firebaseConfigurado = FirebaseService.EstaConfigurado();
         await CargarAsync();
     }
 
@@ -26,19 +24,14 @@ public partial class MovilDashboard
         cargando = true;
         reportesCache.Clear();
 
-        fechas = await FirebaseService.ListarFechasConReporteAsync(30);
+        // Reportes desde la base de datos local (sin Firebase)
+        fechas = await ReporteService.ObtenerFechasConReporteAsync(30);
 
-        // Pre-cargar todos los reportes en paralelo para llenar la tabla
-        if (fechas.Any())
+        // Pre-cargar los reportes (secuencial sobre la BD local)
+        foreach (var f in fechas)
         {
-            var tareas = fechas.Select(async f =>
-            {
-                var r = await FirebaseService.ObtenerReporteDiarioAsync(f);
-                return (f, r);
-            });
-            var resultados = await Task.WhenAll(tareas);
-            foreach (var (f, r) in resultados)
-                if (r is not null) reportesCache[f] = r;
+            var r = await ReporteService.ObtenerPorFechaAsync(f);
+            if (r is not null) reportesCache[f] = r;
         }
 
         cargando = false;
@@ -57,7 +50,7 @@ public partial class MovilDashboard
 
         cargandoDetalle = true;
         detalleActivo = new ReporteDiario(); // placeholder para mostrar la vista detalle con loader
-        detalleActivo = await FirebaseService.ObtenerReporteDiarioAsync(fecha);
+        detalleActivo = await ReporteService.ObtenerPorFechaAsync(fecha);
         cargandoDetalle = false;
     }
 
