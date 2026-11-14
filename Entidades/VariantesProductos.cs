@@ -30,6 +30,18 @@ namespace Entidades
         [Column("producto_id")]
         public int ProductoId { get; set; }
 
+        [MaxLength(30)]
+        [Column("talla")]
+        public string? Talla { get; set; }
+
+        [MaxLength(30)]
+        [Column("color")]
+        public string? Color { get; set; }
+
+        [MaxLength(10)]
+        [Column("codigo_variante")]
+        public string? CodigoVariante { get; set; }
+
         // 🔥 Navegación
 
         public Producto Producto { get; set; } = null!;

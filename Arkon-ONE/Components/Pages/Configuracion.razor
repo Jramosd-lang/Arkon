@@ -1,582 +1,616 @@
 @page "/configuracion"
+@using AccesoDatos.Contexto
+@using Microsoft.EntityFrameworkCore
 @inject IUsuarioService UsuarioService
+@inject IEmpresaService EmpresaService
 @inject IProductoService ProductoService
 @inject ICategoriaService CategoriaService
+@inject ICatalogoVarianteService CatalogoVarianteService
+@inject NavigationManager NavigationManager
+@inject LogicaNegocio.Servicios.GlobalState GlobalState
+@inject CacheImagenes ImagenCache
+@inject ServicioImagenes Imagenes
+@inject Arkon_ONE.Services.ServicioConfirmacion Confirmacion
+@inject Arkon_ONE.Services.ServicioNotificacion Notificacion
+@inject Arkon_ONE.Services.ServicioValidacion Validacion
+@inject ILogService LogService
+@inject IDbContextFactory<SistemaGestionContext> DbFactory
+@inject IServicioArchivos Archivos
+@inject MantenimientoService Mantenimiento
+@inject IFirebaseService FirebaseSvc
 
-<main style="padding-top:5rem; padding-left:1.5rem; padding-right:2rem; padding-bottom:4rem; min-height:100vh; background:#f7f9fb; font-family:'Inter',sans-serif;">
+<AuthGuard Seccion="configuracion">
+<div class="cfg-body">
+    <div class="cfg-inner">
 
-    <!-- Breadcrumb & Encabezado -->
-    <div style="margin-bottom:3rem;">
-        <nav style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
-            <span style="font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#3f484d;">Sistema</span>
-            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#bfc8cd" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-            <span style="font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#004d5e;">Configuración del Negocio</span>
-        </nav>
-        <h1 style="font-size:2.5rem; font-weight:800; color:#004d5e; font-family:'Manrope',sans-serif; margin:0 0 0.5rem; tracking-tight;">Configuración</h1>
-        <p style="color:#3f484d; font-size:0.875rem; max-width:40rem; margin:0;">Administra usuarios, categorías de productos y permisos de acceso desde este panel central.</p>
-    </div>
-
-    @if (cargando)
-    {
-        <div style="display:flex; justify-content:center; align-items:center; height:40vh;">
-            <p style="color:#70787e; font-size:0.875rem;">Cargando configuración...</p>
+        <!-- Header -->
+        <div style="margin-bottom:var(--space-8);">
+            <nav class="cfg-breadcrumb">
+                <span>Sistema</span>
+                <span style="color:var(--color-border);">›</span>
+                <span style="color:var(--color-primary);">Configuración del Negocio</span>
+            </nav>
+            <h1 class="cfg-title">Configuración</h1>
+            <p class="cfg-subtitle">Administra usuarios, categorías de productos y permisos de acceso desde este panel central.</p>
         </div>
-    }
-    else
-    {
-        <div style="display:grid; grid-template-columns:8fr 4fr; gap:2rem; margin-bottom:2rem;">
 
-            <!-- Gestión de Usuarios -->
-            <div style="background:#f2f4f6; border-radius:0.75rem; padding:4px; overflow:hidden;">
-                <div style="background:#fff; border-radius:0.6rem; padding:2rem; height:100%;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+        @if (cargando)
+        {
+            <p style="color:var(--color-text-secondary); font-size:var(--font-size-sm);">Cargando configuración...</p>
+        }
+        else if (GlobalState.EsAdmin)
+        {
+            <!-- ─── Datos de la Empresa ─── -->
+            <div class="cfg-empresa-section">
+                <EmpresaFormCard OnSaved="EmpresaGuardadaAsync" />
+            </div>
+
+            <!-- Grid principal: Usuarios + Sidebar -->
+            <div class="cfg-main-grid">
+
+                <!-- Gestión de Usuarios -->
+                <div class="cfg-card">
+                    <div class="cfg-card-hdr">
                         <div>
-                            <h3 style="font-size:1.25rem; font-weight:700; color:#191c1e; font-family:'Manrope',sans-serif; margin:0 0 0.25rem;">Gestión de Usuarios</h3>
-                            <p style="font-size:0.875rem; color:#3f484d; margin:0;">Administra credenciales de administradores y personal.</p>
+                            <h3 class="cfg-card-title">Gestión de Usuarios</h3>
+                            <p class="cfg-card-sub">Administra credenciales de administradores y personal.</p>
                         </div>
-                        <button @onclick="() => mostrarFormUsuario = !mostrarFormUsuario"
-                                style="display:flex; align-items:center; gap:0.5rem; padding:0.625rem 1.25rem; background:linear-gradient(135deg, #004d5e, #13677b); color:#fff; font-weight:600; font-size:0.875rem; border:none; border-radius:0.5rem; cursor:pointer; box-shadow:0 4px 12px rgba(0,77,94,.2);">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
-                            Agregar Usuario
-                        </button>
+                        <RadzenButton Text="+ Agregar Usuario"
+                                      Click="() => mostrarFormUsuario = !mostrarFormUsuario"
+                                      Size="ButtonSize.Small" />
                     </div>
 
-                    @if (mostrarFormUsuario)
-                    {
-                        <div style="background:#f2f4f6; border-radius:0.75rem; padding:1.5rem; margin-bottom:1.5rem; border:1px solid rgba(0,77,94,.1);">
-                            <h4 style="font-size:0.875rem; font-weight:700; color:#004d5e; margin:0 0 1rem; font-family:'Manrope',sans-serif;">@TituloFormUsuario</h4>
-                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem;">
-                                <div>
-                                    <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Primer Nombre</label>
-                                    <input @bind="nuevoUsuario.PrimerNombre" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;" placeholder="Ej: Juan" />
-                                </div>
-                                <div>
-                                    <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Primer Apellido</label>
-                                    <input @bind="nuevoUsuario.PrimerApellido" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;" placeholder="Ej: Pérez" />
-                                </div>
-                                <div>
-                                    <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Correo</label>
-                                    <input @bind="nuevoUsuario.Correo" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;" placeholder="correo@empresa.com" type="email" />
-                                </div>
-                                <div>
-                                    <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Teléfono</label>
-                                    <input @bind="nuevoUsuario.Telefono" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;" placeholder="+502 0000-0000" />
-                                </div>
-                                <div>
-                                    <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Rol</label>
-                                    <select @bind="nuevoUsuario.Rol" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;">
-                                        <option value="administrador">Administrador</option>
-                                        <option value="vendedor">Vendedor</option>
-                                        <option value="bodeguero">Bodeguero</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Contraseña @HintPassword</label>
-                                    <input @bind="contrasenaUsuario" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;" type="password" placeholder="••••••••" />
-                                </div>
-                            </div>
-                            @if (!string.IsNullOrEmpty(mensajeError))
-                            {
-                                <p style="font-size:0.75rem; color:#ba1a1a; margin:0 0 0.75rem;">@mensajeError</p>
-                            }
-                            <div style="display:flex; gap:0.75rem; justify-content:flex-end;">
-                                <button @onclick="CancelarFormUsuario" style="padding:0.5rem 1rem; background:#eceef0; color:#191c1e; font-size:0.875rem; font-weight:600; border:none; border-radius:0.5rem; cursor:pointer;">Cancelar</button>
-                                <button @onclick="GuardarUsuarioAsync" style="padding:0.5rem 1rem; background:#004d5e; color:#fff; font-size:0.875rem; font-weight:600; border:none; border-radius:0.5rem; cursor:pointer;">@TextoBotonUsuario</button>
-                            </div>
-                        </div>
-                    }
+                    <UsuarioFormModal Visible="mostrarFormUsuario"
+                                      UsuarioEditar="usuarioEditar"
+                                      OnClose="CerrarFormUsuario"
+                                      OnSaved="UsuarioGuardadoAsync" />
 
-                    <div style="display:flex; flex-direction:column; gap:1rem;">
+                    <div style="display:flex; flex-direction:column; gap:var(--space-2);">
                         @if (!usuarios.Any())
                         {
-                            <p style="text-align:center; color:#70787e; font-size:0.875rem; padding:2rem 0;">No hay usuarios registrados.</p>
+                            <p style="text-align:center; color:var(--color-text-secondary); font-size:var(--font-size-sm); padding:var(--space-8) 0;">No hay usuarios registrados.</p>
                         }
                         @foreach (var usuario in usuarios)
                         {
-                            <div style="display:flex; align-items:center; justify-content:space-between; padding:1rem; background:#f7f9fb; border-radius:0.75rem; transition:background .15s;" onmouseover="this.style.background='#eceef0'" onmouseout="this.style.background='#f7f9fb'">
-                                <div style="display:flex; align-items:center; gap:1rem;">
-                                    <div style="width:3rem; height:3rem; border-radius:0.5rem; background:@(usuario.Rol == "administrador" ? "#b2ebff" : "#eceef0"); display:flex; align-items:center; justify-content:center; color:@(usuario.Rol == "administrador" ? "#004d5e" : "#48626f");">
-                                        @if (usuario.Rol == "administrador")
+                            <div class="user-row">
+                                <div style="display:flex; align-items:center; gap:var(--space-3);">
+                                    <div class="user-avatar @(usuario.Rol?.Nombre == "Administrador" ? "admin" : "other")">
+                                        @if (usuario.Rol?.Nombre == "Administrador")
                                         {
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                                         }
                                         else
                                         {
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                                         }
                                     </div>
                                     <div>
-                                        <h4 style="font-size:0.875rem; font-weight:600; color:#191c1e; margin:0 0 2px;">@usuario.PrimerNombre @usuario.PrimerApellido</h4>
-                                        <p style="font-size:0.75rem; color:#3f484d; margin:0;">@usuario.Correo • <span style="color:@(usuario.Rol == "administrador" ? "#004d5e" : "#48626f"); font-weight:600;">@usuario.Rol</span></p>
+                                        <p style="font-size:var(--font-size-sm); font-weight:600; color:var(--color-text); margin:0 0 1px;">@usuario.PrimerNombre @usuario.PrimerApellido</p>
+                                        <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">@usuario.Correo • <span style="color:var(--color-primary); font-weight:600;">@(usuario.Rol?.Nombre ?? "—")</span></p>
                                     </div>
                                 </div>
-                                <div style="display:flex; gap:0.25rem;">
-                                    <button @onclick="() => EditarUsuario(usuario)" style="padding:0.5rem; color:#13677b; background:none; border:none; cursor:pointer; border-radius:0.375rem;" title="Editar">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                <div style="display:flex; gap:var(--space-1);">
+                                    <button class="icon-btn edit" @onclick="() => EditarUsuario(usuario)" title="Editar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                                     </button>
-                                    <button @onclick="() => EliminarUsuarioAsync(usuario.Id)" style="padding:0.5rem; color:#ba1a1a; background:none; border:none; cursor:pointer; border-radius:0.375rem;" title="Eliminar">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                                    <button class="icon-btn edit" @onclick="() => RestablecerPinAsync(usuario)" title="Restablecer PIN de caja">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                    </button>
+                                    <button class="icon-btn del" @onclick="() => EliminarUsuarioAsync(usuario.Id)" title="Eliminar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                                     </button>
                                 </div>
                             </div>
                         }
                     </div>
                 </div>
+
+                <!-- Sidebar: Categorías + Seguridad -->
+                <div style="display:flex; flex-direction:column; gap:var(--space-4);">
+
+                    <!-- Categorías -->
+                    <div class="cfg-card">
+                        <h3 class="cfg-card-title" style="margin-bottom:var(--space-4);">Categorías</h3>
+                        <div class="cat-chips">
+                            @if (!categorias.Any())
+                            {
+                                <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); width:100%; margin:0;">Sin categorías. Agrega una.</p>
+                            }
+                            @foreach (var cat in categorias)
+                            {
+                                <span class="cat-chip">
+                                    @cat.Nombre
+                                    <button class="cat-chip-del" @onclick="() => EliminarCategoriaAsync(cat.Id)" title="Eliminar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                    </button>
+                                </span>
+                            }
+                        </div>
+                        <div>
+                            <label class="field-label">Agregar categoría</label>
+                            <div style="display:flex; gap:var(--space-2);">
+                                <RadzenTextBox @bind-Value="nuevaCategoriaNombre"
+                                               @onkeypress="OnEnterCategoria"
+                                               Placeholder="Nombre de categoría..."
+                                               Style="flex:1; height:var(--height-input);" />
+                                <RadzenButton Text="Agregar" Click="AgregarCategoriaAsync" Size="ButtonSize.Small" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Seguridad info -->
+                    <div class="seg-card">
+                        <div class="seg-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                        </div>
+                        <h4 style="font-weight:700; font-size:var(--font-size-sm); color:var(--color-primary); margin:0 0 var(--space-1);">Seguridad Enterprise Activa</h4>
+                        <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); line-height:1.6; margin:0;">Solo cuentas con rol "Administrador" pueden ver o modificar esta sección.</p>
+                    </div>
+                </div>
             </div>
 
-            <!-- Sidebar: Categorías + Seguridad -->
-            <div style="display:flex; flex-direction:column; gap:2rem;">
-                <!-- Categorías -->
-                <div style="background:#fff; border-radius:0.75rem; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,.06);">
-                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.5rem;">
-                        <h3 style="font-size:1.125rem; font-weight:700; color:#191c1e; font-family:'Manrope',sans-serif; margin:0;">Categorías</h3>
+            <!-- Catalogo de Productos + Tallas y Colores -->
+            <div class="cfg-bottom-grid">
+
+                <!-- Catálogo mini -->
+                <div class="cfg-card">
+                    <div class="cfg-card-hdr">
+                        <div>
+                            <h3 class="cfg-card-title">Catálogo de Productos</h3>
+                            <p class="cfg-card-sub">@productos.Count productos activos en el sistema.</p>
+                        </div>
+                        <RadzenButton Text="+ Nuevo Producto" Click="AbrirFormProducto" Size="ButtonSize.Small" />
                     </div>
-                    <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1.5rem;">
-                        @if (!categorias.Any())
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3);">
+                        @if (!productos.Any())
                         {
-                            <p style="font-size:0.75rem; color:#70787e; width:100%;">Sin categorías. Agrega una.</p>
+                            <p style="grid-column:1/-1; text-align:center; color:var(--color-text-secondary); font-size:var(--font-size-sm); padding:var(--space-8) 0; margin:0;">No hay productos activos. Agrega categorías primero.</p>
                         }
-                        @foreach (var cat in categorias)
+                        @foreach (var producto in productos.Take(6))
                         {
-                            <span style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.375rem 0.75rem; background:#b2ebff; color:#004e5f; border-radius:0.5rem; font-size:0.75rem; font-weight:600;">
-                                @cat.Nombre
-                                <button @onclick="() => EliminarCategoriaAsync(cat.Id)" style="background:none; border:none; cursor:pointer; padding:0; display:flex; color:#004e5f;" title="Eliminar">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                                </button>
-                            </span>
+                            <div class="prod-mini">
+                                <div class="prod-mini-icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                                </div>
+                                <div style="flex:1; min-width:0;">
+                                    <p style="font-weight:700; font-size:var(--font-size-sm); color:var(--color-text); margin:0 0 1px; overflow:hidden; text-overflow:ellipsis; white-space:Nowrap;">@producto.Nombre</p>
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0 0 var(--space-1); text-transform:uppercase;">@producto.Categoria?.Nombre • @producto.CodigoSku</p>
+                                    <span style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-primary);">@Moneda.Monto(producto.PrecioBase)</span>
+                                </div>
+                                <div style="display:flex; gap:4px; position:absolute; right:var(--space-2); top:var(--space-2); transition:opacity .15s;" class="prod-mini-actions">
+                                    <button style="background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-1); cursor:pointer; color:var(--color-primary); display:flex; align-items:center; justify-content:center;" @onclick="() => AbrirEditarProducto(producto.Id)" title="Editar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                    </button>
+                                    <button class="prod-mini-del" @onclick="() => EliminarProductoAsync(producto.Id)" title="Desactivar">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                                    </button>
+                                </div>
+                            </div>
                         }
                     </div>
+                </div>
+
+            <!-- ─── Catálogo de Variantes (Tallas + Colores) ─── -->
+            <div class="cfg-card">
+                <div class="cfg-card-hdr">
                     <div>
-                        <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.1em; display:block; margin-bottom:0.5rem;">Agregar Categoría</label>
-                        <div style="display:flex; gap:0.5rem;">
-                            <input @bind="nuevaCategoriaNombre" @onkeypress="OnEnterCategoria"
-                                   style="flex:1; background:#f2f4f6; border:none; border-radius:0.375rem; font-size:0.75rem; padding:0.5rem 0.75rem; font-family:'Inter',sans-serif; outline:none;"
-                                   placeholder="Nombre de categoría..." />
-                            <button @onclick="AgregarCategoriaAsync" style="background:#48626f; color:#fff; padding:0.5rem 0.75rem; border:none; border-radius:0.375rem; cursor:pointer; display:flex; align-items:center;">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                            </button>
+                        <h3 class="cfg-card-title">Tallas y Colores</h3>
+                        <p class="cfg-card-sub">Catálogo global de tallas y colores disponibles para los productos.</p>
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-5);">
+
+                    @* ── Tallas ── *@
+                    <div>
+                        <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Tallas</p>
+                        <div class="var-add-row" style="margin-bottom:var(--space-3);">
+                            <RadzenTextBox @bind-Value="nuevaTallaCatalogo"
+                                           Placeholder="Ej: S, M, 38, XXL…"
+                                           Style="flex:1; height:var(--height-input);"
+                                           @onkeydown="OnTallaCatalogoKeyDown" />
+                            <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                          Click="AgregarTallaCatalogoAsync" />
+                        </div>
+                        <div class="var-chip-list">
+                            @foreach (var t in catTallas)
+                            {
+                                <span class="var-chip var-chip-talla">
+                                    <span title="@t.Nombre">@t.Nombre</span>
+                                    <span style="font-size:var(--font-size-xs); opacity:.6; margin-left:2px;">(·@t.CodigoCorto)</span>
+                                    <button class="var-chip-del" @onclick="() => EliminarTallaCatalogoAsync(t.Id)" title="Desactivar">×</button>
+                                </span>
+                            }
+                            @if (!catTallas.Any())
+                            {
+                                <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:0;">Sin tallas definidas.</p>
+                            }
+                        </div>
+                    </div>
+
+                    @* ── Colores ── *@
+                    <div>
+                        <p style="font-size:var(--font-size-xs); font-weight:700; text-transform:uppercase; color:var(--color-text-secondary); letter-spacing:.06em; margin:0 0 var(--space-2);">Colores</p>
+                        <div class="var-add-row" style="margin-bottom:var(--space-3);">
+                            <RadzenTextBox @bind-Value="nuevoColorCatalogo"
+                                           Placeholder="Ej: Blanco, Azul Metálico…"
+                                           Style="flex:1; height:var(--height-input);"
+                                           @onkeydown="OnColorCatalogoKeyDown" />
+                            <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                          Click="AgregarColorCatalogoAsync" />
+                        </div>
+                        <div class="var-chip-list">
+                            @foreach (var c in catColores)
+                            {
+                                <span class="var-chip var-chip-color">
+                                    <span title="@c.Nombre">@c.Nombre</span>
+                                    <span style="font-size:var(--font-size-xs); opacity:.6; margin-left:2px;">(·@c.CodigoCorto)</span>
+                                    <button class="var-chip-del" @onclick="() => EliminarColorCatalogoAsync(c.Id)" title="Desactivar">×</button>
+                                </span>
+                            }
+                            @if (!catColores.Any())
+                            {
+                                <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:0;">Sin colores definidos.</p>
+                            }
                         </div>
                     </div>
                 </div>
-
-                <!-- Seguridad Enterprise -->
-                <div style="background:linear-gradient(135deg, #004d5e, #13677b); padding:1.5rem; border-radius:0.75rem; color:#fff; box-shadow:0 8px 24px rgba(0,77,94,.2);">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:1rem; display:block;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-                    <h4 style="font-weight:700; font-size:1.125rem; font-family:'Manrope',sans-serif; margin:0 0 0.5rem; line-height:1.3;">Seguridad Enterprise Activa</h4>
-                    <p style="font-size:0.75rem; color:rgba(255,255,255,.8); line-height:1.6; margin:0;">Solo cuentas con rol "Administrador" pueden ver o modificar esta sección.</p>
-                </div>
             </div>
-        </div>
 
-        <!-- Matriz de Permisos -->
-        <div style="background:#f2f4f6; border-radius:0.75rem; padding:4px; margin-bottom:2rem;">
-            <div style="background:#fff; border-radius:0.6rem; padding:2rem;">
-                <div style="margin-bottom:2rem;">
-                    <h3 style="font-size:1.25rem; font-weight:700; color:#191c1e; font-family:'Manrope',sans-serif; margin:0 0 0.25rem;">Matriz de Permisos</h3>
-                    <p style="font-size:0.875rem; color:#3f484d; margin:0;">Control de acceso granular por módulo del sistema.</p>
+            </div>
+
+
+
+            <!-- Matriz de Permisos (persistida en permisos_rol) -->
+            <div class="cfg-card cfg-section">
+                <div style="margin-bottom:var(--space-4);">
+                    <h3 class="cfg-card-title">Matriz de Permisos</h3>
+                    <p class="cfg-card-sub">Control de acceso por rol y sección. Se guarda en la base de datos y afecta el menú de cada usuario.</p>
                 </div>
                 <div style="overflow-x:auto;">
-                    <table style="width:100%; text-align:left; border-collapse:collapse;">
+                    <table class="perm-tbl">
                         <thead>
-                            <tr style="border-bottom:1px solid #eceef0;">
-                                <th style="padding-bottom:1rem; font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#3f484d; font-family:'Inter',sans-serif;">Módulo / Rol</th>
-                                <th style="padding-bottom:1rem; font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#3f484d; text-align:center;">Dashboard</th>
-                                <th style="padding-bottom:1rem; font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#3f484d; text-align:center;">Inventario</th>
-                                <th style="padding-bottom:1rem; font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#3f484d; text-align:center;">Finanzas</th>
-                                <th style="padding-bottom:1rem; font-size:0.625rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#3f484d; text-align:center;">Configuración</th>
+                            <tr>
+                                <th style="text-align:left;">Rol / Sección</th>
+                                @foreach (var s in SeccionesSistema)
+                                {
+                                    <th scope="col">@s.Etiqueta</th>
+                                }
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var permiso in permisos)
+                            @foreach (var rol in rolesPermisos)
                             {
-                                <tr style="border-bottom:1px solid #eceef0; transition:background .15s;" onmouseover="this.style.background='#f2f4f6'" onmouseout="this.style.background='transparent'">
-                                    <td style="padding:1.25rem 0;">
-                                        <p style="font-size:0.875rem; font-weight:600; color:#191c1e; margin:0 0 2px;">@permiso.Rol</p>
-                                        <p style="font-size:0.625rem; color:#3f484d; margin:0;">@permiso.Descripcion</p>
+                                <tr>
+                                    <td>
+                                        <p style="font-size:var(--font-size-sm); font-weight:600; color:var(--color-text); margin:0 0 1px;">@rol.Nombre</p>
+                                        <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">@rol.Descripcion</p>
                                     </td>
-                                    <td style="text-align:center; padding:1.25rem 0;">
-                                        <input type="checkbox" checked="@permiso.Dashboard" @onchange="e => permiso.Dashboard = (bool)e.Value!" style="width:1.25rem; height:1.25rem; accent-color:#004d5e; cursor:pointer;" />
-                                    </td>
-                                    <td style="text-align:center; padding:1.25rem 0;">
-                                        <input type="checkbox" checked="@permiso.Inventario" @onchange="e => permiso.Inventario = (bool)e.Value!" style="width:1.25rem; height:1.25rem; accent-color:#004d5e; cursor:pointer;" />
-                                    </td>
-                                    <td style="text-align:center; padding:1.25rem 0;">
-                                        <input type="checkbox" checked="@permiso.Finanzas" @onchange="e => permiso.Finanzas = (bool)e.Value!" style="width:1.25rem; height:1.25rem; accent-color:#004d5e; cursor:pointer;" />
-                                    </td>
-                                    <td style="text-align:center; padding:1.25rem 0;">
-                                        <input type="checkbox" checked="@permiso.Configuracion" @onchange="e => permiso.Configuracion = (bool)e.Value!" style="width:1.25rem; height:1.25rem; accent-color:#004d5e; cursor:pointer;" />
-                                    </td>
+                                    @foreach (var s in SeccionesSistema)
+                                    {
+                                        <td>
+                                            <input type="checkbox" checked="@PuedeVer(rol.Id, s.Codigo)"
+                                                   disabled="@(rol.Id == 1 || guardandoPermisos)"
+                                                   aria-label="@(rol.Nombre + " puede ver " + s.Etiqueta)"
+                                                   @onchange="e => CambiarPermiso(rol.Id, s.Codigo, (bool)e.Value!)"
+                                                   style="width:1.125rem; height:1.125rem; accent-color:var(--color-primary); cursor:pointer;" />
+                                        </td>
+                                    }
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
+                @if (!string.IsNullOrEmpty(mensajePermisos))
+                {
+                    <p style="font-size:var(--font-size-sm); margin:var(--space-2) 0 0;" role="status">@mensajePermisos</p>
+                }
+                <div style="display:flex; justify-content:flex-end; margin-top:var(--space-3);">
+                    <RadzenButton Text="@(guardandoPermisos ? "Guardando…" : "Guardar Permisos")"
+                                  Click="GuardarPermisosAsync"
+                                  Disabled="@guardandoPermisos"
+                                  Size="ButtonSize.Small" />
+                </div>
             </div>
-        </div>
 
-        <!-- Agregar Producto -->
-        <div style="background:#f2f4f6; border-radius:0.75rem; padding:4px; margin-bottom:2rem;">
-            <div style="background:#fff; border-radius:0.6rem; padding:2rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+
+                <!-- Log -->
+                <div class="cfg-card cfg-section cfg-log-card" style="background:var(--color-bg); display:flex; flex-direction:column; justify-content:space-between;">
                     <div>
-                        <h3 style="font-size:1.25rem; font-weight:700; color:#191c1e; font-family:'Manrope',sans-serif; margin:0 0 0.25rem;">Agregar Producto</h3>
-                        <p style="font-size:0.875rem; color:#3f484d; margin:0;">Registra nuevos productos en el catálogo del sistema.</p>
+                        <h3 class="cfg-card-title" style="margin-bottom:var(--space-4);">Log de Configuración</h3>
+                        <div style="display:flex; flex-direction:column; gap:var(--space-3);">
+                            @if (!logEventos.Any())
+                            {
+                                <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:0;">Aún no hay eventos registrados.</p>
+                            }
+                            @foreach (var entrada in logEventos)
+                            {
+                                <div style="display:flex; gap:var(--space-3);">
+                                    <div class="log-dot"></div>
+                                    <div>
+                                        <p style="font-size:var(--font-size-sm); font-weight:600; color:var(--color-text); margin:0 0 1px;">@entrada.Categoria</p>
+                                        <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">@entrada.Mensaje</p>
+                                        <p style="font-size:10px; color:var(--color-text-tertiary); margin:1px 0 0;">@Moneda.FechaHora(entrada.FechaHora)</p>
+                                    </div>
+                                </div>
+                            }
+                        </div>
                     </div>
-                    <button @onclick="() => mostrarFormProducto = !mostrarFormProducto"
-                            style="display:flex; align-items:center; gap:0.5rem; padding:0.625rem 1.25rem; background:linear-gradient(135deg, #004d5e, #13677b); color:#fff; font-weight:600; font-size:0.875rem; border:none; border-radius:0.5rem; cursor:pointer; box-shadow:0 4px 12px rgba(0,77,94,.2);">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        Nuevo Producto
-                    </button>
+                    <div style="margin-top:var(--space-6); padding-top:var(--space-4); border-top:1px solid var(--color-border); display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">Últimos @logEventos.Count de 5 cambios</span>
+                        <span style="font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:var(--color-text-secondary);">Persistido en BD</span>
+                    </div>
+                    <RadzenButton Text="Consultar cambios realizados" ButtonStyle="ButtonStyle.Light"
+                                  Click="AbrirConsultaCambiosAsync" Size="ButtonSize.Small"
+                                  Style="margin-top:var(--space-3); align-self:flex-start;" />
                 </div>
 
-                @if (mostrarFormProducto)
-                {
-                    <div style="background:#f2f4f6; border-radius:0.75rem; padding:1.5rem; border:1px solid rgba(0,77,94,.1);">
-                        <h4 style="font-size:0.875rem; font-weight:700; color:#004d5e; margin:0 0 1rem; font-family:'Manrope',sans-serif;">Nuevo Producto</h4>
-                        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:1rem; margin-bottom:1rem;">
+
+<FormModal Abierto="mostrarFormProducto" Titulo="Nuevo Producto" OnCerrar="CancelarFormProducto"
+                           AnchoMax="780" PermitirCierre="@(!guardandoProducto)">
+                    <div>
+                        <p class="form-inset-title">Nuevo Producto</p>
+                        <div class="form-grid-3">
                             <div>
-                                <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Nombre *</label>
-                                <input @bind="nuevoProducto.Nombre" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;" placeholder="Ej: Camiseta básica" />
+                                <label class="field-label" for="cfg-prod-nombre">Nombre *</label>
+                                <RadzenTextBox @bind-Value="nuevoProducto.Nombre" Name="cfg-prod-nombre" Placeholder="Ej: Camiseta básica" Style="width:100%; height:var(--height-input);" />
                             </div>
                             <div>
-                                <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Código SKU</label>
-                                <input @bind="nuevoProducto.CodigoSku" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;" placeholder="Ej: CAM-001" />
+                                <label class="field-label" for="cfg-prod-categoria">Categoría *</label>
+                                <RadzenDropDown TValue="int"
+                                                @bind-Value="nuevoProducto.CategoriaId"
+                                                Name="cfg-prod-categoria"
+                                                Data="@categoriasProductoOpciones"
+                                                TextProperty="Nombre"
+                                                ValueProperty="Id"
+                                                Style="width:100%; height:var(--height-input);" />
                             </div>
                             <div>
-                                <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Categoría *</label>
-                                <select @bind="nuevoProducto.CategoriaId" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;">
-                                    <option value="0">Seleccionar categoría...</option>
-                                    @foreach (var cat in categorias)
+                                <label class="field-label">Unidad de Medida *</label>
+                                <RadzenDropDown TValue="string"
+                                                @bind-Value="nuevoProducto.UnidadMedida"
+                                                Data="@(UnidadesMedida.Todas)"
+                                                Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label" for="cfg-prod-precio">Precio de venta (al público) *</label>
+                                <RadzenNumeric TValue="decimal" @bind-Value="nuevoProducto.PrecioBase" Name="cfg-prod-precio" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label">Costo estimado (lo que te cuesta a ti)</label>
+                                <RadzenNumeric TValue="decimal" @bind-Value="nuevoProducto.CostoEstimado" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label">Descripción</label>
+                                <RadzenTextBox @bind-Value="nuevoProducto.Descripcion" Placeholder="Descripción del producto..." Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div style="grid-column:1/-1;">
+                                <label class="field-label">Imagen</label>
+                                <InputFile OnChange="OnNuevoProductoImagenChange" accept="image/*"
+                                           style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                                @if (!string.IsNullOrEmpty(nuevoProducto.UrlImagen))
+                                {
+                                    <div style="display:flex; gap:var(--space-2); align-items:center; margin-top:8px;">
+                                        <img src="@ImagenSrc(nuevoProducto.UrlImagen)" alt="producto"
+                                             style="width:64px; height:64px; border-radius:var(--radius-sm); object-fit:cover; border:1px solid var(--color-border);" />
+                                        <div style="min-width:0;">
+                                            <p style="margin:0; font-size:var(--font-size-xs); color:var(--color-text-secondary);">Imagen cargada</p>
+                                            <RadzenButton Text="Quitar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                          Click="@(() => nuevoProducto.UrlImagen = null)" />
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+                        <div style="display:flex; align-items:center; gap:var(--space-2); margin-bottom:var(--space-3);">
+                            <span style="font-size:var(--font-size-sm); font-weight:600; color:var(--color-text-secondary);">Requiere inventario y una variante válida</span>
+                            <span style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">· El SKU se genera automáticamente.</span>
+                        </div>
+
+                            <div id="cfg-prod-variante" class="form-inset" style="margin-bottom:var(--space-3);">
+                                <p class="form-inset-title">Variantes — Tallas × Colores</p>
+                                @if (!catTallas.Any() && !catColores.Any())
+                                {
+                                    <p style="font-size:var(--font-size-sm); color:var(--color-warning-text); margin:0;">
+                                        Catálogo vacío. Agrega tallas y colores en la sección <strong>Tallas y Colores</strong>.
+                                    </p>
+                                }
+                                else
+                                {
+                                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-4);">
+
+                                        @* ── Tallas ── *@
+                                        <div>
+                                            <p class="field-label" style="margin-bottom:var(--space-2);">Tallas</p>
+                                            <div class="var-add-row" style="margin-bottom:var(--space-2);">
+                                                <RadzenDropDown TValue="int"
+                                                                @bind-Value="prodTallaDropdownId"
+                                                                Data="@catTallas.Where(t => !prodTallasSeleccionadas.Any(s => s.Id == t.Id)).ToList()"
+                                                                TextProperty="Nombre"
+                                                                ValueProperty="Id"
+                                                                Placeholder="Seleccionar talla…"
+                                                                Style="flex:1; height:var(--height-input);" />
+                                                <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                                              Click="AgregarTallaAProducto"
+                                                              Disabled="@(prodTallaDropdownId == 0)" />
+                                            </div>
+                                            <div class="var-chip-list">
+                                                @foreach (var t in prodTallasSeleccionadas)
+                                                {
+                                                    <span class="var-chip var-chip-talla">
+                                                        @t.Nombre
+                                                        <span style="font-size:var(--font-size-xs); opacity:.5;">(·@t.CodigoCorto)</span>
+                                                        <button class="var-chip-del" @onclick="() => prodTallasSeleccionadas.Remove(t)">×</button>
+                                                    </span>
+                                                }
+                                                @if (!prodTallasSeleccionadas.Any())
+                                                { <span style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">Sin tallas seleccionadas.</span> }
+                                            </div>
+                                        </div>
+
+                                        @* ── Colores ── *@
+                                        <div>
+                                            <p class="field-label" style="margin-bottom:var(--space-2);">Colores</p>
+                                            <div class="var-add-row" style="margin-bottom:var(--space-2);">
+                                                <RadzenDropDown TValue="int"
+                                                                @bind-Value="prodColorDropdownId"
+                                                                Data="@catColores.Where(c => !prodColoresSeleccionados.Any(s => s.Id == c.Id)).ToList()"
+                                                                TextProperty="Nombre"
+                                                                ValueProperty="Id"
+                                                                Placeholder="Seleccionar color…"
+                                                                Style="flex:1; height:var(--height-input);" />
+                                                <RadzenButton Text="+" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                                              Click="AgregarColorAProducto"
+                                                              Disabled="@(prodColorDropdownId == 0)" />
+                                            </div>
+                                            <div class="var-chip-list">
+                                                @foreach (var c in prodColoresSeleccionados)
+                                                {
+                                                    <span class="var-chip var-chip-color">
+                                                        @c.Nombre
+                                                        <span style="font-size:var(--font-size-xs); opacity:.5;">(·@c.CodigoCorto)</span>
+                                                        <button class="var-chip-del" @onclick="() => prodColoresSeleccionados.Remove(c)">×</button>
+                                                    </span>
+                                                }
+                                                @if (!prodColoresSeleccionados.Any())
+                                                { <span style="font-size:var(--font-size-xs); color:var(--color-text-tertiary);">Sin colores seleccionados.</span> }
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    @if (prodTallasSeleccionadas.Any() && prodColoresSeleccionados.Any())
                                     {
-                                        <option value="@cat.Id">@cat.Nombre</option>
+                                        <p style="font-size:var(--font-size-xs); color:var(--color-primary); font-weight:700; margin:var(--space-2) 0 0; background:var(--color-primary-muted); padding:var(--space-1) var(--space-2); border-radius:var(--radius-sm); display:inline-block;">
+                                            ✓ @(prodTallasSeleccionadas.Count * prodColoresSeleccionados.Count) variantes — @prodTallasSeleccionadas.Count tallas × @prodColoresSeleccionados.Count colores
+                                        </p>
                                     }
-                                </select>
+                                    else
+                                    {
+                                        <p style="font-size:var(--font-size-xs); color:var(--color-danger-text); margin:var(--space-2) 0 0;" role="alert">Selecciona al menos una talla y un color. No se puede crear un producto sin una variante válida.</p>
+                                    }
+                                }
                             </div>
-                            <div>
-                                <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Unidad de Medida *</label>
-                                <select @bind="nuevoProducto.UnidadMedida" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;">
-                                    <option value="unidad">Unidad</option>
-                                    <option value="servicio">Servicio</option>
-                                    <option value="hora">Hora</option>
-                                    <option value="metro">Metro</option>
-                                    <option value="kilogramo">Kilogramo</option>
-                                    <option value="litro">Litro</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Precio Base (COP) *</label>
-                                <input @bind="nuevoProducto.PrecioBase" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;" type="number" step="0.01" min="0" placeholder="0.00" />
-                            </div>
-                            <div>
-                                <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Costo Estimado (COP)</label>
-                                <input @bind="nuevoProducto.CostoEstimado" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;" type="number" step="0.01" min="0" placeholder="0.00" />
-                            </div>
-                        </div>
-                        <div style="display:grid; grid-template-columns:2fr 1fr; gap:1rem; margin-bottom:1rem;">
-                            <div>
-                                <label style="font-size:0.625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.08em; display:block; margin-bottom:0.375rem;">Descripción</label>
-                                <input @bind="nuevoProducto.Descripcion" style="width:100%; box-sizing:border-box; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; padding:0.5rem 0.75rem; font-size:0.875rem; font-family:'Inter',sans-serif; outline:none;" placeholder="Descripción del producto..." />
-                            </div>
-                            <div style="display:flex; align-items:flex-end; gap:0.75rem; padding-bottom:0.125rem;">
-                                <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.75rem; font-weight:600; color:#3f484d; cursor:pointer;">
-                                    <input type="checkbox" @bind="nuevoProducto.RequiereInventario" style="width:1.125rem; height:1.125rem; accent-color:#004d5e; cursor:pointer;" />
-                                    Requiere inventario
-                                </label>
-                            </div>
-                        </div>
+
                         @if (!string.IsNullOrEmpty(mensajeErrorProducto))
                         {
-                            <p style="font-size:0.75rem; color:#ba1a1a; margin:0 0 0.75rem;">@mensajeErrorProducto</p>
+                            <p class="msg-error">@mensajeErrorProducto</p>
                         }
                         @if (!string.IsNullOrEmpty(mensajeExitoProducto))
                         {
-                            <p style="font-size:0.75rem; color:#006d3b; margin:0 0 0.75rem;">@mensajeExitoProducto</p>
+                            <p class="msg-ok">@mensajeExitoProducto</p>
                         }
-                        <div style="display:flex; gap:0.75rem; justify-content:flex-end;">
-                            <button @onclick="CancelarFormProducto" style="padding:0.5rem 1rem; background:#eceef0; color:#191c1e; font-size:0.875rem; font-weight:600; border:none; border-radius:0.5rem; cursor:pointer;">Cancelar</button>
-                            <button @onclick="GuardarProductoAsync" style="padding:0.5rem 1rem; background:#004d5e; color:#fff; font-size:0.875rem; font-weight:600; border:none; border-radius:0.5rem; cursor:pointer;">Guardar Producto</button>
+                        <div style="display:flex; gap:var(--space-2); justify-content:flex-end;">
+                            <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CancelarFormProducto" Size="ButtonSize.Small" Disabled="@guardandoProducto" />
+                            <RadzenButton Text="@(guardandoProducto ? "Guardando…" : "Guardar Producto")" Click="GuardarProductoAsync" Size="ButtonSize.Small" Disabled="@(guardandoProducto || !prodTallasSeleccionadas.Any() || !prodColoresSeleccionados.Any())" />
                         </div>
                     </div>
-                }
-            </div>
-        </div>
+                </FormModal>
 
-        <!-- Catálogo de Productos -->
-        <div style="display:grid; grid-template-columns:7fr 5fr; gap:2rem;">
-            <div style="background:#fff; border-radius:0.75rem; padding:2rem; box-shadow:0 1px 4px rgba(0,0,0,.04); border:1px solid rgba(255,255,255,.5);">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:2rem;">
-                    <h3 style="font-size:1.25rem; font-weight:700; color:#191c1e; font-family:'Manrope',sans-serif; margin:0;">Catálogo de Productos</h3>
-                    <div style="display:flex; gap:1rem; align-items:center;">
-                        <span style="font-size:0.75rem; color:#3f484d; font-weight:500;">@productos.Count productos</span>
-                    </div>
-                </div>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
-                    @if (!productos.Any())
-                    {
-                        <p style="grid-column:1/-1; text-align:center; color:#70787e; font-size:0.875rem; padding:2rem 0;">No hay productos activos. Agrega categorías primero.</p>
-                    }
-                    @foreach (var producto in productos.Take(6))
-                    {
-                        <div style="background:#f7f9fb; border-radius:0.75rem; padding:1rem; display:flex; gap:1rem; align-items:center; position:relative;" onmouseover="this.querySelector('.acc').style.opacity='1'" onmouseout="this.querySelector('.acc').style.opacity='0'">
-                            <div style="width:4rem; height:4rem; border-radius:0.5rem; background:#e6e8ea; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:#70787e; opacity:.5;">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-                            </div>
-                            <div style="flex:1; min-width:0;">
-                                <h5 style="font-weight:700; font-size:0.875rem; color:#191c1e; margin:0 0 2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@producto.Nombre</h5>
-                                <p style="font-size:0.625rem; color:#3f484d; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; margin:0 0 0.5rem;">@producto.Categoria?.Nombre • @producto.CodigoSku</p>
-                                <div style="display:flex; align-items:center; gap:0.75rem;">
-                                    <span style="font-size:0.75rem; font-weight:700; color:#004d5e;">$ @producto.PrecioBase.ToString("N2")</span>
-                                </div>
-                            </div>
-                            <div class="acc" style="position:absolute; right:0.5rem; top:0.5rem; display:flex; flex-direction:column; gap:0.25rem; opacity:0; transition:opacity .15s;">
-                                <button @onclick="() => EliminarProductoAsync(producto.Id)" style="padding:0.375rem; background:#fff; border-radius:0.25rem; box-shadow:0 1px 4px rgba(0,0,0,.1); color:#ba1a1a; border:none; cursor:pointer; display:flex;" title="Desactivar">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                                </button>
-                            </div>
-                        </div>
-                    }
-                </div>
-            </div>
-
-            <!-- Log de configuración -->
-            <div style="background:#eceef0; border-radius:0.75rem; padding:2rem; display:flex; flex-direction:column; justify-content:space-between;">
-                <div>
-                    <h3 style="font-size:1.125rem; font-weight:700; color:#191c1e; font-family:'Manrope',sans-serif; margin:0 0 1.5rem;">Log de Configuración</h3>
-                    <div style="display:flex; flex-direction:column; gap:1rem;">
-                        @foreach (var entrada in logEntradas)
+                <FormModal Abierto="mostrarConsultaCambios" Titulo="Cambios realizados" OnCerrar="CerrarConsultaCambios"
+                           AnchoMax="1040" PermitirCierre="@(!exportandoCambios)">
+                    <ChildContent>
+                        @if (!logEventosCompletos.Any())
                         {
-                            <div style="display:flex; gap:0.75rem;">
-                                <div style="width:6px; height:6px; border-radius:50%; background:#004d5e; margin-top:0.375rem; flex-shrink:0;"></div>
-                                <div>
-                                    <p style="font-size:0.75rem; font-weight:600; color:#191c1e; margin:0 0 1px;">@entrada.Titulo</p>
-                                    <p style="font-size:0.625rem; color:#3f484d; margin:0;">@entrada.Descripcion</p>
-                                </div>
-                            </div>
+                            <p style="margin:0; color:var(--color-text-secondary);">No hay cambios registrados.</p>
                         }
-                    </div>
-                </div>
-                <div style="margin-top:2rem; padding-top:1.5rem; border-top:1px solid rgba(191,200,205,.2); display:flex; justify-content:space-between; align-items:center;">
-                    <span style="font-size:0.625rem; color:#70787e;">Últimas @logEntradas.Count acciones de sesión</span>
-                    <span style="padding:0.25rem 0.75rem; background:#fff; border-radius:999px; font-size:0.625rem; font-weight:700; color:#004d5e; display:inline-flex; align-items:center; gap:0.375rem; text-transform:uppercase; letter-spacing:0.05em;">
-                        <span style="width:6px; height:6px; border-radius:50%; background:#004d5e; display:inline-block;"></span>
-                        En Vivo
-                    </span>
-                </div>
-            </div>
+                        else
+                        {
+                            <div style="overflow:auto; max-height:58vh;">
+                                <table class="rz-data-table" style="width:100%; min-width:760px;">
+                                    <thead>
+                                        <tr><th>Fecha</th><th>Categoría</th><th>Cambio</th><th>Detalle</th><th>Usuario</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var entrada in logEventosCompletos)
+                                        {
+                                            <tr>
+                                                <td>@Moneda.FechaHora(entrada.FechaHora)</td>
+                                                <td>@entrada.Categoria</td>
+                                                <td>@entrada.Mensaje</td>
+                                                <td>@(entrada.Detalle ?? "—")</td>
+                                                <td>@(entrada.Usuario is null ? "—" : $"{entrada.Usuario.PrimerNombre} {entrada.Usuario.PrimerApellido}")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            @if (TotalPaginasLog > 1)
+                            {
+                                <div class="cfg-log-pagination">
+                                    <span>Página @paginaLog de @TotalPaginasLog · @totalLogEventos cambios</span>
+                                    <div>
+                                        <RadzenButton Text="Anterior" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                      Click="() => CambiarPaginaLogAsync(paginaLog - 1)" Disabled="@(paginaLog == 1)" />
+                                        <RadzenButton Text="Siguiente" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                      Click="() => CambiarPaginaLogAsync(paginaLog + 1)" Disabled="@(paginaLog >= TotalPaginasLog)" />
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </ChildContent>
+                    <Footer>
+                        <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarConsultaCambios" Disabled="@exportandoCambios" />
+                        <RadzenButton Text="@(exportandoCambios ? "Exportando…" : "Exportar a Excel")" Click="ExportarCambiosAExcelAsync" Disabled="@exportandoCambios" />
+                    </Footer>
+                </FormModal>
+
+            <!-- ─── Modal editar producto ─── -->
+            <ProductoEditModal Visible="mostrarEditarProducto"
+                               ProductoId="editarProductoId"
+                               OnClose="CerrarEditarProducto"
+                               OnSaved="ProductoEditadoGuardadoAsync"
+                               OnLog="AgregarLogConfigAsync" />
+
+        }
+<!-- Respaldos y mantenimiento — solo admin -->
+@if (GlobalState.EsAdmin)
+{
+<div class="cfg-card cfg-section">
+    <div class="cfg-card-hdr">
+        <div>
+            <h3 class="cfg-card-title">Respaldos y Mantenimiento</h3>
+            <p class="cfg-card-sub">La app genera un respaldo automático diario (últimos 7 días). Aquí puedes hacer respaldos manuales, restaurar o exportar datos.</p>
         </div>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:var(--space-2);">
+        <RadzenButton Text="Generar respaldo ahora" Click="GenerarRespaldoAsync"
+                      Disabled="@ocupadoMantenimiento" Size="ButtonSize.Small" />
+        <RadzenButton Text="Restaurar desde respaldo" ButtonStyle="ButtonStyle.Secondary"
+                      Click="RestaurarRespaldoAsync" Disabled="@ocupadoMantenimiento" Size="ButtonSize.Small" />
+        <RadzenButton Text="Exportar datos (CSV)" ButtonStyle="ButtonStyle.Light"
+                      Click="ExportarDatosCsvAsync" Disabled="@ocupadoMantenimiento" Size="ButtonSize.Small" />
+        <RadzenButton Text="Liberar espacio en imágenes" ButtonStyle="ButtonStyle.Light"
+                      Click="LiberarEspacioAsync" Disabled="@ocupadoMantenimiento" Size="ButtonSize.Small" />
+    </div>
+    @if (!string.IsNullOrEmpty(mensajeMantenimiento))
+    {
+        <p style="font-size:var(--font-size-sm); margin:var(--space-3) 0 0; font-weight:600;"
+           class="@(exitoMantenimiento ? "msg-ok" : "msg-error")" role="status">@mensajeMantenimiento</p>
     }
-</main>
-
-<!-- FAB acceso rápido nuevo usuario -->
-<button @onclick="AbrirNuevoUsuarioFab"
-        style="position:fixed; bottom:2.5rem; right:2.5rem; width:3.5rem; height:3.5rem; background:linear-gradient(135deg, #004d5e, #13677b); color:#fff; border-radius:50%; border:none; box-shadow:0 8px 24px rgba(0,77,94,.4); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:50; transition:transform .2s;"
-        title="Nuevo usuario" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
-    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-</button>
-
-@code {
-    private List<Usuario> usuarios = new();
-    private List<Producto> productos = new();
-    private List<CategoriaProducto> categorias = new();
-    private bool cargando = true;
-    private bool mostrarFormUsuario = false;
-    private bool mostrarFormProducto = false;
-    private string nuevaCategoriaNombre = "";
-    private string contrasenaUsuario = "";
-    private string mensajeError = "";
-    private string mensajeErrorProducto = "";
-    private string mensajeExitoProducto = "";
-
-    private Usuario nuevoUsuario = new() { Estado = "activo", Rol = "vendedor", Telefono = "" };
-    private Producto nuevoProducto = new() { Estado = "activo", UnidadMedida = "unidad" };
-    private int editandoUsuarioId = 0;
-
-    private string TituloFormUsuario => editandoUsuarioId > 0 ? "Editar Usuario" : "Nuevo Usuario";
-    private string TextoBotonUsuario => editandoUsuarioId > 0 ? "Guardar Cambios" : "Guardar";
-    private string HintPassword => editandoUsuarioId > 0 ? "(dejar vacío para no cambiar)" : "";
-
-    private List<PermisoRol> permisos = new()
-    {
-        new() { Rol = "Administradores", Descripcion = "Control operacional completo", Dashboard = true, Inventario = true, Finanzas = true, Configuracion = true },
-        new() { Rol = "Vendedores", Descripcion = "Tareas operativas diarias", Dashboard = true, Inventario = true, Finanzas = false, Configuracion = false },
-        new() { Rol = "Bodegueros", Descripcion = "Gestión de inventario", Dashboard = true, Inventario = true, Finanzas = false, Configuracion = false },
-    };
-
-    private List<LogEntrada> logEntradas = new()
-    {
-        new() { Titulo = "Configuración cargada", Descripcion = "Sistema iniciado correctamente" },
-        new() { Titulo = "Base de datos", Descripcion = "SQLite conectado y operativo" },
-        new() { Titulo = "Servicios", Descripcion = "Todos los servicios registrados" },
-    };
-
-    protected override async Task OnInitializedAsync()
-    {
-        await CargarDatosAsync();
-        cargando = false;
-    }
-
-    private async Task CargarDatosAsync()
-    {
-        usuarios = await UsuarioService.ObtenerTodosAsync();
-        productos = await ProductoService.ObtenerActivosAsync();
-        categorias = await CategoriaService.ObtenerTodasAsync();
-    }
-
-    private async Task AgregarCategoriaAsync()
-    {
-        if (string.IsNullOrWhiteSpace(nuevaCategoriaNombre)) return;
-        await CategoriaService.CrearAsync(new CategoriaProducto { Nombre = nuevaCategoriaNombre.Trim() });
-        nuevaCategoriaNombre = "";
-        categorias = await CategoriaService.ObtenerTodasAsync();
-        logEntradas.Insert(0, new() { Titulo = "Categoría creada", Descripcion = $"Se agregó nueva categoría" });
-    }
-
-    private async Task EliminarCategoriaAsync(int id)
-    {
-        await CategoriaService.EliminarAsync(id);
-        categorias = await CategoriaService.ObtenerTodasAsync();
-    }
-
-    private void CancelarFormUsuario()
-    {
-        mostrarFormUsuario = false;
-        mensajeError = string.Empty;
-        editandoUsuarioId = 0;
-        nuevoUsuario = new() { Estado = "activo", Rol = "vendedor", Telefono = "" };
-        contrasenaUsuario = "";
-    }
-
-    private void AbrirNuevoUsuarioFab()
-    {
-        editandoUsuarioId = 0;
-        nuevoUsuario = new() { Estado = "activo", Rol = "vendedor", Telefono = "" };
-        contrasenaUsuario = "";
-        mostrarFormUsuario = true;
-    }
-
-    private void EditarUsuario(Usuario u)
-    {
-        editandoUsuarioId = u.Id;
-        nuevoUsuario = new Usuario
-        {
-            Id = u.Id,
-            PrimerNombre = u.PrimerNombre,
-            PrimerApellido = u.PrimerApellido,
-            Correo = u.Correo,
-            Telefono = u.Telefono ?? "",
-            Rol = u.Rol,
-            Estado = u.Estado
-        };
-        contrasenaUsuario = "";
-        mostrarFormUsuario = true;
-        mensajeError = "";
-    }
-
-    private async Task GuardarUsuarioAsync()
-    {
-        mensajeError = "";
-        if (string.IsNullOrWhiteSpace(nuevoUsuario.PrimerNombre) ||
-            string.IsNullOrWhiteSpace(nuevoUsuario.PrimerApellido) ||
-            string.IsNullOrWhiteSpace(nuevoUsuario.Correo))
-        {
-            mensajeError = "Nombre, apellido y correo son obligatorios.";
-            return;
-        }
-        if (editandoUsuarioId == 0 && string.IsNullOrWhiteSpace(contrasenaUsuario))
-        {
-            mensajeError = "La contraseña es obligatoria para usuarios nuevos.";
-            return;
-        }
-
-        if (editandoUsuarioId > 0)
-        {
-            await UsuarioService.ActualizarAsync(nuevoUsuario);
-            if (!string.IsNullOrWhiteSpace(contrasenaUsuario))
-                await UsuarioService.CambiarContrasenaAsync(editandoUsuarioId, contrasenaUsuario);
-            logEntradas.Insert(0, new() { Titulo = "Usuario actualizado", Descripcion = $"Se editaron los datos del usuario #{editandoUsuarioId}" });
-        }
-        else
-        {
-            await UsuarioService.CrearAsync(nuevoUsuario, contrasenaUsuario);
-            logEntradas.Insert(0, new() { Titulo = "Usuario creado", Descripcion = $"Nuevo usuario registrado" });
-        }
-
-        nuevoUsuario = new() { Estado = "activo", Rol = "vendedor", Telefono = "" };
-        contrasenaUsuario = "";
-        editandoUsuarioId = 0;
-        mostrarFormUsuario = false;
-        usuarios = await UsuarioService.ObtenerTodosAsync();
-    }
-
-    private async Task EliminarUsuarioAsync(int id)
-    {
-        await UsuarioService.EliminarAsync(id);
-        usuarios = await UsuarioService.ObtenerTodosAsync();
-        logEntradas.Insert(0, new() { Titulo = "Usuario eliminado", Descripcion = $"Se desactivó el usuario #{id}" });
-    }
-
-    private async Task EliminarProductoAsync(int id)
-    {
-        await ProductoService.EliminarAsync(id);
-        productos = await ProductoService.ObtenerActivosAsync();
-        logEntradas.Insert(0, new() { Titulo = "Producto desactivado", Descripcion = $"Producto #{id} eliminado del catálogo" });
-    }
-
-    private void CancelarFormProducto()
-    {
-        mostrarFormProducto = false;
-        mensajeErrorProducto = string.Empty;
-        mensajeExitoProducto = string.Empty;
-        nuevoProducto = new() { Estado = "activo", UnidadMedida = "unidad" };
-    }
-
-    private async Task GuardarProductoAsync()
-    {
-        mensajeErrorProducto = "";
-        mensajeExitoProducto = "";
-
-        if (string.IsNullOrWhiteSpace(nuevoProducto.Nombre))
-        {
-            mensajeErrorProducto = "El nombre del producto es obligatorio.";
-            return;
-        }
-        if (nuevoProducto.CategoriaId == 0)
-        {
-            mensajeErrorProducto = "Selecciona una categoría.";
-            return;
-        }
-        if (nuevoProducto.PrecioBase <= 0)
-        {
-            mensajeErrorProducto = "El precio base debe ser mayor a 0.";
-            return;
-        }
-
-        await ProductoService.CrearAsync(nuevoProducto);
-        var nombreGuardado = nuevoProducto.Nombre;
-        nuevoProducto = new() { Estado = "activo", UnidadMedida = "unidad" };
-        productos = await ProductoService.ObtenerActivosAsync();
-        mensajeExitoProducto = $"Producto \"{nombreGuardado}\" creado exitosamente.";
-        logEntradas.Insert(0, new() { Titulo = "Producto creado", Descripcion = $"Se agregó \"{nombreGuardado}\" al catálogo" });
-    }
-
-    private async Task OnEnterCategoria(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter") await AgregarCategoriaAsync();
-    }
-
-    private class PermisoRol
-    {
-        public string Rol { get; set; } = "";
-        public string Descripcion { get; set; } = "";
-        public bool Dashboard { get; set; }
-        public bool Inventario { get; set; }
-        public bool Finanzas { get; set; }
-        public bool Configuracion { get; set; }
-    }
-
-    private class LogEntrada
-    {
-        public string Titulo { get; set; } = "";
-        public string Descripcion { get; set; } = "";
-    }
+</div>
 }
+
+<!-- Cambiar PIN de Caja — visible para todos los roles -->
+<div class="cfg-card cfg-section">
+    <div class="cfg-card-hdr">
+        <div>
+            <h3 class="cfg-card-title">PIN de Caja</h3>
+            <p class="cfg-card-sub">El PIN protege el cierre de caja. Solo el cajero autorizado puede cerrarla.</p>
+        </div>
+        <div style="width:2.5rem; height:2.5rem; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); display:flex; align-items:center; justify-content:center; color:var(--color-primary);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+    </div>
+    <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:0 0 var(--space-4);">
+        Cada usuario tiene su propio PIN de 4 dígitos ligado a su cuenta. Si olvidaste tu PIN, contacta al administrador para restablecer el registro local.
+    </p>
+    <RadzenButton Text="Cambiar mi PIN de Caja"
+                  Click="@IrACambiarPin"
+                  ButtonStyle="ButtonStyle.Secondary"
+                  Icon="lock" />
+</div>
+
+    </div>
+</div>
+</AuthGuard>

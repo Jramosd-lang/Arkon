@@ -1,0 +1,190 @@
+@namespace Arkon_ONE.Components.Pages
+@inject IEmpresaService EmpresaService
+@inject ServicioNotificacion Notificacion
+@inject ILogService LogService
+
+@* ══════════════════════════════════════════════════════════
+   EmpresaFormCard — patrón master-detalle:
+   Muestra los datos en SOLO LECTURA; el botón "Editar datos"
+   abre el FormModal con el formulario real.
+   ══════════════════════════════════════════════════════════ *@
+
+<div class="cfg-card">
+    <div class="cfg-card-hdr">
+        <div>
+            <h3 class="cfg-card-title">Datos de la Empresa</h3>
+            <p class="cfg-card-sub">Información fiscal y de contacto usada en reportes y documentos.</p>
+        </div>
+        <RadzenButton Text="Editar datos" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                      Click="AbrirEdicion" />
+    </div>
+
+    <div class="emp-resumen">
+        <div class="emp-dato"><p class="emp-lbl">Nombre</p><p class="emp-val">@empresa.Nombre</p></div>
+        <div class="emp-dato"><p class="emp-lbl">NIT</p><p class="emp-val">@(Vacio(empresa.Nit))</p></div>
+        <div class="emp-dato"><p class="emp-lbl">Ciudad</p><p class="emp-val">@(Vacio(empresa.Ciudad))</p></div>
+        <div class="emp-dato"><p class="emp-lbl">Teléfono</p><p class="emp-val">@(Vacio(empresa.Telefono))</p></div>
+        <div class="emp-dato"><p class="emp-lbl">Correo</p><p class="emp-val">@(Vacio(empresa.Correo))</p></div>
+        <div class="emp-dato"><p class="emp-lbl">Dirección</p><p class="emp-val">@(Vacio(empresa.Direccion))</p></div>
+        <div class="emp-dato"><p class="emp-lbl">IVA</p><p class="emp-val">@empresa.IvaPorcentaje.ToString("0.#")%</p></div>
+        <div class="emp-dato"><p class="emp-lbl">Moneda</p><p class="emp-val">@empresa.SimboloMoneda</p></div>
+        <div class="emp-dato"><p class="emp-lbl">Prefijo factura</p><p class="emp-val">@(Vacio(empresa.PrefijoFactura))</p></div>
+        <div class="emp-dato"><p class="emp-lbl">Ticket térmico</p><p class="emp-val">@empresa.TicketAnchoMm mm</p></div>
+    </div>
+</div>
+
+<FormModal Abierto="editando" Titulo="Editar datos de la empresa" OnCerrar="CerrarEdicion"
+           AnchoMax="720" PermitirCierre="@(!guardandoEmpresa)">
+    <ChildContent>
+        <div class="form-grid-3">
+            <div>
+                <label class="field-label" for="emp-nombre">Nombre de la Empresa *</label>
+                <RadzenTextBox @bind-Value="empresa.Nombre" Name="emp-nombre" Placeholder="Ej: Bordados Arkon S.A.S." Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="emp-nit">NIT</label>
+                <RadzenTextBox @bind-Value="empresa.Nit" Name="emp-nit" Placeholder="900.123.456-7" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="emp-ciudad">Ciudad</label>
+                <RadzenTextBox @bind-Value="empresa.Ciudad" Name="emp-ciudad" Placeholder="Bogotá D.C." Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="emp-telefono">Teléfono</label>
+                <RadzenTextBox @bind-Value="empresa.Telefono" Name="emp-telefono" Placeholder="+57 1 234 5678" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="emp-correo">Correo</label>
+                <RadzenTextBox @bind-Value="empresa.Correo" Name="emp-correo" Placeholder="contacto@empresa.com" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="emp-iva">IVA (%)</label>
+                <RadzenNumeric TValue="decimal" @bind-Value="empresa.IvaPorcentaje" Name="emp-iva" Min="0" Max="100" Step="1" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="emp-moneda">Símbolo de Moneda</label>
+                <RadzenTextBox @bind-Value="empresa.SimboloMoneda" Name="emp-moneda" Placeholder="$" MaxLength="5" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="emp-prefijo">Prefijo Factura</label>
+                <RadzenTextBox @bind-Value="empresa.PrefijoFactura" Name="emp-prefijo" Placeholder="FACT-" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="emp-direccion">Dirección</label>
+                <RadzenTextBox @bind-Value="empresa.Direccion" Name="emp-direccion" Placeholder="Cra. 7 # 32-16" Style="width:100%; height:var(--height-input);" />
+            </div>
+        </div>
+        <div style="margin-bottom:var(--space-3);">
+            <label class="field-label" for="emp-resolucion">Resolución Facturación</label>
+            <RadzenTextBox @bind-Value="empresa.ResolucionFacturacion" Name="emp-resolucion" Placeholder="No. 18764000001…" Style="width:100%; height:var(--height-input);" />
+        </div>
+        <div style="margin-bottom:var(--space-3);">
+            <label class="field-label" for="emp-pie">Pie de Factura</label>
+            <RadzenTextBox @bind-Value="empresa.PieFactura" Name="emp-pie" Placeholder="Gracias por su compra. Válido como factura." Style="width:100%; height:var(--height-input);" />
+        </div>
+        <div style="margin-bottom:var(--space-3); max-width:240px;">
+            <label class="field-label" for="emp-ticket">Ancho papel ticket (impresora térmica)</label>
+            <RadzenDropDown TValue="int" @bind-Value="empresa.TicketAnchoMm" Name="emp-ticket"
+                            Data="@(_anchosTicket)" Style="width:100%; height:var(--height-input);" />
+        </div>
+        @if (!string.IsNullOrEmpty(mensajeEmpresa))
+        {
+            <p class="@(exitoEmpresa ? "msg-ok" : "msg-error")" role="status">@mensajeEmpresa</p>
+        }
+    </ChildContent>
+    <Footer>
+        <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarEdicion" Disabled="@guardandoEmpresa" />
+        <RadzenButton Text="@(guardandoEmpresa ? "Guardando…" : "Guardar Datos")"
+                      Click="GuardarEmpresaAsync" Disabled="@guardandoEmpresa" />
+    </Footer>
+</FormModal>
+
+<style>
+    .emp-resumen {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: var(--space-3);
+    }
+    .emp-dato {
+        background: var(--color-bg);
+        border: 1px solid var(--color-border-subtle);
+        border-radius: var(--radius-sm);
+        padding: var(--space-2) var(--space-3);
+        min-width: 0;
+    }
+    .emp-lbl {
+        font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em;
+        color: var(--color-text-tertiary); margin: 0 0 2px;
+    }
+    .emp-val {
+        font-size: var(--font-size-sm); font-weight: 600; color: var(--color-text);
+        margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+</style>
+
+@code {
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+
+    private ConfiguracionEmpresa empresa = new();
+    private bool editando = false;
+    private bool guardandoEmpresa = false;
+    private bool exitoEmpresa     = false;
+    private string mensajeEmpresa   = "";
+    private readonly List<int> _anchosTicket = new() { 80, 58 };
+
+    protected override async Task OnInitializedAsync()
+    {
+        empresa = await EmpresaService.ObtenerAsync();
+    }
+
+    private static string Vacio(string? valor) => string.IsNullOrWhiteSpace(valor) ? "—" : valor;
+
+    private void AbrirEdicion()
+    {
+        mensajeEmpresa = "";
+        editando = true;
+    }
+
+    private void CerrarEdicion()
+    {
+        if (guardandoEmpresa) return;
+        editando = false;
+        mensajeEmpresa = "";
+    }
+
+    private async Task GuardarEmpresaAsync()
+    {
+        if (string.IsNullOrWhiteSpace(empresa.Nombre))
+        {
+            exitoEmpresa   = false;
+            mensajeEmpresa = "El nombre de la empresa es obligatorio.";
+            return;
+        }
+        if (empresa.IvaPorcentaje < 0 || empresa.IvaPorcentaje > 100)
+        {
+            exitoEmpresa   = false;
+            mensajeEmpresa = "El IVA debe estar entre 0 y 100.";
+            return;
+        }
+        guardandoEmpresa = true;
+        try
+        {
+            await EmpresaService.GuardarAsync(empresa);
+            Moneda.SetSimbolo(empresa.SimboloMoneda);
+            var nombreGuardado = empresa.Nombre;
+            exitoEmpresa   = true;
+            mensajeEmpresa = "Datos guardados correctamente.";
+            await LogService.RegistrarAsync("Configuración", "Datos de la empresa actualizados", nombreGuardado);
+            await OnSaved.InvokeAsync(nombreGuardado);
+            await Task.Delay(800);
+            editando = false;
+        }
+        catch (Exception)
+        {
+            exitoEmpresa   = false;
+            mensajeEmpresa = "No se pudieron guardar los datos de la empresa.";
+            Notificacion.MostrarError(mensajeEmpresa);
+        }
+        finally { guardandoEmpresa = false; }
+    }
+}

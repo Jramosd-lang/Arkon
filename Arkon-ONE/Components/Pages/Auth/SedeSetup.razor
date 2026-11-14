@@ -1,0 +1,187 @@
+@page "/sede-setup"
+@using AccesoDatos.Contexto
+@using Entidades
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<SistemaGestionContext> DbFactory
+@inject NavigationManager Nav
+@inject LogicaNegocio.Servicios.GlobalState GlobalState
+
+<div class="setup-root">
+    <div class="setup-card">
+        <div class="setup-head">
+            <div class="setup-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            </div>
+            <h1 class="setup-title">Configurar Sede Principal</h1>
+            <p class="setup-sub">Antes de continuar registra la sede donde operará el inventario.</p>
+        </div>
+
+        <div class="err">@error</div>
+
+        <div class="section-t">Sede</div>
+        <div class="grid2">
+            <div class="field">
+                <label>Nombre *</label>
+                <input @bind="nombreSede" placeholder="Sede Principal" maxlength="40" />
+            </div>
+            <div class="field">
+                <label>Tipo *</label>
+                <select @bind="tipo">
+                    <option value="principal">Principal</option>
+                    <option value="sucursal">Sucursal</option>
+                    <option value="bodega">Bodega</option>
+                    <option value="taller">Taller</option>
+                </select>
+            </div>
+        </div>
+        <div class="check-row">
+            <input type="checkbox" id="esprincipal" @bind="esPrincipal" />
+            <label for="esprincipal" style="font-size:var(--font-size-sm); color:var(--color-text);">Marcar como sede principal</label>
+        </div>
+
+        <div class="section-t">Dirección</div>
+        <div class="field">
+            <label>Línea 1 *</label>
+            <input @bind="linea1" placeholder="Cra 10 # 20-30" maxlength="40" />
+        </div>
+        <div class="grid2">
+            <div class="field">
+                <label>Línea 2</label>
+                <input @bind="linea2" placeholder="Apto / Local" maxlength="40" />
+            </div>
+            <div class="field">
+                <label>Barrio</label>
+                <input @bind="barrio" placeholder="Centro" maxlength="40" />
+            </div>
+        </div>
+        <div class="field">
+            <label>Indicaciones</label>
+            <textarea @bind="indicaciones" maxlength="200" placeholder="Referencias para llegar"></textarea>
+        </div>
+
+        <div class="section-t">Ubicación geográfica</div>
+        <div class="grid2">
+            <div class="field">
+                <label>País *</label>
+                <input @bind="pais" maxlength="30" />
+            </div>
+            <div class="field">
+                <label>Departamento *</label>
+                <input @bind="departamento" placeholder="Antioquia" maxlength="30" />
+            </div>
+        </div>
+        <div class="grid2">
+            <div class="field">
+                <label>Ciudad *</label>
+                <input @bind="ciudad" placeholder="Medellín" maxlength="30" />
+            </div>
+            <div class="field">
+                <label>Zona horaria (IANA) *</label>
+                <input @bind="zonaIana" maxlength="30" />
+            </div>
+        </div>
+
+        <button class="btn-primary" @onclick="GuardarAsync" disabled="@guardando" style="margin-top:var(--space-4);">
+            @(guardando ? "Guardando..." : "Guardar sede y continuar")
+        </button>
+    </div>
+</div>
+
+@code {
+    string nombreSede = "Sede Principal";
+    string tipo = "principal";
+    bool esPrincipal = true;
+    string linea1 = "";
+    string? linea2;
+    string? barrio;
+    string? indicaciones;
+    string pais = "Colombia";
+    string departamento = "";
+    string ciudad = "";
+    string zonaIana = "America/Bogota";
+    bool guardando;
+    string error = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Si la sede ya existe, esta pantalla solo es accesible por URL directa:
+        // redirigir según sesión.
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (await db.Ubicaciones.AsNoTracking().AnyAsync())
+        {
+            Nav.NavigateTo(GlobalState.UsuarioActual == null ? "/login" : "/", forceLoad: false);
+        }
+    }
+
+    async Task GuardarAsync()
+    {
+        error = "";
+        if (string.IsNullOrWhiteSpace(nombreSede) || string.IsNullOrWhiteSpace(linea1)
+            || string.IsNullOrWhiteSpace(pais) || string.IsNullOrWhiteSpace(departamento)
+            || string.IsNullOrWhiteSpace(ciudad) || string.IsNullOrWhiteSpace(zonaIana))
+        {
+            error = "Completa los campos obligatorios (*).";
+            return;
+        }
+
+        guardando = true;
+        try
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+
+            // Doble verificación: si ya existe una sede configurada, esta pantalla
+            // no debe poder crear otra (evita sedes principales duplicadas).
+            if (await db.Ubicaciones.AnyAsync())
+            {
+                error = "Ya existe una sede configurada.";
+                guardando = false;
+                Nav.NavigateTo(GlobalState.UsuarioActual == null ? "/login" : "/", forceLoad: false);
+                return;
+            }
+
+            var zona = await db.ZonasHorarias.FirstOrDefaultAsync(z => z.NombreIana == zonaIana)
+                       ?? new ZonaHoraria { NombreIana = zonaIana };
+            if (zona.Id == 0) { db.ZonasHorarias.Add(zona); await db.SaveChangesAsync(); }
+
+            var pa = await db.Paises.FirstOrDefaultAsync(p => p.Nombre == pais)
+                     ?? new Pais { Nombre = pais };
+            if (pa.Id == 0) { db.Paises.Add(pa); await db.SaveChangesAsync(); }
+
+            var dep = await db.Departamentos.FirstOrDefaultAsync(d => d.Nombre == departamento && d.PaisId == pa.Id)
+                      ?? new Departamento { Nombre = departamento, PaisId = pa.Id };
+            if (dep.Id == 0) { db.Departamentos.Add(dep); await db.SaveChangesAsync(); }
+
+            var ciu = await db.Ciudades.FirstOrDefaultAsync(c => c.Nombre == ciudad && c.DepartamentoId == dep.Id)
+                      ?? new Ciudad { Nombre = ciudad, DepartamentoId = dep.Id, ZonaHorariaId = zona.Id };
+            if (ciu.Id == 0) { db.Ciudades.Add(ciu); await db.SaveChangesAsync(); }
+
+            var dir = new Direccion
+            {
+                Linea1 = linea1, Linea2 = linea2, Barrio = barrio,
+                Indicaciones = indicaciones, CiudadId = ciu.Id
+            };
+            db.Direcciones.Add(dir);
+            await db.SaveChangesAsync();
+
+            db.Ubicaciones.Add(new Ubicacion
+            {
+                Nombre = nombreSede,
+                TipoUbicacion = tipo,
+                Estado = "activo",
+                EsPrincipal = esPrincipal,
+                DireccionId = dir.Id
+            });
+            await db.SaveChangesAsync();
+
+            Nav.NavigateTo("/", forceLoad: false);
+        }
+        catch (Exception)
+        {
+            
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+}

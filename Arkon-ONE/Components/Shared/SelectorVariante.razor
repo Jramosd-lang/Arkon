@@ -1,0 +1,192 @@
+@* ─── SelectorVariante — Componente reutilizable para elegir variante de producto ─── *@
+
+@if (Visible && Producto is not null)
+{
+    <div class="sv-overlay" @onclick="HandleOverlayClick">
+        <div class="sv-modal" @onclick:stopPropagation="true">
+
+            <div class="sv-header">
+                <div>
+                    <p class="sv-lbl">Elige variante</p>
+                    <h3 class="sv-title">@Producto.Nombre</h3>
+                </div>
+                <button @onclick="HandleCancel" class="sv-close-btn">✕</button>
+            </div>
+
+            <div class="sv-options">
+                @foreach (var e in VariantesDisponibles.OrderBy(x => x.Variante?.Talla).ThenBy(x => x.Variante?.Color))
+                {
+                    var sel = _varianteSeleccionadaId == e.VarianteId;
+                    var lbl = BuildLabel(e);
+
+                    <label class="sv-option @(sel ? "sv-option--sel" : "")">
+                        <div class="sv-option-inner">
+                            <input type="radio"
+                                   name="svOpt_@Producto.Id"
+                                   value="@e.VarianteId"
+                                   checked="@sel"
+                                   @onchange="@(() => _varianteSeleccionadaId = e.VarianteId)" />
+                            <span class="sv-option-lbl">@lbl</span>
+                        </div>
+                        <span class="sv-stock-badge">@e.CantidadDisponible ud.</span>
+                    </label>
+                }
+            </div>
+
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <p class="sv-error">@_error</p>
+            }
+
+            <div class="sv-actions">
+                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="HandleCancel" />
+                <RadzenButton Text="Añadir" ButtonStyle="ButtonStyle.Primary" Click="HandleConfirmar" />
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .sv-overlay {
+        position: fixed; inset: 0; background: rgba(0,31,39,.72);
+        display: flex; align-items: center; justify-content: center;
+        z-index: 8600; padding: var(--space-4);
+    }
+    .sv-modal {
+        background: var(--color-surface); border-radius: var(--radius-md);
+        max-width: 460px; width: 100%; padding: var(--space-6);
+        box-shadow: 0 20px 60px rgba(0,0,0,.35);
+    }
+    .sv-header {
+        display: flex; justify-content: space-between; align-items: flex-start;
+        margin-bottom: var(--space-4);
+    }
+    .sv-lbl {
+        font-size: var(--font-size-xs); font-weight: 700; letter-spacing: .07em;
+        text-transform: uppercase; color: var(--color-text-secondary); margin: 0;
+    }
+    .sv-title {
+        font-size: var(--font-size-lg); font-weight: 800;
+        color: var(--color-primary); margin: var(--space-1) 0 0;
+    }
+    .sv-close-btn {
+        background: none; border: none; cursor: pointer;
+        color: var(--color-text-tertiary); font-size: 1.2rem; padding: 4px; line-height: 1;
+    }
+    .sv-options {
+        display: flex; flex-direction: column; gap: var(--space-2);
+        margin-bottom: var(--space-4); max-height: 360px; overflow-y: auto;
+    }
+    .sv-option {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: var(--space-3); padding: var(--space-3);
+        border: 1px solid var(--color-border); background: var(--color-surface);
+        border-radius: var(--radius-sm); cursor: pointer; transition: all .15s;
+    }
+    .sv-option--sel {
+        border-color: var(--color-primary); background: var(--color-primary-muted);
+    }
+    .sv-option-inner {
+        display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0;
+    }
+    .sv-option-lbl {
+        font-weight: 700; color: var(--color-text); font-size: var(--font-size-sm);
+    }
+    .sv-stock-badge {
+        display: inline-flex; padding: 2px 8px;
+        background: var(--color-primary-muted); color: var(--color-primary);
+        border-radius: var(--radius-sm); font-size: var(--font-size-xs); font-weight: 800;
+        white-space: Nowrap;
+    }
+    .sv-error {
+        font-size: var(--font-size-sm); color: var(--color-danger);
+        margin: 0 0 var(--space-3); font-weight: 600;
+    }
+    .sv-actions {
+        display: flex; gap: var(--space-2); justify-content: flex-end;
+    }
+    /* Variant badge used in item lists */
+    .sv-vbadge {
+        display: inline-block; font-size: var(--font-size-xs); font-weight: 700;
+        background: var(--color-primary-muted); color: var(--color-primary);
+        border-radius: var(--radius-sm); padding: 1px 6px; margin-top: 2px;
+    }
+</style>
+
+@code {
+    /// <summary>Muestra u oculta el modal. Contrólalo desde el padre.</summary>
+    [Parameter] public bool Visible { get; set; }
+
+    /// <summary>Producto cuyas variantes se van a elegir.</summary>
+    [Parameter] public Producto? Producto { get; set; }
+
+    /// <summary>Lista de existencias (con stock > 0) del producto.</summary>
+    [Parameter] public List<ExistenciaInventario> VariantesDisponibles { get; set; } = new();
+
+    /// <summary>Se invoca cuando el usuario confirma su selección.</summary>
+    [Parameter] public EventCallback<VarianteElegida> OnConfirmar { get; set; }
+
+    /// <summary>Se invoca cuando el usuario cancela o cierra el modal.</summary>
+    [Parameter] public EventCallback OnCancelar { get; set; }
+
+    // ── Internal state ──────────────────────────────────────────
+    private int _varianteSeleccionadaId;
+    private string _error = "";
+    private int _lastProductoId;
+
+    protected override void OnParametersSet()
+    {
+        var pid = Producto?.Id ?? 0;
+        if (pid != _lastProductoId || (Visible && _varianteSeleccionadaId == 0))
+        {
+            _lastProductoId = pid;
+            _varianteSeleccionadaId = VariantesDisponibles.Count > 0
+                ? VariantesDisponibles[0].VarianteId
+                : 0;
+            _error = "";
+        }
+    }
+
+    // ── Helpers ─────────────────────────────────────────────────
+    private string BuildLabel(ExistenciaInventario e)
+    {
+        var parts = new[]
+        {
+            string.IsNullOrWhiteSpace(e.Variante?.Talla)  ? null : $"Talla {e.Variante.Talla}",
+            string.IsNullOrWhiteSpace(e.Variante?.Color)  ? null : e.Variante.Color,
+            (string.IsNullOrWhiteSpace(e.Variante?.Nombre) || e.Variante?.Nombre == "Estándar") ? null : e.Variante!.Nombre
+        }.Where(s => !string.IsNullOrEmpty(s));
+
+        var lbl = string.Join(" · ", parts);
+        return string.IsNullOrEmpty(lbl) ? "Variante estándar" : lbl;
+    }
+
+    // ── Event handlers ───────────────────────────────────────────
+    private async Task HandleConfirmar()
+    {
+        var existencia = VariantesDisponibles.FirstOrDefault(v => v.VarianteId == _varianteSeleccionadaId);
+        if (existencia is null)
+        {
+            _error = "Selecciona una variante.";
+            return;
+        }
+        _error = "";
+        _varianteSeleccionadaId = 0;
+        await OnConfirmar.InvokeAsync(new VarianteElegida(
+            existencia.VarianteId,
+            existencia.Variante?.Talla,
+            existencia.Variante?.Color));
+    }
+
+    private async Task HandleCancel()
+    {
+        _varianteSeleccionadaId = 0;
+        _error = "";
+        await OnCancelar.InvokeAsync();
+    }
+
+    private async Task HandleOverlayClick() => await HandleCancel();
+
+    // ── Output record ────────────────────────────────────────────
+    public record VarianteElegida(int VarianteId, string? Talla, string? Color);
+}

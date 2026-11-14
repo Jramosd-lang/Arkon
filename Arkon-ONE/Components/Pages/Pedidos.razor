@@ -1,497 +1,676 @@
 @page "/pedidos"
+@page "/pedidos/{OrdenId:int}"
+@using AccesoDatos.Contexto
+@using Microsoft.EntityFrameworkCore
 @inject IProductoService ProductoService
 @inject IClienteService ClienteService
 @inject ICategoriaService CategoriaService
 @inject IOrdenTrabajoService OrdenTrabajoService
+@inject IEmpresaService EmpresaService
+@inject IInventarioService InventarioService
 @inject LogicaNegocio.Servicios.GlobalState GlobalState
+@inject IJSRuntime JS
+@inject IDbContextFactory<SistemaGestionContext> DbFactory
+@inject CacheImagenes ImagenCache
+@inject PdfService PdfService
+@inject ServicioNotificacion Notificacion
+@inject NavigationManager Nav
+@implements System.IAsyncDisposable
 
-<style>
-    .pedidos-root { display:flex; min-height:100vh; background:#f2f4f6; font-family:'Inter',sans-serif; padding-top:4rem; }
-    .pedidos-main { flex:1; padding:1.5rem 2rem; overflow-y:auto; margin-right:460px; }
-    .pedidos-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:1rem; }
-    .pedidos-panel { position:fixed; width:460px; right:0; top:60px; bottom:0; background:#fff; border-left:1px solid rgba(191,200,205,.2); box-shadow:-10px 0 15px -3px rgba(0,0,0,.08); display:flex; flex-direction:column; z-index:2; }
-    .pedidos-toggle { display:none; }
+<AuthGuard Seccion="pedidos">
 
-    @@media (max-width: 1100px) {
-        .pedidos-main { margin-right:0; padding:1rem; }
-        .pedidos-panel { width:100%; max-width:430px; transform:translateX(100%); transition:transform .25s ease; }
-        .pedidos-panel.open { transform:translateX(0); }
-        .pedidos-toggle { display:flex; position:fixed; bottom:1.5rem; right:1.5rem; width:3.5rem; height:3.5rem; border-radius:50%; background:linear-gradient(135deg,#004d5e,#13677b); color:#fff; border:none; box-shadow:0 8px 24px rgba(0,77,94,.4); align-items:center; justify-content:center; cursor:pointer; z-index:10; }
-        .pedidos-badge { position:absolute; top:-4px; right:-4px; background:#ba1a1a; color:#fff; font-size:0.625rem; font-weight:700; min-width:18px; height:18px; border-radius:9px; display:flex; align-items:center; justify-content:center; padding:0 4px; }
-    }
-    @@media (max-width: 600px) {
-        .pedidos-grid { grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:0.75rem; }
-        .pedidos-main { padding:0.75rem; }
-        .pedidos-title { font-size:1.5rem !important; }
-    }
+<div class="pos-root">
 
-    .producto-card { background:#fff; padding:1rem; border-radius:0.75rem; box-shadow:0 1px 3px rgba(0,0,0,.06); display:flex; flex-direction:column; gap:0.5rem; transition:transform .15s, box-shadow .15s; }
-    .producto-card:hover { transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,77,94,.12); }
-    .producto-img { aspect-ratio:1/1; border-radius:0.5rem; background:#f7f9fb; display:flex; align-items:center; justify-content:center; color:#bfc8cd; overflow:hidden; }
-    .producto-img img { width:100%; height:100%; object-fit:cover; }
+    <!-- Zona productos -->
+    <div class="pos-main">
+        <p class="pos-breadcrumb">Dashboard / Pedidos / Nueva transacción</p>
+        <h1 class="pos-title">Crear Pedido</h1>
 
-    .tab-btn { flex:1; padding:0.625rem 0.5rem; background:transparent; border:none; cursor:pointer; font-weight:700; font-size:0.75rem; color:#70787e; text-transform:uppercase; letter-spacing:0.05em; border-bottom:2px solid transparent; transition:all .15s; }
-    .tab-btn.active { color:#004d5e; border-bottom-color:#004d5e; }
-
-    .perso-block { background:#fff; border:1px solid rgba(0,77,94,.12); border-radius:0.5rem; padding:0.625rem; margin-top:0.5rem; display:flex; flex-direction:column; gap:0.5rem; }
-    .perso-input { width:100%; box-sizing:border-box; padding:0.4rem 0.6rem; background:#f7f9fb; border:1px solid #e0e3e5; border-radius:0.375rem; font-size:0.75rem; outline:none; font-family:'Inter',sans-serif; }
-    .perso-label { font-size:0.5625rem; font-weight:700; color:#3f484d; text-transform:uppercase; letter-spacing:0.06em; display:block; margin-bottom:0.25rem; }
-</style>
-
-<div class="pedidos-root">
-
-    <div class="pedidos-main">
-        <div style="margin-bottom:1.5rem;">
-            <h1 class="pedidos-title" style="font-size:2.25rem; font-weight:800; color:#004d5e; letter-spacing:-0.025em; margin:0 0 4px; font-family:'Manrope',sans-serif;">Crear Pedido</h1>
-            <p style="color:#3f484d; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.1em; margin:0;">Dashboard / Pedidos / <span style="color:#004d5e; font-weight:700;">Nueva Transacción</span></p>
-        </div>
-
-        <div style="display:flex; gap:0.75rem; margin-bottom:1.5rem; flex-wrap:wrap;">
-            <input @bind="terminoBusqueda" @bind:event="oninput" @bind:after="AplicarFiltros"
-                   placeholder="Buscar producto por nombre o SKU..."
-                   style="flex:1; min-width:200px; padding:0.625rem 1rem; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; font-size:0.875rem; outline:none;" />
-            <select @bind="categoriaFiltroId" @bind:after="AplicarFiltros"
-                    style="padding:0.625rem 1rem; background:#fff; border:1px solid #bfc8cd; border-radius:0.5rem; font-size:0.875rem; outline:none;">
-                <option value="0">Todas las categorías</option>
-                @foreach (var c in categorias)
-                {
-                    <option value="@c.Id">@c.Nombre</option>
-                }
-            </select>
+        <div class="pos-toolbar">
+            <div class="pos-search">
+                <RadzenTextBox @bind-Value="terminoBusqueda"
+                               @oninput="OnBusquedaInput"
+                               @onkeydown="OnBusquedaKeyDown"
+                               @onfocus="@(() => _busquedaEnFoco = true)"
+                               @onblur="@(() => _busquedaEnFoco = false)"
+                               Name="pos-busqueda"
+                               id="pos-busqueda"
+                               Placeholder="Buscar producto por nombre o SKU..."
+                               Style="width:100%; height:var(--height-input);" />
+                <span class="pos-kbd-hint" style="display:block; font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin-top:2px;"><kbd>F1</kbd> buscar · <kbd>F4</kbd> cobrar · <kbd>Esc</kbd> cerrar</span>
+            </div>
+            <RadzenDropDown TValue="int"
+                            @bind-Value="categoriaFiltroId"
+                            Change="@((_) => AplicarFiltros())"
+                            Data="@categoriasOpciones"
+                            TextProperty="Nombre"
+                            ValueProperty="Id"
+                            Style="min-width:180px; height:var(--height-input);" />
+            <button class="btn-constr" @onclick="AbrirConstructor" title="Crear servicio de bordado personalizado">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Servicio de bordado
+            </button>
         </div>
 
         @if (cargando)
         {
-            <p style="color:#70787e; font-size:0.875rem;">Cargando productos...</p>
+            <p style="color:var(--color-text-secondary); font-size:var(--font-size-sm);">Cargando productos...</p>
         }
         else if (!productosFiltrados.Any())
         {
-            <div style="background:#fff; padding:3rem; text-align:center; border-radius:0.75rem;">
-                <p style="color:#70787e; font-size:0.875rem; margin:0;">No hay productos disponibles. Crea productos en Configuración primero.</p>
+            <div style="background:var(--color-surface); padding:var(--space-8); text-align:center; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                <p style="color:var(--color-text-secondary); font-size:var(--font-size-sm); margin:0;">No hay productos disponibles. Crea productos en Configuración primero.</p>
             </div>
         }
         else
         {
-            <div class="pedidos-grid">
+            <div class="prod-grid">
                 @foreach (var p in productosFiltrados)
                 {
-                    <div class="producto-card">
-                        <div class="producto-img">
+                    var agotado  = EstaAgotado(p);
+                    var lowStock = !agotado && p.RequiereInventario && StockTotal(p) is > 0 and <= 5;
+                    var stockNum = StockTotal(p);
+                    <div class="prod-card @(agotado ? "agotado" : "")">
+                        <div class="prod-img">
                             @if (!string.IsNullOrEmpty(p.UrlImagen))
                             {
-                                <img src="@p.UrlImagen" alt="@p.Nombre" />
+                                <img src="@ImagenSrc(p.UrlImagen)" alt="@p.Nombre" />
                             }
                             else
                             {
-                                <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                                    <line x1="12" y1="22.08" x2="12" y2="12"/>
+                                </svg>
                             }
                         </div>
-                        <div style="flex:1;">
-                            <p style="font-weight:600; color:#191c1e; margin:0 0 2px; font-size:0.875rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@p.Nombre</p>
-                            <p style="font-size:0.625rem; color:#70787e; margin:0 0 4px; text-transform:uppercase; letter-spacing:0.04em;">@(p.Categoria?.Nombre ?? "—") • @(p.CodigoSku ?? "")</p>
-                            <p style="font-weight:700; color:#004d5e; margin:0; font-size:1rem;">$ @p.PrecioBase.ToString("N2")</p>
+                        <div>
+                            <p class="prod-name">@p.Nombre</p>
+                            <p class="prod-meta" style="display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap;">
+                                <span>@(p.Categoria?.Nombre ?? "—")@(!string.IsNullOrEmpty(p.CodigoSku) ? " • " + p.CodigoSku : "")</span>
+                                @if (agotado)
+                                {
+                                    <span class="agotado-badge">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                        Agotado
+                                    </span>
+                                }
+                                else if (lowStock)
+                                {
+                                    <span class="low-stock-badge">⚠ @stockNum ud.</span>
+                                }
+                            </p>
+                            <p class="prod-price">$ @p.PrecioBase.ToString("N2")</p>
                         </div>
-                        <button @onclick="() => AgregarAlCarrito(p)"
-                                style="width:100%; padding:0.5rem 0; background:linear-gradient(135deg,#004d5e,#13677b); color:#fff; border-radius:0.375rem; border:none; display:flex; align-items:center; justify-content:center; gap:0.5rem; cursor:pointer; font-size:0.75rem; font-weight:600;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                            Agregar
-                        </button>
+                        @if (agotado)
+                        {
+                            <button class="prod-add-btn sin-stock" disabled>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                Sin stock
+                            </button>
+                        }
+                        else
+                        {
+                            <button class="prod-add-btn" @onclick="() => IniciarAgregar(p)">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                                </svg>
+                                Agregar
+                            </button>
+                        }
                     </div>
                 }
             </div>
         }
     </div>
 
-    <button class="pedidos-toggle" @onclick="() => panelAbierto = !panelAbierto" title="Carrito">
-        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+    <!-- Botón flotante móvil -->
+    <button class="pos-toggle" @onclick="() => panelAbierto = !panelAbierto" title="Carrito">
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
         @if (carrito.Any())
         {
-            <span class="pedidos-badge">@carrito.Sum(i => i.Cantidad)</span>
+            <span class="pos-badge">@carrito.Sum(i => i.Cantidad)</span>
         }
     </button>
 
-    <div class="pedidos-panel @(panelAbierto ? "open" : "")">
-        <div style="display:flex; border-bottom:1px solid #eceef0; background:#f7f9fb;">
-            <button class="tab-btn @(tipoOrden == "venta" ? "active" : "")" @onclick='() => CambiarTipo("venta")'>
-                <span style="display:inline-flex; align-items:center; gap:0.375rem;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-                    Venta directa
-                </span>
+    <!-- Panel de orden -->
+    <div class="pos-panel @(panelAbierto ? "open" : "")">
+
+        <!-- Tabs tipo orden -->
+        <div style="display:flex; border-bottom:1px solid var(--color-border); background:var(--color-bg);">
+            <button class="panel-tab @(tipoOrden == "venta" ? "active" : "")" @onclick='() => CambiarTipo("venta")'>
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle; margin-right:4px;">
+                    <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                </svg>
+                Venta
             </button>
-            <button class="tab-btn @(tipoOrden == "encargo" ? "active" : "")" @onclick='() => CambiarTipo("encargo")'>
-                <span style="display:inline-flex; align-items:center; gap:0.375rem;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                    Encargo
-                </span>
+            <button class="panel-tab @(tipoOrden == "encargo" ? "active" : "")" @onclick='() => CambiarTipo("encargo")'>
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle; margin-right:4px;">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                Encargo
             </button>
         </div>
 
-        <div style="padding:1rem 1.25rem; border-bottom:1px solid #eceef0;">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.625rem;">
-                <h2 style="font-size:1rem; font-weight:700; color:#004d5e; font-family:'Manrope',sans-serif; margin:0;">@(tipoOrden == "venta" ? "Panel de Venta" : "Panel de Encargo")</h2>
-                <span style="font-size:0.625rem; background:#b2ebff; color:#001f27; padding:0.25rem 0.75rem; border-radius:9999px; font-weight:700;">@numeroOrdenPreview</span>
+        <!-- Header panel -->
+        <div class="panel-hdr">
+            <div class="panel-hdr-row">
+                <h2 class="panel-hdr-title">@(modoEdicion ? $"Editar {(tipoOrden == "venta" ? "Venta" : "Encargo")}" : (tipoOrden == "venta" ? "Panel de Venta" : "Panel de Encargo"))</h2>
+                <span class="panel-num-badge">@numeroOrdenPreview</span>
             </div>
 
             @if (tipoOrden == "encargo")
             {
-                <div style="display:flex; flex-direction:column; gap:0.375rem; margin-bottom:0.5rem;">
-                    <div style="display:flex; align-items:center; justify-content:space-between;">
-                        <label class="perso-label" style="margin:0;">Cliente *</label>
-                        <button @onclick="AbrirFormClienteRapido" style="font-size:0.5625rem; font-weight:700; color:#004d5e; background:none; border:1px dashed #004d5e; padding:0.125rem 0.5rem; border-radius:0.375rem; cursor:pointer;">+ Nuevo cliente</button>
+                <div style="margin-bottom:var(--space-2);">
+                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:var(--space-1);">
+                        <label class="field-label" style="margin:0;">Cliente *</label>
+                        <RadzenButton Text="+ Nuevo cliente" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="AbrirFormClienteRapido" />
                     </div>
-                    <select @bind="clienteSeleccionadoId"
-                            style="width:100%; height:36px; padding:0 0.625rem; background:#f2f4f6; border:none; border-radius:0.5rem; font-size:0.8125rem;">
-                        <option value="0">Seleccionar cliente...</option>
-                        @foreach (var c in clientes)
-                        {
-                            <option value="@c.Id">@c.PrimerNombre @c.PrimerApellido @(string.IsNullOrEmpty(c.NombreComercial) ? "" : $"({c.NombreComercial})")</option>
-                        }
-                    </select>
+                    <RadzenDropDown TValue="int"
+                                    @bind-Value="clienteSeleccionadoId"
+                                    Data="@clientesOpciones"
+                                    TextProperty="Nombre"
+                                    ValueProperty="Id"
+                                    Style="width:100%; height:var(--height-input);" />
                 </div>
 
-                @if (mostrarFormClienteRapido)
-                {
-                    <div style="background:#edf8fb; border:1px solid #b2ebff; border-radius:0.625rem; padding:0.75rem; margin-bottom:0.5rem;">
-                        <p style="font-size:0.625rem; font-weight:700; color:#004d5e; text-transform:uppercase; margin:0 0 0.5rem;">Agregar cliente rápido</p>
-                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.375rem; margin-bottom:0.375rem;">
-                            <input @bind="nuevoClienteNombre" placeholder="Nombre *" style="padding:0.375rem 0.5rem; background:#fff; border:1px solid #d1d5db; border-radius:0.375rem; font-size:0.75rem; outline:none;" />
-                            <input @bind="nuevoClienteApellido" placeholder="Apellido *" style="padding:0.375rem 0.5rem; background:#fff; border:1px solid #d1d5db; border-radius:0.375rem; font-size:0.75rem; outline:none;" />
-                        </div>
-                        <input @bind="nuevoClienteTelefono" placeholder="Teléfono *" style="width:100%; box-sizing:border-box; padding:0.375rem 0.5rem; background:#fff; border:1px solid #d1d5db; border-radius:0.375rem; font-size:0.75rem; outline:none; margin-bottom:0.375rem;" />
-                        <div style="display:flex; gap:0.375rem;">
-                            <button @onclick="GuardarClienteRapidoAsync" style="flex:1; padding:0.375rem; background:#004d5e; color:#fff; border:none; border-radius:0.375rem; font-size:0.6875rem; font-weight:700; cursor:pointer;">Guardar</button>
-                            <button @onclick="() => mostrarFormClienteRapido = false" style="padding:0.375rem 0.625rem; background:#eceef0; color:#3f484d; border:none; border-radius:0.375rem; font-size:0.6875rem; font-weight:700; cursor:pointer;">Cancelar</button>
-                        </div>
-                        @if (!string.IsNullOrEmpty(errorClienteRapido))
-                        {
-                            <p style="font-size:0.625rem; color:#dc2626; margin:0.25rem 0 0;">@errorClienteRapido</p>
-                        }
-                    </div>
-                }
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2); margin-top:var(--space-2);">
                     <div>
-                        <label class="perso-label">Entrega</label>
-                        <input type="date" @bind="fechaCompromiso" class="perso-input" />
+                        <label class="field-label">Entrega</label>
+                        <RadzenDatePicker @bind-Value="fechaCompromiso" Style="width:100%; height:var(--height-input);" DateFormat="dd/MM/yyyy" />
                     </div>
                     <div>
-                        <label class="perso-label">Anticipo $</label>
-                        <input type="number" step="0.01" min="0" @bind="anticipo" class="perso-input" placeholder="0.00" />
+                        <label class="field-label">Anticipo $</label>
+                        <RadzenNumeric TValue="decimal" @bind-Value="anticipo" Min="0" Step="1000" Style="width:100%; height:var(--height-input);" />
                     </div>
                 </div>
+
+                @if (anticipo > 0)
+                {
+                    <div style="margin-top:var(--space-2);">
+                        <label class="field-label">Forma de pago del anticipo</label>
+                        <RadzenDropDown TValue="string" @bind-Value="metodoAnticipo"
+                                        Data="@MetodosPagoOpciones" TextProperty="Text" ValueProperty="Value"
+                                        Style="width:100%; height:var(--height-input);" />
+                    </div>
+                }
             }
             else
             {
-                <p style="font-size:0.6875rem; color:#70787e; margin:0;">Venta de productos existentes. Cliente opcional.</p>
+                <p style="font-size:var(--font-size-sm); color:var(--color-text-secondary); margin:0;">Venta de productos existentes. Cliente opcional.</p>
             }
         </div>
 
-        <div style="flex:1; overflow-y:auto; padding:0.875rem 1.25rem; display:flex; flex-direction:column; gap:0.625rem;">
+        <!-- Lista carrito -->
+        <div class="cart-list">
             @if (!carrito.Any())
             {
-                <p style="color:#70787e; font-size:0.875rem; text-align:center; padding:2rem 0; margin:0;">Carrito vacío. Agrega productos.</p>
+                <p style="color:var(--color-text-secondary); font-size:var(--font-size-sm); text-align:center; padding:var(--space-8) 0; margin:0;">Carrito vacío. Agrega productos.</p>
             }
             else
             {
                 @foreach (var item in carrito)
                 {
-                    <div style="padding:0.625rem; background:#f7f9fb; border-radius:0.5rem;">
-                        <div style="display:flex; align-items:center; gap:0.625rem;">
+                    <div class="cart-item">
+                        <div class="cart-item-row">
                             <div style="flex:1; min-width:0;">
-                                <p style="font-size:0.8125rem; font-weight:700; color:#191c1e; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">@item.Producto.Nombre</p>
-                                <p style="font-size:0.6875rem; color:#3f484d; margin:0;">$ @item.Producto.PrecioBase.ToString("N2") c/u</p>
+                                <p style="font-size:var(--font-size-sm); font-weight:700; color:var(--color-text); margin:0; overflow:hidden; text-overflow:ellipsis; white-space:Nowrap;">@item.Producto.Nombre</p>
+                                @if (!string.IsNullOrEmpty(item.VariantLabel))
+                                {
+                                    <p style="font-size:var(--font-size-xs); color:var(--color-primary); margin:0; font-weight:600;">@item.VariantLabel</p>
+                                }
+                                <p style="font-size:var(--font-size-xs); color:var(--color-text-secondary); margin:0;">$ @((item.EsServicioBordado ? item.PrecioServicio : item.Producto.PrecioBase).ToString("N2")) c/u</p>
                             </div>
-                            <div style="display:flex; align-items:center; gap:0.25rem;">
-                                <button @onclick="() => DisminuirCantidad(item)" style="width:24px; height:24px; border-radius:50%; background:#eceef0; border:none; color:#13677b; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+                            <div style="display:flex; align-items:center; gap:var(--space-1);">
+                                <button class="cart-qty-btn" @onclick="() => DisminuirCantidad(item)">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
                                 </button>
-                                <span style="font-size:0.8125rem; font-weight:700; min-width:18px; text-align:center;">@item.Cantidad</span>
-                                <button @onclick="() => AumentarCantidad(item)" style="width:24px; height:24px; border-radius:50%; background:#eceef0; border:none; color:#13677b; cursor:pointer; display:flex; align-items:center; justify-content:center;">
+                                <span style="font-size:var(--font-size-sm); font-weight:700; min-width:18px; text-align:center;">@item.Cantidad</span>
+                                <button class="cart-qty-btn" @onclick="() => AumentarCantidad(item)">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                                 </button>
-                                <button @onclick="() => RemoverDelCarrito(item)" style="width:24px; height:24px; border-radius:50%; background:none; border:none; color:#ba1a1a; cursor:pointer; display:flex; align-items:center; justify-content:center;" title="Eliminar">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                                <button class="cart-del-btn" @onclick="() => RemoverDelCarrito(item)" title="Eliminar">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <polyline points="3 6 5 6 21 6"/>
+                                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                                    </svg>
                                 </button>
                             </div>
                         </div>
 
-                        @if (tipoOrden == "encargo")
-                        {
-                            <div class="perso-block">
-                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
-                                    <div>
-                                        <label class="perso-label">Color hilo</label>
-                                        <input @bind="item.Color" class="perso-input" placeholder="Ej: Rojo" />
-                                    </div>
-                                    <div>
-                                        <label class="perso-label">URL imagen bordado</label>
-                                        <input @bind="item.UrlImagenBordado" class="perso-input" placeholder="https://..." />
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="perso-label">Observaciones</label>
-                                    <input @bind="item.Observaciones" class="perso-input" placeholder="Detalles personalizados..." />
-                                </div>
-                                @if (!string.IsNullOrEmpty(item.UrlImagenBordado))
+                        <div class="perso-block">
+                            @if (item.EsServicioBordado)
+                            {
+                                <p style="font-size:var(--font-size-xs); font-weight:700; color:var(--color-success-text); margin:0; text-transform:uppercase; letter-spacing:0.06em;">
+                                    Servicio de bordado · sin producto
+                                </p>
+                            }
+                            else
+                            {
+                                @if (tipoOrden == "encargo")
                                 {
-                                    <img src="@item.UrlImagenBordado" alt="preview"
-                                         style="max-width:100%; max-height:80px; border-radius:0.375rem; align-self:center; object-fit:contain;" />
+                                    <div>
+                                        <label class="field-label">Color hilo</label>
+                                        <RadzenTextBox @bind-Value="item.Color" Placeholder="Ej: Rojo" Style="width:100%; height:var(--height-input);" />
+                                    </div>
                                 }
+
+                                <label style="display:flex; align-items:center; gap:6px; font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); cursor:pointer;">
+                                    <input type="checkbox" @bind="item.ConBordado" style="width:1rem; height:1rem; accent-color:var(--color-primary); cursor:pointer;" />
+                                    Agregar bordado
+                                </label>
+                                @if (item.ConBordado)
+                                {
+                                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-2);">
+                                        <div>
+                                            <label class="field-label">Precio del bordado *</label>
+                                            <RadzenNumeric TValue="decimal" @bind-Value="item.PrecioBordado"
+                                                           Min="0" Step="1000" Placeholder="Ej: 5000" Style="width:100%; height:var(--height-input);" />
+                                        </div>
+                                        <div>
+                                            <label class="field-label">Posición</label>
+                                            <RadzenTextBox @bind-Value="item.PosicionBordado" Placeholder="Ej: Frente" Style="width:100%; height:var(--height-input);" />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="field-label">Imagen del diseño</label>
+                                        <InputFile OnChange="@((e) => OnItemBordadoImageChange(e, item))" accept="image/*"
+                                                   style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                                    </div>
+                                }
+                            }
+
+                            <div>
+                                <label class="field-label">Observaciones</label>
+                                <RadzenTextBox @bind-Value="item.Observaciones" Placeholder="Ej: ya viene bordada, no bordar..." Style="width:100%; height:var(--height-input);" />
                             </div>
-                        }
+
+                            @if (!string.IsNullOrEmpty(item.UrlImagenBordado))
+                            {
+                                <div style="display:flex; gap:var(--space-2); align-items:center;">
+                                    <button class="cart-qty-btn" title="Quitar imagen" @onclick="() => item.UrlImagenBordado = null">✕</button>
+                                    <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:Nowrap;">
+                                        Imagen cargada
+                                    </span>
+                                </div>
+                                <img src="@ImagenSrc(item.UrlImagenBordado)" alt="preview"
+                                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                                     style="max-width:100%; max-height:72px; border-radius:var(--radius-sm); object-fit:contain;" />
+                                <div style="display:none; align-items:center; justify-content:center; height:48px; background:var(--color-bg); border:1px dashed var(--color-border); border-radius:var(--radius-sm); font-size:var(--font-size-xs); color:var(--color-text-tertiary);">Sin imagen</div>
+                            }
+                        </div>
                     </div>
                 }
             }
         </div>
 
-        <div style="padding:1rem 1.25rem; background:#f2f4f6; border-top-left-radius:1.5rem; border-top-right-radius:1.5rem;">
-            <div style="display:flex; flex-direction:column; gap:0.375rem; margin-bottom:0.875rem;">
-                <div style="display:flex; justify-content:space-between; font-size:0.8125rem; color:#3f484d;">
-                    <span>Subtotal</span>
-                    <span style="font-weight:600;">$ @Subtotal.ToString("N2")</span>
+        <!-- Footer totales + pago -->
+        <div class="panel-footer">
+            <div class="total-row">
+                <span>Subtotal</span>
+                <span style="font-weight:600;">$ @Subtotal.ToString("N2")</span>
+            </div>
+            <div class="total-row" style="align-items:center;">
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:var(--font-size-sm); color:var(--color-text-secondary);">
+                    <input type="checkbox" @bind="cobrarIva" style="width:1rem; height:1rem; accent-color:var(--color-primary); cursor:pointer;" />
+                    Cobrar IVA (@IvaPct%)
+                </label>
+                <span style="font-weight:600;">@Moneda.Monto(Iva)</span>
+            </div>
+            @if (tipoOrden == "encargo" && anticipo > 0)
+            {
+                <div class="total-row anticipo">
+                    <span>Anticipo</span>
+                    <span style="font-weight:600;">- $ @anticipo.ToString("N2")</span>
                 </div>
-                <div style="display:flex; justify-content:space-between; font-size:0.8125rem; color:#3f484d;">
-                    <span>IVA (12%)</span>
-                    <span style="font-weight:600;">$ @Iva.ToString("N2")</span>
-                </div>
-                @if (tipoOrden == "encargo" && anticipo > 0)
-                {
-                    <div style="display:flex; justify-content:space-between; font-size:0.8125rem; color:#006d3b;">
-                        <span>Anticipo</span>
-                        <span style="font-weight:600;">- $ @anticipo.ToString("N2")</span>
-                    </div>
-                }
-                <div style="height:1px; background:rgba(191,200,205,.4); margin:0.25rem 0;"></div>
-                <div style="display:flex; justify-content:space-between; font-size:1.125rem; font-weight:800; color:#004d5e;">
-                    <span>@(tipoOrden == "encargo" ? "Saldo" : "Total")</span>
-                    <span>$ @SaldoFinal.ToString("N2")</span>
-                </div>
+            }
+            <div class="total-row main">
+                <span>@(tipoOrden == "encargo" ? "Saldo" : "Total")</span>
+                <span>$ @SaldoFinal.ToString("N2")</span>
             </div>
 
             @if (tipoOrden == "venta")
             {
-                <div style="display:flex; flex-direction:column; gap:0.375rem; margin-bottom:0.625rem;">
-                    <label class="perso-label">Método de pago</label>
-                    <select @bind="metodoPago" style="width:100%; height:36px; padding:0 0.625rem; background:#fff; border:none; border-radius:0.5rem; font-size:0.8125rem;">
-                        <option value="efectivo">Efectivo</option>
-                        <option value="tarjeta">Tarjeta</option>
-                        <option value="transferencia">Transferencia</option>
-                    </select>
+                <div style="margin-top:var(--space-3);">
+                    <label class="field-label">Método de pago</label>
+                    <RadzenSelectBar TValue="string" @bind-Value="metodoPago" Style="width:100%; margin-top:var(--space-1);">
+                        <Items>
+                            <RadzenSelectBarItem Text="Efectivo" Value="@MetodoPago.Efectivo" />
+                            <RadzenSelectBarItem Text="Tarjeta" Value="@MetodoPago.Tarjeta" />
+                            <RadzenSelectBarItem Text="Transferencia" Value="@MetodoPago.Transferencia" />
+                            <RadzenSelectBarItem Text="Otro" Value="@MetodoPago.Otro" />
+                        </Items>
+                    </RadzenSelectBar>
                 </div>
             }
 
             @if (!string.IsNullOrEmpty(mensajeError))
             {
-                <p style="font-size:0.75rem; color:#ba1a1a; margin:0 0 0.5rem;">@mensajeError</p>
+                <p class="msg-error" style="margin-top:var(--space-2);">@mensajeError</p>
             }
             @if (!string.IsNullOrEmpty(mensajeExito))
             {
-                <p style="font-size:0.75rem; color:#006d3b; margin:0 0 0.5rem; font-weight:600;">@mensajeExito</p>
+                <p class="msg-ok" style="margin-top:var(--space-2);">@mensajeExito</p>
             }
 
-            <button @onclick="ProcesarOrdenAsync" disabled="@procesando"
-                    style="width:100%; padding:0.875rem 0; background:linear-gradient(to right,#004d5e,#13677b); color:#fff; border:none; border-radius:0.625rem; font-weight:700; font-size:0.9375rem; cursor:@(procesando ? "wait" : "pointer"); display:flex; align-items:center; justify-content:center; gap:0.625rem; box-shadow:0 8px 16px -3px rgba(0,77,94,.25); opacity:@(procesando ? "0.6" : "1");">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                @(procesando ? "PROCESANDO..." : (tipoOrden == "encargo" ? "REGISTRAR ENCARGO" : "PROCESAR VENTA"))
+            <button class="process-btn" @onclick="ProcesarOrdenAsync" disabled="@procesando">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                @(procesando ? "PROCESANDO..." : modoEdicion ? "GUARDAR CAMBIOS" : (tipoOrden == "encargo" ? "REGISTRAR ENCARGO" : "PROCESAR VENTA"))
             </button>
         </div>
     </div>
 </div>
 
+@* ─── Modal Factura / Recibo (componente compartido) ─── *@
+    <FacturaModal Visible="@mostrarFactura" Orden="@facturaOrden" ClienteOverride="@facturaCliente" Empresa="@facturaEmpresa" Sede="@facturaSede" TicketAnchoMm="@(facturaEmpresa?.TicketAnchoMm ?? 80)" OnClose="CerrarFactura" OnPrint="ImprimirFactura" OnPdf="ExportarFacturaPdf" />
 
-@code {
-    private List<Producto> productosOriginal = new();
-    private List<Producto> productosFiltrados = new();
-    private List<Cliente> clientes = new();
-    private List<CategoriaProducto> categorias = new();
-    private List<ItemCarrito> carrito = new();
+@* ─── Modal Variant Picker ─── *@
+<SelectorVariante Visible="mostrarVariante"
+                  Producto="productoVariante"
+                  VariantesDisponibles="variantesDisponibles"
+                  OnConfirmar="OnVarianteConfirmada"
+                  OnCancelar="CerrarVariante" />
 
-    private bool cargando = true;
-    private bool procesando = false;
-    private bool panelAbierto = false;
-    private string terminoBusqueda = "";
-    private int categoriaFiltroId = 0;
-    private int clienteSeleccionadoId = 0;
-    private string metodoPago = "efectivo";
-    private string tipoOrden = "venta";
-    private DateTime? fechaCompromiso = DateTime.Today.AddDays(7);
-    private decimal anticipo = 0;
-    private string mensajeError = "";
-    private string mensajeExito = "";
-    private string numeroOrdenPreview = "OT-NUEVA";
+@* ─── Modal Cliente Rápido ─── *@
+<FormModal Abierto="mostrarFormClienteRapido" Titulo="Nuevo cliente rápido" OnCerrar="CerrarFormClienteRapido" AnchoMax="720">
+    <ChildContent>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3);">
+            <div style="grid-column:1/-1;">
+                <label class="field-label">Tipo de cliente</label>
+                <RadzenSelectBar TValue="string" @bind-Value="nuevoClienteTipo" Style="width:100%;">
+                    <Items>
+                        <RadzenSelectBarItem Text="Individual" Value='"individual"' />
+                        <RadzenSelectBarItem Text="Empresa" Value='"empresa"' />
+                    </Items>
+                </RadzenSelectBar>
+            </div>
 
-    // Quick-add cliente
-    private bool mostrarFormClienteRapido = false;
-    private string nuevoClienteNombre = "";
-    private string nuevoClienteApellido = "";
-    private string nuevoClienteTelefono = "";
-    private string errorClienteRapido = "";
+            <div>
+                <label class="field-label" for="qc-nombre">Primer nombre *</label>
+                <RadzenTextBox @bind-Value="nuevoClienteNombre" Name="qc-nombre" Placeholder="Juan" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-nombre2">Segundo nombre</label>
+                <RadzenTextBox @bind-Value="nuevoClienteSegundoNombre" Name="qc-nombre2" Placeholder="Carlos" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-apellido">Primer apellido *</label>
+                <RadzenTextBox @bind-Value="nuevoClienteApellido" Name="qc-apellido" Placeholder="Pérez" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-apellido2">Segundo apellido</label>
+                <RadzenTextBox @bind-Value="nuevoClienteSegundoApellido" Name="qc-apellido2" Placeholder="Gómez" Style="width:100%; height:var(--height-input);" />
+            </div>
 
-    private decimal Subtotal => carrito.Sum(i => i.Producto.PrecioBase * i.Cantidad);
-    private decimal Iva => Math.Round(Subtotal * 0.12m, 2);
-    private decimal Total => Subtotal + Iva;
-    private decimal SaldoFinal => tipoOrden == "encargo" ? Total - anticipo : Total;
+            <div>
+                <label class="field-label" for="qc-tipo-id">Tipo de documento</label>
+                <RadzenDropDown TValue="string" @bind-Value="nuevoClienteTipoIdentificacion"
+                                Data="@TiposIdentificacion" Name="qc-tipo-id"
+                                Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-num-id">Número de identificación (RUI)</label>
+                <RadzenTextBox @bind-Value="nuevoClienteNumeroIdentificacion" Name="qc-num-id" Placeholder="Ej: 1234567890" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-fiscal">Identificación fiscal (NIT)</label>
+                <RadzenTextBox @bind-Value="nuevoClienteIdentificacionFiscal" Name="qc-fiscal" Placeholder="Opcional" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-correo">Correo</label>
+                <RadzenTextBox @bind-Value="nuevoClienteCorreo" Name="qc-correo" Placeholder="correo@empresa.com" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="qc-telefono">Teléfono *</label>
+                <RadzenTextBox @bind-Value="nuevoClienteTelefono" Name="qc-telefono" Placeholder="3001234567" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div style="grid-column:1/-1;">
+                <label class="field-label" for="qc-comercial">Nombre comercial</label>
+                <RadzenTextBox @bind-Value="nuevoClienteNombreComercial" Name="qc-comercial" Placeholder="Mi Empresa S.A." Style="width:100%; height:var(--height-input);" />
+            </div>
+        </div>
 
-    protected override async Task OnInitializedAsync()
-    {
-        productosOriginal = await ProductoService.ObtenerActivosAsync();
-        productosFiltrados = productosOriginal;
-        clientes = await ClienteService.ObtenerActivosAsync();
-        categorias = await CategoriaService.ObtenerTodasAsync();
-        cargando = false;
-    }
-
-    private void CambiarTipo(string nuevo)
-    {
-        tipoOrden = nuevo;
-        mensajeError = "";
-        mensajeExito = "";
-    }
-
-    private void AplicarFiltros()
-    {
-        IEnumerable<Producto> q = productosOriginal;
-        if (categoriaFiltroId > 0)
-            q = q.Where(p => p.CategoriaId == categoriaFiltroId);
-        if (!string.IsNullOrWhiteSpace(terminoBusqueda))
+        @if (!string.IsNullOrEmpty(errorClienteRapido))
         {
-            var t = terminoBusqueda.Trim().ToLower();
-            q = q.Where(p => p.Nombre.ToLower().Contains(t)
-                          || (p.CodigoSku != null && p.CodigoSku.ToLower().Contains(t)));
+            <p class="msg-error" style="margin-top:var(--space-3);">@errorClienteRapido</p>
         }
-        productosFiltrados = q.ToList();
-    }
+    </ChildContent>
+    <Footer>
+        <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarFormClienteRapido" Disabled="@guardandoClienteRapido" />
+        <RadzenButton Text="@(guardandoClienteRapido ? "Guardando..." : "Guardar cliente")" Click="GuardarClienteRapidoAsync" Disabled="@guardandoClienteRapido" />
+    </Footer>
+</FormModal>
 
-    private void AgregarAlCarrito(Producto p)
-    {
-        var existente = carrito.FirstOrDefault(i => i.Producto.Id == p.Id);
-        if (existente is not null)
-            existente.Cantidad++;
-        else
-            carrito.Add(new ItemCarrito { Producto = p, Cantidad = 1 });
-        mensajeError = "";
-        mensajeExito = "";
-    }
+@* ─── Modal Constructor de Prenda Personalizada ─── *@
+@if (mostrarConstructor)
+{
+    <div class="cnstr-overlay" @onclick="CerrarConstructor">
+        <div class="cnstr-modal" @onclick:stopPropagation="true">
 
-    private void AumentarCantidad(ItemCarrito item) => item.Cantidad++;
+            <div class="cnstr-hdr">
+                <h2>Servicio de bordado personalizado</h2>
+                <button @onclick="CerrarConstructor" style="background:none; border:none; cursor:pointer; color:var(--color-text-tertiary); font-size:1.25rem; padding:4px; line-height:1;">✕</button>
+            </div>
 
-    private void DisminuirCantidad(ItemCarrito item)
-    {
-        if (item.Cantidad > 1) item.Cantidad--;
-        else carrito.Remove(item);
-    }
+            <div class="cnstr-body">
+                @* ── Izquierda: formulario ── *@
+                <div class="cnstr-left">
 
-    private void RemoverDelCarrito(ItemCarrito item) => carrito.Remove(item);
+                    <div>
+                        <span class="cnstr-sec-lbl">Tipo de prenda</span>
+                        <div class="cnstr-tipo-row">
+                            <button class="cnstr-tipo-btn @(constructorTipoPrenda == "camisa" ? "active" : "")" @onclick='() => CambiarTipoPrenda("camisa")'>Camisa</button>
+                            <button class="cnstr-tipo-btn @(constructorTipoPrenda == "pantalon" ? "active" : "")" @onclick='() => CambiarTipoPrenda("pantalon")'>Pantalón</button>
+                            <button class="cnstr-tipo-btn @(constructorTipoPrenda == "gorra" ? "active" : "")" @onclick='() => CambiarTipoPrenda("gorra")'>Gorra</button>
+                        </div>
+                    </div>
 
-    private async Task ProcesarOrdenAsync()
-    {
-        mensajeError = "";
-        mensajeExito = "";
+                    <div>
+                        <span class="cnstr-sec-lbl">Color de prenda</span>
+                        <div class="cnstr-swatches">
+                            @foreach (var (nombre, hex) in ColoresPrenda)
+                            {
+                                <button class="cnstr-swatch @(constructorColorHex == hex ? "active" : "")"
+                                        style="background:@hex;"
+                                        title="@nombre"
+                                        @onclick="() => SeleccionarColor(nombre, hex)"></button>
+                            }
+                        </div>
+                    </div>
 
-        if (!carrito.Any())
-        {
-            mensajeError = "El carrito está vacío.";
-            return;
-        }
-        if (tipoOrden == "encargo" && clienteSeleccionadoId == 0)
-        {
-            mensajeError = "El encargo requiere seleccionar un cliente.";
-            return;
-        }
+                    <div>
+                        <span class="cnstr-sec-lbl">Cantidad de bordados</span>
+                        <RadzenNumeric TValue="int" Value="@constructorCantBordados"
+                                       ValueChanged="@((int v) => OnCantBordadosChanged(v))"
+                                       Min="1" Max="6" Step="1"
+                                       Style="width:120px; height:var(--height-input);" />
+                    </div>
 
-        procesando = true;
-        try
-        {
-            var orden = new OrdenTrabajo
-            {
-                ClienteId = clienteSeleccionadoId == 0 ? null : clienteSeleccionadoId,
-                UsuarioId = GlobalState.UsuarioActual?.Id ?? 0,
-                TipoOrden = tipoOrden,
-                Estado = tipoOrden == "encargo" ? "pendiente" : "completado",
-                Prioridad = "normal",
-                MetodoPago = tipoOrden == "venta" ? metodoPago : null,
-                SubtotalMonto = Subtotal,
-                DescuentoMonto = 0,
-                AnticipoPagado = tipoOrden == "encargo" ? anticipo : Total,
-                TotalMonto = Total,
-                FechaCompromisoEntrega = tipoOrden == "encargo" ? fechaCompromiso : null,
-                FechaEntrega = tipoOrden == "venta" ? DateTime.UtcNow : null,
-                Descripcion = $"{(tipoOrden == "encargo" ? "Encargo" : "Venta")} con {carrito.Sum(i => i.Cantidad)} producto(s)",
-                ItemsOrdenTrabajo = carrito.Select(i => new ItemOrdenTrabajo
-                {
-                    Descripcion = i.Producto.Nombre,
-                    Cantidad = i.Cantidad,
-                    PrecioUnitario = i.Producto.PrecioBase,
-                    DescuentoMonto = 0,
-                    SubtotalMonto = i.Producto.PrecioBase * i.Cantidad,
-                    Estado = tipoOrden == "encargo" ? "pendiente" : "entregado",
-                    Color = tipoOrden == "encargo" ? i.Color : null,
-                    UrlImagenBordado = tipoOrden == "encargo" ? i.UrlImagenBordado : null,
-                    Observaciones = tipoOrden == "encargo" ? i.Observaciones : null
-                }).ToList()
-            };
+                    <div>
+                        <label class="field-label" for="cnstr-precio">Precio del servicio de bordado *</label>
+                        <RadzenNumeric TValue="decimal" @bind-Value="constructorPrecio" Name="cnstr-precio"
+                                       Min="0" Step="1000" Placeholder="Ej: 25000"
+                                       Style="width:100%; height:var(--height-input);" />
+                    </div>
 
-            var creada = await OrdenTrabajoService.CrearAsync(orden);
-            mensajeExito = $"{(tipoOrden == "encargo" ? "Encargo" : "Venta")} {creada.Numero} registrado correctamente.";
-            numeroOrdenPreview = creada.Numero;
-            carrito.Clear();
-            clienteSeleccionadoId = 0;
-            anticipo = 0;
-        }
-        catch (Exception ex)
-        {
-            mensajeError = $"Error: {ex.Message}";
-        }
-        finally
-        {
-            procesando = false;
-        }
-    }
+                    @foreach (var slot in constructorBordados)
+                    {
+                        <div class="cnstr-slot">
+                            <p class="cnstr-slot-hdr">Bordado #@slot.Numero</p>
+                            <div>
+                                <label class="field-label">Posición</label>
+                                <RadzenDropDown TValue="string"
+                                               @bind-Value="slot.Posicion"
+                                               Data="@PosicionesActuales"
+                                               Placeholder="Seleccionar posición..."
+                                               Style="width:100%; height:var(--height-input);" />
+                            </div>
+                            <div>
+                                <label class="field-label">Imagen del diseño</label>
+                                <InputFile OnChange="@((e) => OnBordadoImageChange(e, slot))" accept="image/*"
+                                           style="width:100%; font-size:var(--font-size-xs); color:var(--color-text-secondary);" />
+                                @if (!string.IsNullOrEmpty(slot.Base64))
+                                {
+                                    <img src="@slot.Base64" alt="diseño @slot.Numero" class="cnstr-img-prev" />
+                                }
+                            </div>
+                            <div>
+                                <label class="field-label">Observaciones</label>
+                                <RadzenTextBox @bind-Value="slot.Observaciones" Placeholder="Ej: solo contorno, hilo blanco..."
+                                               Style="width:100%; height:var(--height-input);" />
+                            </div>
+                        </div>
+                    }
 
-    private void AbrirFormClienteRapido()
-    {
-        mostrarFormClienteRapido = true;
-        nuevoClienteNombre = "";
-        nuevoClienteApellido = "";
-        nuevoClienteTelefono = "";
-        errorClienteRapido = "";
-    }
+                    <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); margin:0;">
+                        El cliente se selecciona en el panel de resumen de compra a la derecha.
+                    </p>
 
-    private async Task GuardarClienteRapidoAsync()
-    {
-        errorClienteRapido = "";
-        if (string.IsNullOrWhiteSpace(nuevoClienteNombre) || string.IsNullOrWhiteSpace(nuevoClienteApellido) || string.IsNullOrWhiteSpace(nuevoClienteTelefono))
-        {
-            errorClienteRapido = "Nombre, apellido y teléfono son obligatorios.";
-            return;
-        }
-        try
-        {
-            var nuevo = new Cliente
-            {
-                PrimerNombre = nuevoClienteNombre.Trim(),
-                PrimerApellido = nuevoClienteApellido.Trim(),
-                Telefono = nuevoClienteTelefono.Trim(),
-                Correo = "",
-                TipoCliente = "individual",
-                Estado = "activo"
-            };
-            var creado = await ClienteService.CrearAsync(nuevo);
-            clientes = await ClienteService.ObtenerTodosAsync();
-            clienteSeleccionadoId = creado.Id;
-            mostrarFormClienteRapido = false;
-        }
-        catch (Exception ex)
-        {
-            errorClienteRapido = "No se pudo guardar: " + ex.Message;
-        }
-    }
+                    @if (!string.IsNullOrEmpty(constructorError))
+                    {
+                        <p class="msg-error">@constructorError</p>
+                    }
+                </div>
 
-    private class ItemCarrito
-    {
-        public Producto Producto { get; set; } = null!;
-        public int Cantidad { get; set; }
-        public string? Color { get; set; }
-        public string? UrlImagenBordado { get; set; }
-        public string? Observaciones { get; set; }
-    }
+                @* ── Derecha: preview SVG ── *@
+                <div class="cnstr-right">
+                    @{
+                        var borderClr = "#888888";
+                        var posSelec = constructorBordados.Where(b => !string.IsNullOrWhiteSpace(b.Posicion)).ToList();
+                        string[] markerColors = { "#3B82F6", "#EF4444", "#22C55E", "#F59E0B", "#8B5CF6", "#EC4899" };
+                        var tipoPrendaLabel = constructorTipoPrenda switch { "pantalon" => "Pantalón", "gorra" => "Gorra", _ => "Camisa" };
+                    }
+                    <span class="cnstr-preview-lbl">Vista previa — @tipoPrendaLabel</span>
+
+                    @if (constructorTipoPrenda == "camisa")
+                    {
+                        var posCamisa = new Dictionary<string, (double cx, double cy)>
+                        {
+                            ["Pecho izquierdo"] = (115, 83),
+                            ["Pecho derecho"]   = (83, 83),
+                            ["Manga izquierda"] = (28, 73),
+                            ["Manga derecha"]   = (172, 73),
+                            ["Cuello"]          = (100, 50),
+                            ["Espalda"]         = (100, 155)
+                        };
+                        <svg viewBox="0 0 200 215" xmlns="http://www.w3.org/2000/svg" class="cnstr-prenda-svg">
+                            <!-- Manga izquierda -->
+                            <polygon points="5,98 32,50 62,42 62,108 35,108" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5" stroke-linejoin="round"/>
+                            <!-- Manga derecha -->
+                            <polygon points="195,98 168,50 138,42 138,108 165,108" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5" stroke-linejoin="round"/>
+                            <!-- Cuerpo principal -->
+                            <rect x="62" y="42" width="76" height="168" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Tira de hombros -->
+                            <line x1="62" y1="42" x2="62" y2="108" stroke="@borderClr" stroke-width="1" stroke-dasharray="4,3" opacity="0.55"/>
+                            <line x1="138" y1="42" x2="138" y2="108" stroke="@borderClr" stroke-width="1" stroke-dasharray="4,3" opacity="0.55"/>
+                            <!-- Cuello / escote -->
+                            <path d="M82,42 C88,60 112,60 118,42" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Solapa central (línea de botones) -->
+                            <line x1="100" y1="55" x2="100" y2="210" stroke="@borderClr" stroke-width="0.8" stroke-dasharray="5,4" opacity="0.4"/>
+                            <!-- Dobladillo inferior -->
+                            <line x1="62" y1="204" x2="138" y2="204" stroke="@borderClr" stroke-width="1" opacity="0.4"/>
+                            <!-- Bolsillo izquierdo (sugerencia) -->
+                            <rect x="68" y="90" width="22" height="18" rx="2" fill="none" stroke="@borderClr" stroke-width="0.9" opacity="0.45"/>
+                            @RenderSvgMarkers(posSelec, posCamisa, markerColors)
+                        </svg>
+                    }
+                    else if (constructorTipoPrenda == "pantalon")
+                    {
+                        var posPant = new Dictionary<string, (double cx, double cy)>
+                        {
+                            ["Pierna izquierda"]   = (54, 130),
+                            ["Pierna derecha"]     = (126, 130),
+                            ["Bolsillo izquierdo"] = (48, 62),
+                            ["Bolsillo derecho"]   = (132, 62)
+                        };
+                        <svg viewBox="0 0 180 225" xmlns="http://www.w3.org/2000/svg" class="cnstr-prenda-svg">
+                            <!-- Cinturilla -->
+                            <rect x="28" y="12" width="124" height="22" rx="3" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Trabillas del cinturón -->
+                            <rect x="50" y="9" width="8" height="10" rx="1.5" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1"/>
+                            <rect x="86" y="9" width="8" height="10" rx="1.5" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1"/>
+                            <rect x="122" y="9" width="8" height="10" rx="1.5" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1"/>
+                            <!-- Pierna izquierda -->
+                            <path d="M28,34 L90,34 L78,220 L16,220 Z" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5" stroke-linejoin="round"/>
+                            <!-- Pierna derecha -->
+                            <path d="M90,34 L152,34 L164,220 L102,220 Z" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5" stroke-linejoin="round"/>
+                            <!-- Costura central -->
+                            <line x1="90" y1="34" x2="90" y2="105" stroke="@borderClr" stroke-width="1" stroke-dasharray="4,3" opacity="0.55"/>
+                            <!-- Bolsillos delanteros -->
+                            <path d="M35,44 L72,44 L72,78 C72,80 35,80 35,78 Z" fill="none" stroke="@borderClr" stroke-width="0.9" opacity="0.45"/>
+                            <path d="M108,44 L145,44 L145,78 C145,80 108,80 108,78 Z" fill="none" stroke="@borderClr" stroke-width="0.9" opacity="0.45"/>
+                            <!-- Costura inferior perneras -->
+                            <line x1="28" y1="212" x2="78" y2="212" stroke="@borderClr" stroke-width="1" opacity="0.35"/>
+                            <line x1="102" y1="212" x2="164" y2="212" stroke="@borderClr" stroke-width="1" opacity="0.35"/>
+                            @RenderSvgMarkers(posSelec, posPant, markerColors)
+                        </svg>
+                    }
+                    else
+                    {
+                        var posGorra = new Dictionary<string, (double cx, double cy)>
+                        {
+                            ["Frontal"]           = (100, 60),
+                            ["Lateral izquierdo"] = (38, 68),
+                            ["Lateral derecho"]   = (162, 68),
+                            ["Visera"]            = (100, 110)
+                        };
+                        <svg viewBox="0 0 200 145" xmlns="http://www.w3.org/2000/svg" class="cnstr-prenda-svg">
+                            <!-- Copa de la gorra (cúpula frontal) -->
+                            <path d="M32,102 C32,32 168,32 168,102 Z" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Banda inferior (sudadera) -->
+                            <path d="M32,102 L168,102 L165,116 L35,116 Z" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Visera -->
+                            <path d="M32,102 C10,105 -6,122 30,122 L35,116 L35,102 Z" fill="@constructorColorHex" stroke="@borderClr" stroke-width="1.5"/>
+                            <!-- Borde de sudadera (detalle interior) -->
+                            <line x1="32" y1="102" x2="168" y2="102" stroke="@borderClr" stroke-width="1.8"/>
+                            <line x1="35" y1="111" x2="165" y2="111" stroke="@borderClr" stroke-width="0.8" opacity="0.4"/>
+                            <!-- Botón de corona -->
+                            <circle cx="100" cy="36" r="6" fill="@borderClr" opacity="0.7"/>
+                            <circle cx="100" cy="36" r="3" fill="@constructorColorHex"/>
+                            <!-- Líneas de panel (costura en 6 paneles) -->
+                            <line x1="62" y1="38" x2="62" y2="102" stroke="@borderClr" stroke-width="0.8" stroke-dasharray="4,3" opacity="0.45"/>
+                            <line x1="138" y1="38" x2="138" y2="102" stroke="@borderClr" stroke-width="0.8" stroke-dasharray="4,3" opacity="0.45"/>
+                            <!-- Ojales de ventilación -->
+                            <circle cx="46" cy="70" r="3" fill="none" stroke="@borderClr" stroke-width="1" opacity="0.5"/>
+                            <circle cx="154" cy="70" r="3" fill="none" stroke="@borderClr" stroke-width="1" opacity="0.5"/>
+                            @RenderSvgMarkers(posSelec, posGorra, markerColors)
+                        </svg>
+                    }
+
+                    @if (posSelec.Any())
+                    {
+                        <div class="cnstr-zone-legend">
+                            @foreach (var b in posSelec)
+                            {
+                                var mc2 = markerColors[posSelec.IndexOf(b) % markerColors.Length];
+                                <div class="cnstr-zone-row">
+                                    <span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:@mc2; flex-shrink:0;"></span>
+                                    <span>Bordado @b.Numero — @b.Posicion</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p style="font-size:var(--font-size-xs); color:var(--color-text-tertiary); text-align:center; margin-top:var(--space-4);">Selecciona la posición de cada bordado para ver su ubicación en la prenda.</p>
+                    }
+                </div>
+            </div>
+
+            <div class="cnstr-footer">
+                <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarConstructor" />
+                <RadzenButton Text="Agregar al carrito" ButtonStyle="ButtonStyle.Primary" Click="AgregarConstructorAlCarrito" />
+            </div>
+        </div>
+    </div>
 }
+
+</AuthGuard>
+

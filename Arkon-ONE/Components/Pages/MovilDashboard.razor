@@ -1,0 +1,253 @@
+@page "/movil"
+@using LogicaNegocio.DTOs
+@using System.Globalization
+@inject IReporteService ReporteService
+@inject GlobalState GlobalState
+@inject NavigationManager Nav
+
+<AuthGuard Seccion="metricas">
+<div class="rep-body">
+    <div class="rep-inner">
+
+        <!-- Cabecera -->
+        <div class="rep-header">
+            <div>
+                <p class="rep-bc">Análisis / Reportes</p>
+                <h1 class="rep-h1">Reportes Diarios</h1>
+                @if (detalleActivo is null)
+                {
+                    <p class="rep-sub">@(cargando ? "Cargando..." : $"{fechas.Count} reporte(s) en los últimos 30 días")</p>
+                }
+            </div>
+            @if (detalleActivo is null)
+            {
+                <button class="rep-refresh-btn @(cargando ? "rep-spinning" : "")" @onclick="CargarAsync" disabled="@cargando">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                        <path d="M21 3v5h-5"/>
+                        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                        <path d="M8 16H3v5"/>
+                    </svg>
+                    Actualizar
+                </button>
+            }
+        </div>
+        }
+
+        <!-- Vista lista -->
+        @if (detalleActivo is null)
+        {
+            @if (cargando)
+            {
+                <EmptyState Mensaje="Cargando reportes..." />
+            }
+            else if (!fechas.Any())
+            {
+                <div class="rep-card">
+                    <div class="rep-empty">
+                        <div class="rep-empty-icon">📋</div>
+                        <p>No hay cierres de caja registrados en los últimos 30 días.</p>
+                        <p style="margin:4px 0 0; font-size:var(--font-size-xs);">Los reportes se generan al cerrar la caja diaria.</p>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="rep-card">
+                    <table class="rep-table">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Empresa</th>
+                                <th>Total diario</th>
+                                <th>Órdenes</th>
+                                <th>Efectivo</th>
+                                <th>Tarjeta / Otros</th>
+                                <th>Cerrado por</th>
+                                <th>Hora cierre</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var fecha in fechas)
+                            {
+                                var r = reportesCache.GetValueOrDefault(fecha);
+                                <tr @onclick="() => AbrirDetalleAsync(fecha)">
+                                    <td class="rep-td-fecha">
+                                        @fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)
+                                        <p class="rep-td-meta">@fecha.ToString("dddd", new CultureInfo("es-CO"))</p>
+                                    </td>
+                                    <td>@(r?.NombreEmpresa ?? "—")</td>
+                                    <td class="rep-td-total">
+                                        @(r is null ? "—" : Moneda.MontoSinDecimales(r.TotalDiario))
+                                    </td>
+                                    <td>
+                                        @if (r is not null)
+                                        {
+                                            <span class="rep-badge rep-badge-ok">@r.CantidadOrdenes órdenes</span>
+                                        }
+                                        else { <span>—</span> }
+                                    </td>
+                                    <td>@(r is null ? "—" : Moneda.MontoSinDecimales(r.TotalEfectivo))</td>
+                                    <td>@(r is null ? "—" : Moneda.MontoSinDecimales(r.TotalTarjeta + r.TotalOtros))</td>
+                                    <td>@(r?.CerradoPor ?? "—")</td>
+                                    <td>@(r?.HoraCierre ?? "—")</td>
+                                    <td class="rep-chevron">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M9 18l6-6-6-6"/>
+                                        </svg>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+
+        <!-- Vista detalle -->
+        @if (detalleActivo is not null)
+        {
+            <div class="rep-det-header">
+                <button class="rep-back-btn" @onclick="Volver">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 18l-6-6 6-6"/>
+                    </svg>
+                    Volver
+                </button>
+                <div>
+                    <p class="rep-det-title">@FechaDetalle(detalleActivo.Fecha)</p>
+                    <p class="rep-det-sub">@detalleActivo.NombreEmpresa — Cierre a las @detalleActivo.HoraCierre por @detalleActivo.CerradoPor</p>
+                </div>
+            </div>
+
+            @if (cargandoDetalle)
+            {
+                <EmptyState Mensaje="Cargando detalle..." />
+            }
+            else
+            {
+                <!-- KPIs -->
+                <div class="rep-kpi-grid">
+                    <div class="rep-kpi">
+                        <p class="rep-kpi-lbl">Total diario</p>
+                        <p class="rep-kpi-val">@Moneda.MontoSinDecimales(detalleActivo.TotalDiario)</p>
+                    </div>
+                    <div class="rep-kpi">
+                        <p class="rep-kpi-lbl">Órdenes</p>
+                        <p class="rep-kpi-val rep-kpi-neutral">@detalleActivo.CantidadOrdenes</p>
+                    </div>
+                    <div class="rep-kpi">
+                        <p class="rep-kpi-lbl">Efectivo</p>
+                        <p class="rep-kpi-val rep-kpi-val-sm">@Moneda.MontoSinDecimales(detalleActivo.TotalEfectivo)</p>
+                    </div>
+                    <div class="rep-kpi">
+                        <p class="rep-kpi-lbl">Tarjeta</p>
+                        <p class="rep-kpi-val rep-kpi-val-sm">@Moneda.MontoSinDecimales(detalleActivo.TotalTarjeta)</p>
+                    </div>
+                    <div class="rep-kpi">
+                        <p class="rep-kpi-lbl">Otros</p>
+                        <p class="rep-kpi-val rep-kpi-val-sm rep-kpi-neutral">@Moneda.MontoSinDecimales(detalleActivo.TotalOtros)</p>
+                    </div>
+                    <div class="rep-kpi">
+                        <p class="rep-kpi-lbl">Saldo apertura</p>
+                        <p class="rep-kpi-val rep-kpi-val-sm rep-kpi-neutral">@Moneda.MontoSinDecimales(detalleActivo.SaldoApertura)</p>
+                    </div>
+                    <div class="rep-kpi">
+                        <p class="rep-kpi-lbl">Esperado en caja</p>
+                        <p class="rep-kpi-val rep-kpi-val-sm rep-kpi-neutral">@Moneda.MontoSinDecimales(detalleActivo.DineroEsperadoEnCaja)</p>
+                    </div>
+                    <div class="rep-kpi">
+                        <p class="rep-kpi-lbl">No efectivo esperado</p>
+                        <p class="rep-kpi-val rep-kpi-val-sm rep-kpi-neutral">@Moneda.MontoSinDecimales(detalleActivo.DineroEsperadoNoEfectivo)</p>
+                    </div>
+                </div>
+
+                <!-- Desglose por método -->
+                @if (detalleActivo.Desglose.Any())
+                {
+                    <div class="rep-section">
+                        <p class="rep-section-title">Desglose por método de pago</p>
+                        @{
+                            var maxDesglose = detalleActivo.Desglose.Values.Max();
+                            if (maxDesglose == 0) maxDesglose = 1;
+                        }
+                        @foreach (var (metodo, monto) in detalleActivo.Desglose.OrderByDescending(d => d.Value))
+                        {
+                            var pct = (double)monto / (double)maxDesglose * 100;
+                            <div class="rep-desglose-row">
+                                <span class="rep-desglose-lbl">@metodo</span>
+                                <div class="rep-desglose-bar-track">
+                                    <div class="rep-desglose-bar-fill" style="width:@pct.ToString("F0", CultureInfo.InvariantCulture)%"></div>
+                                </div>
+                                <span class="rep-desglose-val">@Moneda.MontoSinDecimales(monto)</span>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <!-- Productos vendidos -->
+                @if (detalleActivo.ProductosVendidos.Any())
+                {
+                    <div class="rep-section">
+                        <p class="rep-section-title">Productos vendidos — @detalleActivo.ProductosVendidos.Count item(s)</p>
+                        <table class="rep-prod-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Producto</th>
+                                    <th>Variante</th>
+                                    <th style="text-align:center;">Cant.</th>
+                                    <th style="text-align:right;">Total vendido</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var (prod, idx) in detalleActivo.ProductosVendidos.OrderByDescending(p => p.TotalVendido).Select((p, i) => (p, i + 1)))
+                                {
+                                    <tr>
+                                        <td><div class="rep-prod-rank">@idx</div></td>
+                                        <td style="font-weight:600;">@prod.Nombre</td>
+                                        <td style="color:var(--color-text-secondary); font-size:var(--font-size-xs);">@(string.IsNullOrEmpty(prod.Variante) ? "—" : prod.Variante)</td>
+                                        <td style="text-align:center; font-weight:700;">@prod.CantidadTotal</td>
+                                        <td style="text-align:right; font-weight:800; color:var(--color-primary);">@Moneda.MontoSinDecimales(prod.TotalVendido)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                <!-- Incidentes -->
+                @if (detalleActivo.Incidentes.Any())
+                {
+                    <div class="rep-section">
+                        <p class="rep-section-title">Incidentes (@detalleActivo.Incidentes.Count)</p>
+                        @foreach (var inc in detalleActivo.Incidentes)
+                        {
+                            <div class="rep-incidente">
+                                <span class="rep-inc-tipo">@inc.Tipo.Replace("_", " ")</span>
+                                <span class="rep-inc-desc">@inc.Descripcion</span>
+                                @if (inc.MontoAfectado != 0)
+                                {
+                                    <span class="rep-inc-monto">@Moneda.MontoSinDecimales(inc.MontoAfectado)</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+
+                <!-- Observaciones -->
+                @if (!string.IsNullOrWhiteSpace(detalleActivo.Observaciones))
+                {
+                    <div class="rep-section">
+                        <p class="rep-section-title">Observaciones</p>
+                        <p class="rep-obs">@detalleActivo.Observaciones</p>
+                    </div>
+                }
+            }
+        }
+
+    </div>
+</div>
+
+</AuthGuard>

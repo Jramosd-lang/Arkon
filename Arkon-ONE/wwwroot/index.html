@@ -1,25 +1,47 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Arkon-ONE</title>
     <base href="/" />
+
+    <!-- Apply saved theme before any CSS to prevent flash of wrong theme -->
+    <script>(function(){var t=localStorage.getItem('arkon-theme')||'light';document.documentElement.setAttribute('data-theme',t)})();</script>
+
+    <!-- Stylesheets -->
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="_content/Radzen.Blazor/css/material.css">
+    <link rel="stylesheet" href="design-tokens.css" />
     <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="css/pages/configuracion.css" />
+    <link rel="stylesheet" href="css/pages/pedidos.css" />
+    <link rel="stylesheet" href="css/pages/cotizaciones.css" />
+    <link rel="stylesheet" href="css/pages/compras.css" />
+    <link rel="stylesheet" href="css/pages/inventario.css" />
+    <link rel="stylesheet" href="css/pages/home.css" />
+    <link rel="stylesheet" href="css/pages/metricas.css" />
+    <link rel="stylesheet" href="css/pages/ventas.css" />
+    <link rel="stylesheet" href="css/pages/caja.css" />
+    <link rel="stylesheet" href="css/pages/clientes.css" />
+    <link rel="stylesheet" href="css/pages/crear-producto.css" />
+    <link rel="stylesheet" href="css/pages/movil-dashboard.css" />
+    <link rel="stylesheet" href="css/pages/login.css" />
+    <link rel="stylesheet" href="css/pages/registro.css" />
+    <link rel="stylesheet" href="css/pages/pin-setup.css" />
+    <link rel="stylesheet" href="css/pages/sede-setup.css" />
     <link rel="stylesheet" href="Arkon-ONE.styles.css" />
     <link rel="icon" href="data:,">
 </head>
 
 <body>
-
     <div class="status-bar-safe-area"></div>
-
     <div id="app">Loading...</div>
 
     <script src="_framework/blazor.webview.js" autostart="false"></script>
+    <script src="_content/Radzen.Blazor/Radzen.Blazor.js"></script>
+    <script src="js/theme.js"></script>
     <script src="js/print.js"></script>
-
+    <script src="js/arkon-keys.js"></script>
 </body>
-
 </html>

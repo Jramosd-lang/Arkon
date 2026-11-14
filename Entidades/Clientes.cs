@@ -70,6 +70,38 @@ namespace Entidades
         [Column("fecha_afiliacion")]
         public DateTime FechaAfiliacion { get; set; }
 
+        // Ciclo de vida y retención de datos personales. No se elimina el cliente:
+        // se limita su uso operativo y se conserva el mínimo exigido por ley.
+        [Column("fecha_inactivacion")]
+        public DateTime? FechaInactivacion { get; set; }
+
+        [MaxLength(300)]
+        [Column("motivo_inactivacion")]
+        public string? MotivoInactivacion { get; set; }
+
+        [Column("inactivado_por_usuario_id")]
+        public int? InactivadoPorUsuarioId { get; set; }
+
+        [Column("fecha_ultima_operacion")]
+        public DateTime? FechaUltimaOperacion { get; set; }
+
+        [Column("fecha_revision_retencion")]
+        public DateTime? FechaRevisionRetencion { get; set; }
+
+        [Required]
+        [MaxLength(30)]
+        [Column("estado_tratamiento")]
+        public string EstadoTratamiento { get; set; } = "activo";
+
+        [Column("fecha_autorizacion_datos")]
+        public DateTime? FechaAutorizacionDatos { get; set; }
+
+        [Column("bloqueado_comercial")]
+        public bool BloqueadoComercial { get; set; }
+
+        [Column("fecha_solicitud_supresion")]
+        public DateTime? FechaSolicitudSupresion { get; set; }
+
         // 🔥 Relaciones
 
         public ICollection<OrdenTrabajo> OrdenesTrabajo { get; set; }

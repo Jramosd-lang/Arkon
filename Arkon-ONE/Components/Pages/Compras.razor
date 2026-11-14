@@ -1,0 +1,236 @@
+@page "/compras"
+@inject IGastoService GastoService
+@inject IServicioArchivos Archivos
+@inject ServicioNotificacion Notificacion
+@inject ServicioConfirmacion Confirmacion
+
+<AuthGuard Seccion="compras">
+<div class="cmp-body">
+<div class="cmp-inner">
+
+    <div class="cmp-header">
+        <div>
+            <p class="cmp-bc">ERP / Compras</p>
+            <h1 class="cmp-h1">Insumos y Gastos</h1>
+            <p class="cmp-sub">Registra las compras de insumos del negocio (hilos, entretela, telas...) y consulta tus gastos.</p>
+        </div>
+    </div>
+
+    @if (cargando)
+    {
+        <p style="color:var(--color-text-secondary);">Cargando...</p>
+    }
+    else
+    {
+        <!-- Registrar compra + reporte -->
+        <div style="margin-top:var(--space-6); display:grid; grid-template-columns:1fr 1.3fr; gap:var(--space-5);">
+            <div class="cmp-tbl-wrap" style="padding:var(--space-5); display:block;">
+                <h3 style="margin:0 0 var(--space-4); font-size:var(--font-size-lg); font-weight:800; color:var(--color-text);">Registrar compra de insumo</h3>
+
+                <label style="display:flex; align-items:center; gap:6px; font-size:var(--font-size-xs); font-weight:700; color:var(--color-text-secondary); cursor:pointer; margin-bottom:var(--space-3);">
+                    <input type="checkbox" @bind="creandoInsumo" style="width:1rem; height:1rem; accent-color:var(--color-primary); cursor:pointer;" />
+                    Insumo nuevo
+                </label>
+
+                @if (creandoInsumo)
+                {
+                    <div class="form-field">
+                        <label class="form-label" for="ins-nombre">Nombre del insumo *</label>
+                        <RadzenTextBox @bind-Value="nuevoInsumoNombre" Name="ins-nombre" Placeholder="Ej: Hilo poliéster" Style="width:100%; height:var(--height-input);" />
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label" for="ins-unidad">Unidad de compra</label>
+                        <RadzenDropDown TValue="string" @bind-Value="nuevoInsumoUnidad" Name="ins-unidad"
+                                        Data='@(new[]{"unidad","gramo","kilo","litro","metro","caja","paquete"})'
+                                        Style="width:100%; height:var(--height-input);" />
+                    </div>
+                }
+                else
+                {
+                    <div class="form-field">
+                        <label class="form-label" for="ins-sel">Insumo *</label>
+                        <RadzenDropDown TValue="int" @bind-Value="compraInsumoId" Name="ins-sel"
+                                        Data="@insumos" ValueProperty="Id" TextProperty="Nombre"
+                                        Placeholder="Seleccionar insumo..."
+                                        Style="width:100%; height:var(--height-input);" />
+                    </div>
+                }
+
+                <div class="form-grid-2">
+                    <div>
+                        <label class="form-label" for="ins-cant">Cantidad *</label>
+                        <RadzenNumeric TValue="decimal" @bind-Value="compraCantidad" Name="ins-cant"
+                                       Min="0.01m" Step="1" Style="width:100%; height:var(--height-input);" />
+                    </div>
+                    <div>
+                        <label class="form-label" for="ins-precio">Precio por unidad *</label>
+                        <RadzenNumeric TValue="decimal" @bind-Value="compraPrecioUnit" Name="ins-precio"
+                                       Min="0" Step="500" Style="width:100%; height:var(--height-input);" />
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--color-bg); border:1px solid var(--color-border); border-radius:var(--radius-sm); padding:var(--space-2) var(--space-3); margin-bottom:var(--space-3);">
+                    <span style="font-size:var(--font-size-sm); color:var(--color-text-secondary);">Total de la compra</span>
+                    <span style="font-weight:800; color:var(--color-primary);">@Moneda.Monto(TotalCompraForm)</span>
+                </div>
+
+                <div class="form-field">
+                    <label class="form-label" for="ins-obs">Observaciones</label>
+                    <RadzenTextBox @bind-Value="compraObs" Name="ins-obs" Placeholder="Ej: compra semanal de hilos..."
+                                   Style="width:100%; height:var(--height-input);" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(mensajeGastos))
+                {
+                    <p style="font-size:var(--font-size-sm); color:var(--color-danger-text); margin:0 0 var(--space-3);" role="alert">@mensajeGastos</p>
+                }
+
+                <RadzenButton Text="@(guardandoCompra ? "Guardando..." : "Registrar compra")"
+                              ButtonStyle="ButtonStyle.Primary" Click="RegistrarCompraAsync" Disabled="@guardandoCompra"
+                              Style="width:100%;" />
+            </div>
+
+            <div class="cmp-tbl-wrap" style="padding:var(--space-5); display:block;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:var(--space-2); margin-bottom:var(--space-4);">
+                    <div>
+                        <h3 style="margin:0 0 2px; font-size:var(--font-size-lg); font-weight:800; color:var(--color-text);">Gastos del periodo</h3>
+                        <p style="margin:0; font-size:var(--font-size-sm); color:var(--color-text-secondary);">@GastoRangoTexto — Total: <strong style="color:var(--color-danger-text);">@Moneda.Monto(gastoTotalPeriodo)</strong></p>
+                    </div>
+                    <div class="cmp-toolbar" style="padding:0; border:none; background:none;">
+                        <button class="cmp-tab @(gastoRango == "semana" ? "active" : "")" @onclick='() => CambiarGastoRango("semana")'>Semana</button>
+                        <button class="cmp-tab @(gastoRango == "mes" ? "active" : "")" @onclick='() => CambiarGastoRango("mes")'>Mes</button>
+                        <button class="cmp-tab @(gastoRango == "año" ? "active" : "")" @onclick='() => CambiarGastoRango("año")'>Año</button>
+                    </div>
+                </div>
+
+                @if (!gastoPorInsumo.Any())
+                {
+                    <p style="font-size:var(--font-size-sm); color:var(--color-text-tertiary); text-align:center; padding:var(--space-6) 0;">Sin gastos registrados en este periodo.</p>
+                }
+                else
+                {
+                    @foreach (var kv in gastoPorInsumo)
+                    {
+                        <div style="margin-bottom:var(--space-3);">
+                            <div style="display:flex; justify-content:space-between; font-size:var(--font-size-sm); margin-bottom:2px;">
+                                <span style="font-weight:700; color:var(--color-text);">@kv.Key</span>
+                                <span style="font-weight:700; color:var(--color-danger-text);">@Moneda.Monto(kv.Value)</span>
+                            </div>
+                            <div style="height:7px; background:var(--color-bg); border:1px solid var(--color-border); border-radius:999px; overflow:hidden;">
+                                <div style="height:100%; width:@PctGastoInsumo(kv.Value)%; background:var(--color-danger); border-radius:999px;"></div>
+                            </div>
+                        </div>
+                    }
+                    <RadzenButton Text="Exportar CSV" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                  Click="ExportarGastosCsvAsync" Style="margin-top:var(--space-2);" />
+                }
+            </div>
+        </div>
+
+        <!-- Historial de compras -->
+        <div class="cmp-tbl-wrap" style="margin-top:var(--space-5);">
+            <div class="cmp-toolbar" style="justify-content:space-between;">
+                <span style="font-weight:800; color:var(--color-text); font-size:var(--font-size-lg);">Historial de compras — @GastoRangoTexto</span>
+                <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">@comprasInsumos.Count registros</span>
+            </div>
+            <div style="overflow-x:auto;">
+                <table class="cmp-tbl">
+                    <thead>
+                        <tr>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Insumo</th>
+                            <th scope="col" style="text-align:right;">Cantidad</th>
+                            <th scope="col" style="text-align:right;">Precio unit.</th>
+                            <th scope="col" style="text-align:right;">Total</th>
+                            <th scope="col">Observaciones</th>
+                            <th scope="col" style="text-align:center;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!comprasInsumos.Any())
+                        {
+                            <tr><td colspan="7"><EmptyState Mensaje="No hay compras de insumos en este periodo." /></td></tr>
+                        }
+                        @foreach (var c in comprasInsumos)
+                        {
+                            <tr>
+                                <td style="color:var(--color-text-secondary); font-size:var(--font-size-xs);">@CsvExporter.FechaCorta(c.Fecha)</td>
+                                <td style="font-weight:700; color:var(--color-text);">@c.Insumo?.Nombre <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">(@c.Insumo?.Unidad)</span></td>
+                                <td style="text-align:right;">@c.Cantidad.ToString("0.##")</td>
+                                <td style="text-align:right;">@Moneda.Monto(c.PrecioUnitario)</td>
+                                <td style="text-align:right; font-weight:700; color:var(--color-danger-text);">@Moneda.Monto(c.Total)</td>
+                                <td style="color:var(--color-text-secondary); font-size:var(--font-size-xs);">@(string.IsNullOrEmpty(c.Observaciones) ? "—" : c.Observaciones)</td>
+                                <td style="text-align:center;">
+                                    <button class="cmp-btn-act" style="color:var(--color-danger); border-color:var(--color-danger);"
+                                            @onclick="() => EliminarCompraAsync(c)">Eliminar</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Insumos -->
+        <div class="cmp-tbl-wrap" style="margin-top:var(--space-5);">
+            <div class="cmp-toolbar" style="justify-content:space-between;">
+                <span style="font-weight:800; color:var(--color-text); font-size:var(--font-size-lg);">Insumos</span>
+                <span style="font-size:var(--font-size-xs); color:var(--color-text-secondary);">@insumos.Count activos</span>
+            </div>
+            <div style="overflow-x:auto;">
+                <table class="cmp-tbl">
+                    <thead>
+                        <tr>
+                            <th scope="col">Nombre</th>
+                            <th scope="col">Unidad</th>
+                            <th scope="col" style="text-align:center;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!insumos.Any())
+                        {
+                            <tr><td colspan="3"><EmptyState Mensaje="No hay insumos activos. Registra una compra marcando “Insumo nuevo”." /></td></tr>
+                        }
+                        @foreach (var i in insumos)
+                        {
+                            <tr>
+                                @if (editInsumoId == i.Id)
+                                {
+                                    <td>
+                                        <RadzenTextBox @bind-Value="editInsumoNombre" Style="width:100%; height:var(--height-input);" />
+                                    </td>
+                                    <td>
+                                        <RadzenDropDown TValue="string" @bind-Value="editInsumoUnidad"
+                                                        Data='@(new[]{"unidad","gramo","kilo","litro","metro","caja","paquete"})'
+                                                        Style="width:100%; height:var(--height-input);" />
+                                    </td>
+                                    <td style="text-align:center;">
+                                        <div style="display:inline-flex; gap:var(--space-1);">
+                                            <button class="cmp-btn-act cmp-btn-primary" @onclick="GuardarEditarInsumoAsync">Guardar</button>
+                                            <button class="cmp-btn-act" @onclick="() => editInsumoId = 0">Cancelar</button>
+                                        </div>
+                                    </td>
+                                }
+                                else
+                                {
+                                    <td style="font-weight:700; color:var(--color-text);">@i.Nombre</td>
+                                    <td style="color:var(--color-text-secondary);">@i.Unidad</td>
+                                    <td style="text-align:center;">
+                                        <div style="display:inline-flex; gap:var(--space-1);">
+                                            <button class="cmp-btn-act" @onclick="() => IniciarEditarInsumo(i)">Editar</button>
+                                            <button class="cmp-btn-act" style="color:var(--color-danger); border-color:var(--color-danger);"
+                                                    @onclick="() => DesactivarInsumoAsync(i)">Desactivar</button>
+                                        </div>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+</div>
+</div>
+
+</AuthGuard>

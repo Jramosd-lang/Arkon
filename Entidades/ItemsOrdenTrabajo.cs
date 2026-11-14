@@ -35,8 +35,15 @@ namespace Entidades
         [Column("producto_id")]
         public int? ProductoId { get; set; }
 
+        [Column("variante_producto_id")]
+        public int? VarianteProductoId { get; set; }
+
         [Column("orden_trabajo_id")]
         public int OrdenTrabajoId { get; set; }
+
+        [MaxLength(30)]
+        [Column("talla")]
+        public string? Talla { get; set; }
 
         [MaxLength(30)]
         [Column("color")]
@@ -49,6 +56,14 @@ namespace Entidades
         [MaxLength(500)]
         [Column("observaciones")]
         public string? Observaciones { get; set; }
+
+        /// <summary>
+        /// Cargo de servicio (bordado agregado a un producto): no descuenta stock
+        /// y su precio completo es margen. Lleva ProductoId del producto decorado
+        /// para atribuir la ganancia de bordados en los informes.
+        /// </summary>
+        [Column("es_servicio")]
+        public bool EsServicio { get; set; }
 
         // 🔥 Navegación
 

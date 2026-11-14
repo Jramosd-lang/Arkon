@@ -1,0 +1,167 @@
+@namespace Arkon_ONE.Components.Pages
+@inject IUsuarioService UsuarioService
+@inject IAutorizacionService AutorizacionService
+@inject Arkon_ONE.Services.ServicioValidacion Validacion
+
+@* ══════════════════════════════════════════════════════════
+   UsuarioFormModal — crear/editar usuario dentro del
+   FormModal reutilizable.
+   ══════════════════════════════════════════════════════════ *@
+
+<FormModal Abierto="Visible" Titulo="@TituloFormUsuario" OnCerrar="CancelarFormUsuario"
+           AnchoMax="620" PermitirCierre="@(!guardando)">
+    <ChildContent>
+        <div class="form-grid-2">
+            <div>
+                <label class="field-label" for="usr-nombre">Primer Nombre *</label>
+                <RadzenTextBox @bind-Value="nuevoUsuario.PrimerNombre" Name="usr-nombre" Placeholder="Ej: Juan" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="usr-apellido">Primer Apellido *</label>
+                <RadzenTextBox @bind-Value="nuevoUsuario.PrimerApellido" Name="usr-apellido" Placeholder="Ej: Pérez" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="usr-correo">Correo *</label>
+                <RadzenTextBox @bind-Value="nuevoUsuario.Correo" Name="usr-correo" Placeholder="correo@empresa.com" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="usr-telefono">Teléfono</label>
+                <RadzenTextBox @bind-Value="nuevoUsuario.Telefono" Name="usr-telefono" Placeholder="+57 300 000 0000" Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="usr-rol">Rol</label>
+                <RadzenDropDown TValue="int"
+                                @bind-Value="nuevoUsuario.RolId"
+                                Name="usr-rol"
+                                Data="@rolesOpciones"
+                                TextProperty="Nombre"
+                                ValueProperty="Id"
+                                Style="width:100%; height:var(--height-input);" />
+            </div>
+            <div>
+                <label class="field-label" for="usr-clave">Contraseña @HintPassword</label>
+                <RadzenPassword @bind-Value="contrasenaUsuario" Name="usr-clave" Placeholder="••••••••" Style="width:100%; height:var(--height-input);" />
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <p class="msg-error" role="alert">@mensajeError</p>
+        }
+    </ChildContent>
+    <Footer>
+        <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CancelarFormUsuario" Disabled="@guardando" />
+        <RadzenButton Text="@TextoBotonUsuario" Click="GuardarUsuarioAsync" Disabled="@guardando" />
+    </Footer>
+</FormModal>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public Usuario? UsuarioEditar { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<(bool EsEdicion, int UsuarioId)> OnSaved { get; set; }
+
+    private List<Entidades.Rol> rolesOpciones = new();
+    private Usuario nuevoUsuario = new() { Estado = Estado.Activo, RolId = 2, Telefono = "" };
+    private string contrasenaUsuario = "";
+    private string mensajeError = "";
+    private int editandoUsuarioId = 0;
+    private bool guardando = false;
+
+    private Usuario? _ultimaEditar;
+
+    private string TituloFormUsuario => editandoUsuarioId > 0 ? "Editar Usuario" : "Nuevo Usuario";
+    private string TextoBotonUsuario => guardando ? "Guardando…" : (editandoUsuarioId > 0 ? "Guardar Cambios" : "Guardar");
+    private string HintPassword => editandoUsuarioId > 0 ? "(dejar vacío para no cambiar)" : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        rolesOpciones = await AutorizacionService.ObtenerRolesAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(UsuarioEditar, _ultimaEditar))
+        {
+            _ultimaEditar = UsuarioEditar;
+            InicializarDesde(UsuarioEditar);
+        }
+    }
+
+    private void InicializarDesde(Usuario? u)
+    {
+        editandoUsuarioId = u?.Id ?? 0;
+        nuevoUsuario = u == null
+            ? new Usuario { Estado = Estado.Activo, RolId = 2, Telefono = "" }
+            : new Usuario { Id = u.Id, PrimerNombre = u.PrimerNombre, PrimerApellido = u.PrimerApellido, Correo = u.Correo, Telefono = u.Telefono ?? "", RolId = u.RolId, Estado = u.Estado };
+        contrasenaUsuario = "";
+        mensajeError = "";
+    }
+
+    private async Task CancelarFormUsuario()
+    {
+        if (guardando) return;
+        mensajeError = string.Empty;
+        editandoUsuarioId = 0;
+        nuevoUsuario = new() { Estado = Estado.Activo, RolId = 2, Telefono = "" };
+        contrasenaUsuario = "";
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task GuardarUsuarioAsync()
+    {
+        if (guardando) return;
+
+        var errores = new List<Arkon_ONE.Services.ErrorValidacion>();
+        if (string.IsNullOrWhiteSpace(nuevoUsuario.PrimerNombre))
+            errores.Add(new Arkon_ONE.Services.ErrorValidacion("El primer nombre es obligatorio.", "usr-nombre", "Primer Nombre"));
+        if (string.IsNullOrWhiteSpace(nuevoUsuario.PrimerApellido))
+            errores.Add(new Arkon_ONE.Services.ErrorValidacion("El primer apellido es obligatorio.", "usr-apellido", "Primer Apellido"));
+        if (string.IsNullOrWhiteSpace(nuevoUsuario.Correo))
+            errores.Add(new Arkon_ONE.Services.ErrorValidacion("El correo es obligatorio.", "usr-correo", "Correo"));
+        else if (!nuevoUsuario.Correo.Contains('@') || !nuevoUsuario.Correo.Contains('.'))
+            errores.Add(new Arkon_ONE.Services.ErrorValidacion("El correo no tiene un formato válido (ej: correo@empresa.com).", "usr-correo", "Correo"));
+        if (editandoUsuarioId == 0 && string.IsNullOrWhiteSpace(contrasenaUsuario))
+            errores.Add(new Arkon_ONE.Services.ErrorValidacion("La contraseña es obligatoria para usuarios nuevos.", "usr-clave", "Contraseña"));
+        else if (!string.IsNullOrWhiteSpace(contrasenaUsuario) && contrasenaUsuario.Length < 8)
+            errores.Add(new Arkon_ONE.Services.ErrorValidacion("La contraseña debe tener al menos 8 caracteres.", "usr-clave", "Contraseña"));
+
+        if (errores.Count > 0)
+        {
+            await Validacion.MostrarAsync(errores);
+            return;
+        }
+
+        guardando = true;
+        try
+        {
+            bool esEdicion = editandoUsuarioId > 0;
+            int idGuardado = editandoUsuarioId;
+            if (esEdicion)
+            {
+                await UsuarioService.ActualizarAsync(nuevoUsuario);
+                if (!string.IsNullOrWhiteSpace(contrasenaUsuario))
+                    await UsuarioService.CambiarContrasenaAsync(idGuardado, contrasenaUsuario);
+            }
+            else
+            {
+                await UsuarioService.CrearAsync(nuevoUsuario, contrasenaUsuario);
+            }
+            nuevoUsuario = new() { Estado = Estado.Activo, RolId = 2, Telefono = "" };
+            contrasenaUsuario = "";
+            editandoUsuarioId = 0;
+            await OnSaved.InvokeAsync((esEdicion, idGuardado));
+        }
+        catch (InvalidOperationException ex)
+        {
+            mensajeError = ex.Message;
+        }
+        catch
+        {
+            mensajeError = "No se pudo guardar el usuario. Revisa los datos (el correo no debe estar registrado por otro usuario).";
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+}

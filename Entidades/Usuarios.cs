@@ -43,10 +43,8 @@ namespace Entidades
         [Column("contrasena_hash")]
         public string ContrasenaHash { get; set; } = string.Empty;
 
-        [Required]
-        [MaxLength(20)]
-        [Column("rol")]
-        public string Rol { get; set; } = string.Empty;
+        [Column("rol_id")]
+        public int RolId { get; set; }
 
         [Required]
         [MaxLength(20)]
@@ -63,6 +61,8 @@ namespace Entidades
         public int? UbicacionAsignadaId { get; set; }
 
         // 🔥 Navegación
+
+        public Rol Rol { get; set; } = null!;
 
         public Ubicacion? UbicacionAsignada { get; set; }
 

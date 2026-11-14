@@ -1,0 +1,17 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = false
+
+[*.{razor,cs,css,html,js,json}]
+indent_style = space
+indent_size = 4
+
+[*.razor]
+indent_size = 2
+
+[*.{razor.cs,cs}]
+indent_size = 4

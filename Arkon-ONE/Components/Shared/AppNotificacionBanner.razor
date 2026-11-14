@@ -1,0 +1,103 @@
+@using Arkon_ONE.Services
+@inject ServicioNotificacion Notificacion
+@implements IDisposable
+
+@if (Notificacion.HayNotificacion && Notificacion.Actual is { } n)
+{
+    <div class="anb-banner anb-@n.Tipo.ToString().ToLower()" role="alert" aria-live="assertive">
+        <span class="anb-icono">@Icono(n.Tipo)</span>
+        <span class="anb-mensaje">@n.Mensaje</span>
+        <button class="anb-cerrar" @onclick="Cerrar" aria-label="Cerrar notificación">✕</button>
+    </div>
+}
+
+<style>
+    .anb-banner {
+        position: fixed; top: 0; left: 0; right: 0;
+        display: flex; align-items: center; gap: 0.75rem;
+        padding: 0.625rem 1.25rem;
+        z-index: 8500;
+        font-size: 0.875rem;
+        font-weight: 600;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+        animation: anb-slide-down 0.25s ease;
+    }
+    .anb-error       { background: #c0392b; color: #fff; }
+    .anb-advertencia { background: #b45309; color: #fff; }
+    .anb-exito       { background: #15803d; color: #fff; }
+    .anb-info        { background: #1d4ed8; color: #fff; }
+    .anb-icono { font-size: 1rem; flex-shrink: 0; line-height: 1; }
+    .anb-mensaje { flex: 1; line-height: 1.4; }
+    .anb-cerrar {
+        background: rgba(255,255,255,0.2);
+        border: none; border-radius: 50%;
+        width: 1.5rem; height: 1.5rem;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 0.75rem; font-weight: 700;
+        color: inherit; cursor: pointer;
+        flex-shrink: 0;
+        transition: background 0.15s;
+    }
+    .anb-cerrar:hover { background: rgba(255,255,255,0.35); }
+    @@keyframes anb-slide-down {
+        from { transform: translateY(-100%); opacity: 0; }
+        to   { transform: translateY(0);    opacity: 1; }
+    }
+</style>
+
+@code {
+    private System.Threading.Timer? _timer;
+
+    protected override void OnInitialized()
+        => Notificacion.OnCambio += ActualizarEstado;
+
+    protected override void OnParametersSet() => ResetTimer();
+
+    private void ActualizarEstado()
+    {
+        InvokeAsync(() =>
+        {
+            StateHasChanged();
+            ResetTimer();
+        });
+    }
+
+    private void ResetTimer()
+    {
+        _timer?.Dispose();
+        _timer = null;
+
+        if (Notificacion.Actual is { } n && n.DuracionMs > 0)
+        {
+            _timer = new System.Threading.Timer(_ =>
+            {
+                InvokeAsync(() =>
+                {
+                    Notificacion.Cerrar();
+                    StateHasChanged();
+                });
+            }, null, n.DuracionMs, Timeout.Infinite);
+        }
+    }
+
+    private void Cerrar()
+    {
+        _timer?.Dispose();
+        _timer = null;
+        Notificacion.Cerrar();
+    }
+
+    private static string Icono(TipoNotificacion tipo) => tipo switch
+    {
+        TipoNotificacion.Exito       => "✓",
+        TipoNotificacion.Advertencia => "⚠",
+        TipoNotificacion.Info        => "ℹ",
+        _                            => "✕"
+    };
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+        Notificacion.OnCambio -= ActualizarEstado;
+    }
+}

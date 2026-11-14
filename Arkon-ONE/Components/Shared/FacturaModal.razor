@@ -1,0 +1,360 @@
+@* Factura/recibo imprimible unificado (Ventas + Pedidos). *@
+@* Impresión: la página llama a su JS apuntando al id "factura-imprimible". *@
+
+@if (Visible && Orden is not null)
+{
+    <div class="fmo-overlay" @onclick="Cerrar">
+        <div class="fmo-modal" @onclick:stopPropagation="true" id="factura-imprimible">
+
+            @* ── Formato talonario: encabezado ── *@
+            <div class="fpa-hdr">
+                <h1 class="fpa-empresa">@(Empresa?.Nombre ?? "Arkon ONE")</h1>
+                <p class="fpa-sub">NIT. @(Empresa?.Nit ?? "—")@(esSinIva ? " - No responsable de IVA" : "")</p>
+                <p class="fpa-sub">
+                    @(string.IsNullOrEmpty(Empresa?.Telefono) ? "" : "Cel. " + Empresa.Telefono + "    ")@Empresa?.Direccion@(!string.IsNullOrEmpty(Empresa?.Ciudad) ? " " + Empresa.Ciudad : "")
+                </p>
+            </div>
+
+            @* Datos del cliente (líneas del talonario) *@
+            <div class="fpa-lineas">
+                <div class="fpa-linea">
+                    <span class="fpa-linea-lbl">NOMBRE</span>
+                    <span class="fpa-linea-val">@(ClienteMostrar is not null ? $"{ClienteMostrar.PrimerNombre} {ClienteMostrar.PrimerApellido}" : "Consumidor final")</span>
+                </div>
+                <div class="fpa-linea">
+                    <span class="fpa-linea-lbl">NIT.</span>
+                    <span class="fpa-linea-val">@(ClienteMostrar?.IdentificacionFiscal ?? "")</span>
+                </div>
+                <div class="fpa-linea">
+                    <span class="fpa-linea-lbl">DIRECCIÓN</span>
+                    <span class="fpa-linea-val fpa-linea-grow"></span>
+                    <span class="fpa-linea-lbl">TEL</span>
+                    <span class="fpa-linea-val">@(ClienteMostrar?.Telefono ?? "")</span>
+                </div>
+            </div>
+
+            @* Fechas + número *@
+            <div class="fpa-fechas">
+                <div class="fpa-fecha-box">
+                    <p class="fpa-fecha-lbl">FECHA DE FACTURA</p>
+                    <p class="fpa-fecha-val">@Orden.FechaCreacion.ToString("dd/MM/yyyy")</p>
+                </div>
+                <div class="fpa-fecha-box">
+                    <p class="fpa-fecha-lbl">FECHA VENCIMIENTO</p>
+                    <p class="fpa-fecha-val">@(Orden.FechaCompromisoEntrega?.ToString("dd/MM/yyyy") ?? "—")</p>
+                </div>
+                <div class="fpa-num-block">
+                    <p class="fpa-fv">FACTURA<br/>DE VENTA</p>
+                    <p class="fpa-numval">Nº @Orden.Numero</p>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(Empresa?.ResolucionFacturacion))
+            {
+                <p class="fpa-sub" style="text-align:center;">Resolución: @Empresa.ResolucionFacturacion</p>
+            }
+
+            @* Items: CANT | DESCRIPCIÓN | VR. UNITARIO | VALOR TOTAL *@
+            <table class="fpa-tbl">
+                <thead>
+                    <tr>
+                        <th style="width:52px; text-align:center;">CANT.</th>
+                        <th style="text-align:left;">DESCRIPCIÓN</th>
+                        <th style="width:110px; text-align:right;">VR. UNITARIO</th>
+                        <th style="width:110px; text-align:right;">VALOR TOTAL</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in ItemsOrden)
+                    {
+                        <tr>
+                            <td style="text-align:center;">@item.Cantidad</td>
+                            <td>
+                                <span style="font-weight:600;">@item.Descripcion</span>
+                                @if (!string.IsNullOrEmpty(item.Color) || !string.IsNullOrEmpty(item.Observaciones))
+                                {
+                                    <div class="fpa-sub" style="margin-top:2px;">
+                                        @if (!string.IsNullOrEmpty(item.Color)) { <span>Color: @item.Color</span> }
+                                        @if (!string.IsNullOrEmpty(item.Observaciones)) { <span> • @item.Observaciones</span> }
+                                    </div>
+                                }
+                            </td>
+                            <td style="text-align:right;">@Moneda.Monto(item.PrecioUnitario)</td>
+                            <td style="text-align:right; font-weight:700;">@Moneda.Monto(item.SubtotalMonto ?? item.PrecioUnitario * item.Cantidad)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            @* Totales estilo talonario: TOTAL / ABONO / SALDO *@
+            <div class="fpa-totales">
+                @if ((Orden.DescuentoMonto ?? 0) > 0)
+                {
+                    <div class="fpa-trow"><span>DESCUENTO</span><span>- @Moneda.Monto(Orden.DescuentoMonto!.Value)</span></div>
+                }
+                @if ((Orden.IvaMonto ?? 0m) > 0m)
+                {
+                    <div class="fpa-trow"><span>IVA (@((Orden.IvaPorcentaje ?? 0m).ToString("0"))%)</span><span>@Moneda.Monto(Orden.IvaMonto!.Value)</span></div>
+                }
+                <div class="fpa-trow fpa-main"><span>TOTAL $</span><span>@Moneda.Monto(Orden.TotalMonto ?? 0m)</span></div>
+                <div class="fpa-trow"><span>ABONO $</span><span>@Moneda.Monto(Orden.AnticipoPagado ?? 0m)</span></div>
+                <div class="fpa-trow fpa-main"><span>SALDO $</span><span>@Moneda.Monto((Orden.TotalMonto ?? 0m) - (Orden.AnticipoPagado ?? 0m))</span></div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(Orden.MetodoPago))
+            {
+                <p class="fpa-sub" style="margin-top:var(--space-3);">
+                    Forma de pago: <strong style="text-transform:capitalize; color:var(--color-text);">@Orden.MetodoPago</strong>
+                </p>
+            }
+
+            @* Pie *@
+            @if (!string.IsNullOrEmpty(Empresa?.PieFactura))
+            {
+                <div class="fpa-pie">
+                    <p>@Empresa.PieFactura</p>
+                </div>
+            }
+
+            @* Pie legal + firmas (estilo talonario) *@
+            <p class="fpa-legal">ESTA FACTURA SE ASIMILA EN TODOS SUS EFECTOS LEGALES A UNA LETRA DE CAMBIO, SEGÚN ART. 774 DEL CÓDIGO DE COMERCIO</p>
+            <div class="fpa-firmas">
+                <div class="fpa-firma">
+                    <div class="fpa-firma-linea"></div>
+                    <span>FIRMA AUTORIZADA</span>
+                </div>
+                <div class="fpa-firma">
+                    <div class="fpa-firma-linea"></div>
+                    <span>FIRMA Y C.C.</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="fmo-acciones" @onclick:stopPropagation="true">
+            <button type="button" class="fmo-btn fmo-btn--print" @onclick="Imprimir">
+                Imprimir
+            </button>
+            @if (OnPdf.HasDelegate)
+            {
+                <button type="button" class="fmo-btn" @onclick="GenerarPdf">
+                    PDF
+                </button>
+            }
+            <button type="button" class="fmo-btn" @onclick="Cerrar">
+                Cerrar
+            </button>
+        </div>
+
+        @* ─── Ticket térmico (impresora de recibo 80mm/58mm) — oculto en app, visible al imprimir ─── *@
+        <div id="factura-ticket" class="tkn" style="width:@(Math.Max(TicketAnchoMm - 6, 40))mm;">
+            <div class="tkn-hdr">
+                <p class="tkn-emp">@(Empresa?.Nombre ?? "Arkon ONE")</p>
+                @if (!string.IsNullOrEmpty(Empresa?.Nit))
+                { <p class="tkn-sub">NIT @Empresa.Nit</p> }
+                @if (Sede is not null)
+                {
+                    <p class="tkn-sub">@Sede.Nombre@(Sede.Direccion is not null ? " — " + Sede.Direccion.Linea1 : "")</p>
+                    @if (Sede.Direccion?.Ciudad is not null)
+                    { <p class="tkn-sub">@Sede.Direccion.Ciudad.Nombre</p> }
+                }
+                else if (!string.IsNullOrEmpty(Empresa?.Direccion))
+                {
+                    <p class="tkn-sub">@Empresa.Direccion@(!string.IsNullOrEmpty(Empresa.Ciudad) ? " — " + Empresa.Ciudad : "")</p>
+                }
+                @if (!string.IsNullOrEmpty(Empresa?.Telefono))
+                { <p class="tkn-sub">Tel: @Empresa.Telefono</p> }
+            </div>
+
+            <div class="tkn-sep"></div>
+            <p class="tkn-tipo">@(Orden.TipoOrden == "encargo" ? "* ENCARGO *" : "* FACTURA DE VENTA *")</p>
+            <p class="tkn-num">@Orden.Numero</p>
+            <p class="tkn-sub">@Orden.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</p>
+
+            <div class="tkn-sep"></div>
+            <p class="tkn-row"><span class="tkn-lbl">Cliente:</span> @(ClienteMostrar is null ? "Consumidor final" : $"{ClienteMostrar.PrimerNombre} {ClienteMostrar.PrimerApellido}")</p>
+
+            <div class="tkn-sep"></div>
+            @foreach (var item in ItemsOrden)
+            {
+                <p class="tkn-item">
+                    <span>@item.Cantidad x @item.Descripcion</span>
+                    <span class="tkn-amt">@Moneda.MontoSinDecimales(item.SubtotalMonto ?? item.PrecioUnitario * item.Cantidad)</span>
+                </p>
+                @if (!string.IsNullOrEmpty(item.Color) || !string.IsNullOrEmpty(item.Talla))
+                {
+                    <p class="tkn-sub" style="padding-left:10px;">@(string.Join(" / ", new[] { item.Color, item.Talla }.Where(s => !string.IsNullOrEmpty(s))))</p>
+                }
+                @if (!string.IsNullOrEmpty(item.Observaciones))
+                {
+                    <p class="tkn-sub" style="padding-left:10px;">@item.Observaciones</p>
+                }
+            }
+
+            <div class="tkn-sep"></div>
+            <p class="tkn-row"><span>Subtotal</span><span class="tkn-amt">@Moneda.MontoSinDecimales(Orden.SubtotalMonto ?? 0m)</span></p>
+            @if ((Orden.DescuentoMonto ?? 0) > 0)
+            {
+                <p class="tkn-row"><span>Descuento</span><span class="tkn-amt">- @Moneda.MontoSinDecimales(Orden.DescuentoMonto!.Value)</span></p>
+            }
+            <p class="tkn-row"><span>IVA (@((Orden.IvaPorcentaje ?? 0m).ToString("0"))%)</span><span class="tkn-amt">@Moneda.MontoSinDecimales(Orden.IvaMonto ?? 0m)</span></p>
+            <p class="tkn-row tkn-total"><span>TOTAL</span><span class="tkn-amt">@Moneda.MontoSinDecimales(Orden.TotalMonto ?? 0m)</span></p>
+            @if ((Orden.AnticipoPagado ?? 0) > 0)
+            {
+                <p class="tkn-row"><span>Anticipo pagado</span><span class="tkn-amt">- @Moneda.MontoSinDecimales(Orden.AnticipoPagado!.Value)</span></p>
+                <p class="tkn-row tkn-total"><span>SALDO</span><span class="tkn-amt">@Moneda.MontoSinDecimales((Orden.TotalMonto ?? 0m) - Orden.AnticipoPagado!.Value)</span></p>
+            }
+
+            <div class="tkn-sep"></div>
+            @if (!string.IsNullOrEmpty(Orden.MetodoPago))
+            { <p class="tkn-row"><span class="tkn-lbl">Pago:</span> @Orden.MetodoPago</p> }
+            @if (Orden.FechaCompromisoEntrega.HasValue)
+            { <p class="tkn-row"><span class="tkn-lbl">Entrega:</span> @Orden.FechaCompromisoEntrega.Value.ToString("dd/MM/yyyy")</p> }
+
+            <div class="tkn-sep"></div>
+            <p class="tkn-gracias">@(string.IsNullOrWhiteSpace(Empresa?.PieFactura) ? "¡Gracias por su compra!" : Empresa.PieFactura)</p>
+            @if (!string.IsNullOrEmpty(Empresa?.ResolucionFacturacion))
+            { <p class="tkn-sub" style="text-align:center;">@Empresa.ResolucionFacturacion</p> }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public Entidades.OrdenTrabajo? Orden { get; set; }
+    /// <summary>Cliente a mostrar si Orden.Cliente no está cargado (orden recién creada en memoria).</summary>
+    [Parameter] public Entidades.Cliente? ClienteOverride { get; set; }
+    [Parameter] public Entidades.ConfiguracionEmpresa? Empresa { get; set; }
+    [Parameter] public Entidades.Ubicacion? Sede { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnPrint { get; set; }
+    /// <summary>Si se proporciona, muestra el botón PDF (compartir por WhatsApp/correo).</summary>
+    [Parameter] public EventCallback OnPdf { get; set; }
+    /// <summary>Ancho de papel térmico en mm (80 o 58). Solo afecta al ticket impreso.</summary>
+    [Parameter] public int TicketAnchoMm { get; set; } = 80;
+
+    private Entidades.Cliente? ClienteMostrar => ClienteOverride ?? Orden?.Cliente;
+
+    /// <summary>Facturas sin IVA cobrado imprimen la leyenda "No responsable de IVA".</summary>
+    private bool esSinIva => (Orden?.IvaMonto ?? 0m) == 0m;
+
+    private IEnumerable<Entidades.ItemOrdenTrabajo> ItemsOrden =>
+        Orden?.ItemsOrdenTrabajo ?? Enumerable.Empty<Entidades.ItemOrdenTrabajo>();
+
+    private async Task Imprimir() => await OnPrint.InvokeAsync();
+    private async Task GenerarPdf() => await OnPdf.InvokeAsync();
+    private async Task Cerrar() => await OnClose.InvokeAsync();
+}
+
+<style>
+    .fmo-overlay {
+        /* Espacio seguro bajo el encabezado fijo de escritorio. El overlay
+           conserva scroll cuando una factura tiene muchos ítems. */
+        position: fixed; top:calc(4rem + var(--space-3)); right:0; bottom:var(--space-3); left:0; z-index: 9000;
+        background: var(--overlay-bg, rgba(0,0,0,.55));
+        display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+        gap: var(--space-3); padding: var(--space-2) var(--space-4);
+        overflow-y: auto;
+    }
+    .fmo-modal {
+        background: #fff;
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-lg);
+        width: min(100%, 30rem);
+        padding: var(--space-6);
+        flex: 0 0 auto;
+        color: #0b1e13;
+        font-size: 14px;
+    }
+    .fmo-hdr { display:flex; justify-content:space-between; align-items:flex-start; gap:var(--space-4); margin-bottom:var(--space-4); }
+    .fmo-empresa { font-size:1.25rem; font-weight:800; margin:0; color:#0b1e13; }
+    .fmo-tipo { font-size:0.6875rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; margin:0; color:var(--color-primary); }
+    .fmo-numval { font-size:1rem; font-weight:800; margin:2px 0; font-family:ui-monospace,monospace; }
+    .fmo-section { border-top:1px dashed #d7e4dc; padding:var(--space-3) 0; }
+    .fmo-lbl { font-size:0.6875rem; text-transform:uppercase; letter-spacing:.08em; font-weight:700; margin:0 0 2px; color:#64748b; }
+    .fmo-val { font-weight:700; margin:0; }
+    .fmo-sub { font-size:0.8125rem; color:#64748b; margin:2px 0 0; }
+    .fmo-tbl { width:100%; border-collapse:collapse; margin:var(--space-3) 0; font-size:0.875rem; }
+    .fmo-tbl th { background:#0f172a; color:#fff; padding:8px 12px; font-size:0.6875rem; text-transform:uppercase; letter-spacing:.06em; }
+    .fmo-tbl td { padding:8px 12px; border-bottom:1px solid #e2e8f0; }
+    .fmo-totales { margin-left:auto; width:min(100%, 260px); }
+    .fmo-trow { display:flex; justify-content:space-between; padding:8px 0; color:#64748b; font-variant-numeric:tabular-nums; }
+    .fmo-descuento span { color:#dc2626; }
+    .fmo-main { border-top:2px solid #0f172a; margin-top:6px; padding-top:12px; font-weight:800; font-size:1.25rem; color:#0b1e13; }
+    .fmo-anticipo span { color:#15803d; }
+    .fmo-saldo span { font-weight:800; color:#0b1e13; }
+    .fmo-pie { margin-top:var(--space-5); padding-top:var(--space-3); border-top:1px dashed #d7e4dc; text-align:center; color:#64748b; font-size:0.75rem; }
+    .fmo-acciones { display:flex; gap:var(--space-2); }
+    .fmo-btn {
+        height:var(--height-button); padding:0 var(--space-5);
+        border:1px solid var(--color-border); border-radius:var(--radius-md);
+        background:var(--color-surface); color:var(--color-text);
+        font-family:var(--font-family); font-size:var(--font-size-sm); font-weight:700;
+        cursor:pointer;
+    }
+    .fmo-btn--print { background:var(--color-primary); border-color:var(--color-primary); color:#fff; }
+    .fmo-btn:hover { opacity:.88; }
+
+    @@media (max-width: 600px) {
+        .fmo-overlay { top:var(--space-3); bottom:calc(var(--bnav-h) + var(--space-3)); padding:0 var(--space-2); }
+        .fmo-modal { width:100%; padding:var(--space-4); }
+    }
+
+    /* ─── Ticket térmico ─── */
+    .tkn {
+        display: none;               /* solo se imprime vía arkonPrint.printTicket */
+        font-family: var(--font-family);
+        font-size: 11px;
+        line-height: 1.45;
+        color: #000;
+        background: #fff;
+        padding: 0;
+    }
+    .tkn-hdr { text-align: center; }
+    .tkn-emp { font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+    .tkn-sub { font-size: 10px; color: #333; margin: 1px 0 0; }
+    .tkn-tipo { text-align: center; font-weight: 800; font-size: 12px; margin: 0; }
+    .tkn-num { text-align: center; font-weight: 800; font-family: ui-monospace, "Cascadia Mono", monospace; font-size: 13px; margin: 1px 0 0; }
+    .tkn-sep { border-top: 1px dashed #000; margin: 5px 0; }
+    .tkn-row { display: flex; justify-content: space-between; gap: 6px; margin: 1px 0; }
+    .tkn-row span:first-child { flex: 1; }
+    .tkn-item { display: flex; justify-content: space-between; gap: 6px; margin: 2px 0 0; }
+    .tkn-item span:first-child { flex: 1; }
+    .tkn-amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .tkn-lbl { font-weight: 700; }
+    .tkn-total { font-weight: 800; font-size: 12.5px; margin-top: 3px; }
+    .tkn-gracias { text-align: center; font-weight: 700; margin: 6px 0 0; }
+
+    @@media print {
+        .fmo-acciones { display:none !important; }
+        .fmo-overlay { position:static; background:none; padding:0; display:block; }
+        .fmo-modal { box-shadow:none; width:100%; max-width:none; }
+    }
+
+    /* ── Formato talonario (factura papel) ── */
+    .fpa-hdr { text-align:center; border-bottom:2px solid #333; padding-bottom:var(--space-3); }
+    .fpa-empresa { font-size:1.6rem; font-weight:800; letter-spacing:.02em; margin:0; color:#0b1e13; text-transform:uppercase; }
+    .fpa-sub { font-size:var(--font-size-xs); color:#333; margin:2px 0; }
+    .fpa-lineas { margin:var(--space-3) 0; }
+    .fpa-linea { display:flex; align-items:flex-end; gap:6px; margin-bottom:6px; }
+    .fpa-linea-lbl { font-size:10px; font-weight:800; color:#333; white-space:nowrap; }
+    .fpa-linea-val { font-size:var(--font-size-sm); color:#0b1e13; min-width:120px; border-bottom:1px dotted #555; flex:0 1 auto; padding:0 6px 1px; }
+    .fpa-linea-grow { flex:1; }
+    .fpa-fechas { display:flex; gap:var(--space-3); align-items:flex-end; border-bottom:2px solid #333; padding-bottom:var(--space-2); }
+    .fpa-fecha-box { border:1px solid #333; padding:3px 10px; text-align:center; }
+    .fpa-fecha-lbl { font-size:8px; font-weight:800; color:#333; margin:0; letter-spacing:.04em; }
+    .fpa-fecha-val { font-size:var(--font-size-sm); font-weight:700; color:#0b1e13; margin:0; }
+    .fpa-num-block { margin-left:auto; text-align:right; }
+    .fpa-fv { font-size:1.15rem; font-weight:800; line-height:1.1; margin:0; color:#0b1e13; }
+    .fpa-numval { font-size:1rem; font-weight:800; color:#b91c1c; margin:2px 0 0; font-family:monospace; }
+    .fpa-tbl { width:100%; border-collapse:collapse; margin:var(--space-3) 0; }
+    .fpa-tbl th { border:1px solid #333; background:#f1f5f4; font-size:10px; padding:4px 6px; color:#0b1e13; }
+    .fpa-tbl td { border:1px solid #333; padding:5px 6px; font-size:var(--font-size-xs); color:#0b1e13; vertical-align:top; }
+    .fpa-totales { margin-left:auto; width:60%; min-width:240px; }
+    .fpa-trow { display:flex; justify-content:space-between; gap:var(--space-4); padding:3px 8px; font-size:var(--font-size-sm); color:#0b1e13; border-bottom:1px solid #e2e8e8; }
+    .fpa-trow span:last-child { font-weight:700; }
+    .fpa-trow.fpa-main { border-top:2px solid #333; border-bottom:1px solid #333; font-weight:800; font-size:var(--font-size-md); background:#f8faf9; }
+    .fpa-pie { text-align:center; font-size:var(--font-size-xs); color:#333; margin:var(--space-4) 0 0; }
+    .fpa-legal { text-align:center; font-size:9px; font-weight:700; color:#333; border-top:1px solid #333; border-bottom:1px solid #333; padding:4px 0; margin:var(--space-4) 0 0; letter-spacing:.02em; }
+    .fpa-firmas { display:flex; justify-content:space-around; margin-top:var(--space-8); }
+    .fpa-firma { text-align:center; font-size:9px; font-weight:800; color:#333; width:180px; }
+    .fpa-firma-linea { border-bottom:1px solid #333; margin-bottom:4px; }</style>

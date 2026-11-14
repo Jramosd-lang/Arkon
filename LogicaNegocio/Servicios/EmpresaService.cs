@@ -7,16 +7,17 @@ namespace LogicaNegocio.Servicios
 {
     public class EmpresaService : IEmpresaService
     {
-        private readonly SistemaGestionContext _context;
+        private readonly IDbContextFactory<SistemaGestionContext> _contextFactory;
 
-        public EmpresaService(SistemaGestionContext context)
+        public EmpresaService(IDbContextFactory<SistemaGestionContext> contextFactory)
         {
-            _context = context;
+            _contextFactory = contextFactory;
         }
 
         public async Task<ConfiguracionEmpresa> ObtenerAsync()
         {
-            var config = await _context.ConfiguracionEmpresa.FirstOrDefaultAsync();
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var config = await context.ConfiguracionEmpresa.FirstOrDefaultAsync();
             if (config is null)
             {
                 config = new ConfiguracionEmpresa
@@ -26,18 +27,19 @@ namespace LogicaNegocio.Servicios
                     Ciudad = "Colombia",
                     PieFactura = "Gracias por su compra."
                 };
-                _context.ConfiguracionEmpresa.Add(config);
-                await _context.SaveChangesAsync();
+                context.ConfiguracionEmpresa.Add(config);
+                await context.SaveChangesAsync();
             }
             return config;
         }
 
         public async Task<ConfiguracionEmpresa> GuardarAsync(ConfiguracionEmpresa config)
         {
-            var existente = await _context.ConfiguracionEmpresa.FirstOrDefaultAsync();
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var existente = await context.ConfiguracionEmpresa.FirstOrDefaultAsync();
             if (existente is null)
             {
-                _context.ConfiguracionEmpresa.Add(config);
+                context.ConfiguracionEmpresa.Add(config);
             }
             else
             {
@@ -52,23 +54,19 @@ namespace LogicaNegocio.Servicios
                 existente.ResolucionFacturacion = config.ResolucionFacturacion;
                 existente.PrefijoFactura = config.PrefijoFactura;
                 existente.PieFactura = config.PieFactura;
+                existente.SimboloMoneda = config.SimboloMoneda;
             }
-            await _context.SaveChangesAsync();
+            await context.SaveChangesAsync();
             return existente ?? config;
         }
 
         public async Task<string> GenerarBackupAsync()
         {
-            var connStr = _context.Database.GetConnectionString() ?? "";
-            // Extract path from "Data Source=..."
-            var dbPath = connStr
-                .Split(';')
-                .Select(s => s.Trim())
-                .FirstOrDefault(s => s.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase))
-                ?.Substring("Data Source=".Length)
-                .Trim();
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var dbPath = ExtraerRutaDb(context)
+                ?? throw new InvalidOperationException("No se encontró el archivo de base de datos.");
 
-            if (string.IsNullOrEmpty(dbPath) || !File.Exists(dbPath))
+            if (!File.Exists(dbPath))
                 throw new InvalidOperationException("No se encontró el archivo de base de datos.");
 
             var backupDir = Path.Combine(
@@ -80,10 +78,60 @@ namespace LogicaNegocio.Servicios
             var backupPath = Path.Combine(backupDir, backupName);
 
             // Ensure all changes are flushed
-            await _context.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(FULL)");
+            await context.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(FULL)");
             File.Copy(dbPath, backupPath, true);
 
+            var verificacion = await VerificadorRespaldoSqlite.VerificarAsync(backupPath);
+            if (!verificacion.EsValido)
+            {
+                File.Delete(backupPath);
+                throw new InvalidOperationException($"El respaldo generado no superó la verificación: {verificacion.Mensaje}");
+            }
+
             return backupPath;
+        }
+
+        public Task<ResultadoVerificacionRespaldo> VerificarBackupAsync(string rutaBackup)
+            => VerificadorRespaldoSqlite.VerificarAsync(rutaBackup);
+
+        /// <summary>
+        /// Restaura la base de datos activa desde un archivo de respaldo.
+        /// Valida que sea una BD SQLite antes de reemplazar. Requiere reiniciar la app.
+        /// </summary>
+        public async Task<string> RestaurarBackupAsync(string rutaBackup)
+        {
+            if (!File.Exists(rutaBackup))
+                throw new InvalidOperationException("El archivo de respaldo no existe.");
+
+            var verificacion = await VerificadorRespaldoSqlite.VerificarAsync(rutaBackup);
+            if (!verificacion.EsValido)
+                throw new InvalidOperationException($"El respaldo no superó la verificación: {verificacion.Mensaje}");
+
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var dbPath = ExtraerRutaDb(context)
+                ?? throw new InvalidOperationException("No se pudo ubicar la base de datos activa.");
+            var resguardoPrevio = $"{dbPath}.antes_restauracion_{DateTime.UtcNow:yyyyMMddHHmmss}.db";
+
+            await context.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(FULL)");
+            File.Copy(dbPath, resguardoPrevio, overwrite: false);
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Copy(rutaBackup, dbPath, overwrite: true);
+
+            foreach (var extra in new[] { dbPath + "-wal", dbPath + "-shm" })
+                if (File.Exists(extra)) File.Delete(extra);
+
+            return dbPath;
+        }
+
+        private static string? ExtraerRutaDb(SistemaGestionContext context)
+        {
+            var connStr = context.Database.GetConnectionString() ?? "";
+            return connStr
+                .Split(';')
+                .Select(s => s.Trim())
+                .FirstOrDefault(s => s.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase))
+                ?.Substring("Data Source=".Length)
+                .Trim();
         }
     }
 }
