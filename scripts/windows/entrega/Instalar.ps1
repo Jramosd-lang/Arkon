@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 #  Instalador de Arkon ONE
 #  Clic derecho -> "Ejecutar con PowerShell" (se eleva solo)
 #
@@ -29,7 +29,7 @@ function Pausar-Salida {
 }
 
 Write-Host ""
-Write-Host "=== Arkon ONE — Instalador ===" -ForegroundColor Green
+Write-Host "=== Arkon ONE - Instalador ===" -ForegroundColor Green
 Write-Host ""
 
 # 0) Arquitectura
@@ -46,7 +46,7 @@ if (-not (Test-Path $cer)) { Write-Host "ERROR: no se encontró $cer" -Foregroun
 Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 Write-Host "      Certificado instalado." -ForegroundColor Green
 
-# 2) Dependencias (Windows App Runtime) — silencioso, tolera ya instaladas
+# 2) Dependencias (Windows App Runtime) - silencioso, tolera ya instaladas
 Write-Host "[2/4] Instalando componentes de Windows..." -ForegroundColor Cyan
 $deps = Get-ChildItem (Join-Path $root "App\Dependencies\$arq") -Filter *.msix -ErrorAction SilentlyContinue
 foreach ($d in $deps) {
@@ -147,14 +147,15 @@ function Copiar-BaseDatos {
     Copy-Item -Path $Fuente -Destination $destino -Force
 
     # Transacciones pendientes del modo WAL (si las hay, viajan junto al .db)
-    foreach ($extra in @("$Fuente-wal", "$Fuente-shm")) {
-        if (Test-Path $extra) {
-            Copy-Item -Path $extra -Destination $destino.Replace("arkon_one.db", [System.IO.Path]::GetFileName($extra)) -Force
+    foreach ($sufijo in @("-wal", "-shm")) {
+        if (Test-Path "$Fuente$sufijo") {
+            Copy-Item -Path "$Fuente$sufijo" -Destination "$destino$sufijo" -Force
         }
     }
 
     $tam = (Get-Item $destino).Length
-    Write-Host "      Base de datos lista ($([math]::Round($tam/1KB)) KB)." -ForegroundColor Green
+    $tamTxt = if ($tam -ge 1KB) { "$([math]::Round($tam / 1KB, 1)) KB" } else { "$tam bytes" }
+    Write-Host "      Base de datos lista ($tamTxt)." -ForegroundColor Green
 }
 
 Write-Host "[4/4] Base de datos..." -ForegroundColor Cyan
@@ -175,7 +176,7 @@ try {
                 Write-Host "      (instalación anterior, respaldo o archivo .db que tengas)" -ForegroundColor Yellow
                 Write-Host ""
 
-                $candidatas = Obtener-Candidatas -DirDatos $dirDatos
+                $candidatas = @(Obtener-Candidatas -DirDatos $dirDatos)
                 $indice = 1
                 foreach ($c in $candidatas) {
                     $info = Get-Item $c.Ruta

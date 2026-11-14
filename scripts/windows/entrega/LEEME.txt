@@ -1,5 +1,5 @@
-==========================================================
- ARKON ONE {{VERSION}} — GUÍA DE INSTALACIÓN
+﻿==========================================================
+ ARKON ONE {{VERSION}} - GUÍA DE INSTALACIÓN
 ==========================================================
 
 REQUISITOS
@@ -20,7 +20,7 @@ Instalar.ps1 .......................... Instala todo
                                          recomendada).
 LEEME.txt .............................. Esta guía.
 
-OPCIÓN 1 — INSTALACIÓN AUTOMÁTICA (RECOMENDADA)
+OPCIÓN 1 - INSTALACIÓN AUTOMÁTICA (RECOMENDADA)
 -----------------------------------------------
 1. Copia la carpeta completa al PC del cliente.
 2. Haz clic derecho sobre "Instalar.ps1" y elige
@@ -29,7 +29,7 @@ OPCIÓN 1 — INSTALACIÓN AUTOMÁTICA (RECOMENDADA)
    acepta (el script solo instala la app y su certificado).
 4. Al terminar, busca "Arkon-ONE" en el menú de inicio.
 
-OPCIÓN 2 — INSTALACIÓN MANUAL
+OPCIÓN 2 - INSTALACIÓN MANUAL
 -----------------------------
 1. Doble clic en Certificado\ArkonONE.cer → "Instalar
    certificado" → "Equipo local" (pedirá permisos de

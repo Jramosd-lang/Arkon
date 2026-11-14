@@ -95,11 +95,16 @@ $leeme = Join-Path $plantillasDir "LEEME.txt"
 if (-not (Test-Path $instalador)) { throw "No se encontro $instalador" }
 if (-not (Test-Path $leeme)) { throw "No se encontro $leeme" }
 
-Copy-Item -Path $instalador -Destination (Join-Path $destino "Instalar.ps1") -Force
+# Se reescriben en UTF-8 con BOM: PowerShell 5.1 y el Bloc de notas
+# leen .ps1/.txt sin BOM como ANSI y descuadrarían los acentos.
+$utf8ConBom = New-Object System.Text.UTF8Encoding($true)
 
-$contenidoLeeme = Get-Content -LiteralPath $leeme -Raw
+$contenidoInstalador = Get-Content -LiteralPath $instalador -Raw -Encoding UTF8
+[System.IO.File]::WriteAllText((Join-Path $destino "Instalar.ps1"), $contenidoInstalador, $utf8ConBom)
+
+$contenidoLeeme = Get-Content -LiteralPath $leeme -Raw -Encoding UTF8
 $contenidoLeeme = $contenidoLeeme.Replace("{{VERSION}}", $versionCorta).Replace("{{MSIX}}", $paquete.Name)
-Set-Content -LiteralPath (Join-Path $destino "LEEME.txt") -Value $contenidoLeeme -Encoding UTF8
+[System.IO.File]::WriteAllText((Join-Path $destino "LEEME.txt"), $contenidoLeeme, $utf8ConBom)
 
 Write-Host ""
 Write-Host "Entrega generada: $destino" -ForegroundColor Green
