@@ -77,6 +77,7 @@ $destino = if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
 } else {
     [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputDirectory))
 }
+$destino = $destino.TrimEnd('\')
 
 if (Test-Path $destino) {
     Remove-Item -LiteralPath $destino -Recurse -Force
@@ -106,10 +107,33 @@ $contenidoLeeme = Get-Content -LiteralPath $leeme -Raw -Encoding UTF8
 $contenidoLeeme = $contenidoLeeme.Replace("{{VERSION}}", $versionCorta).Replace("{{MSIX}}", $paquete.Name)
 [System.IO.File]::WriteAllText((Join-Path $destino "LEEME.txt"), $contenidoLeeme, $utf8ConBom)
 
+# --- Kit compacto para enviar al cliente -------------------------------
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zipPath = Join-Path $repoRoot "artifacts\ArkonONE-$versionCorta-instalacion.zip"
+$carpetaZip = "ArkonONE-$versionCorta"
+if (Test-Path $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+
+Write-Step "Compactando kit de instalacion..."
+$zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($f in Get-ChildItem -Path $destino -Recurse -File) {
+        $relativo = $f.FullName.Substring($destino.Length + 1).Replace('\', '/')
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $zip, $f.FullName, "$carpetaZip/$relativo", [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
+}
+finally {
+    $zip.Dispose()
+}
+
 Write-Host ""
 Write-Host "Entrega generada: $destino" -ForegroundColor Green
 Get-ChildItem -Path $destino -Recurse -File | ForEach-Object {
     Write-Host ("  {0}  ({1})" -f $_.FullName.Replace("$destino\", ""), [math]::Round($_.Length / 1KB, 1))
 }
 Write-Host ""
-Write-Host "Siguiente paso en equipo destino: ejecutar Instalar.ps1 (clic derecho -> Ejecutar con PowerShell)." -ForegroundColor Yellow
+Write-Host "Kit para enviar al cliente: $zipPath" -ForegroundColor Green
+Write-Host ("  {0} ({1} MB)" -f [System.IO.Path]::GetFileName($zipPath), [math]::Round((Get-Item $zipPath).Length / 1MB, 1)) -ForegroundColor Green
+Write-Host ""
+Write-Host "Siguiente paso en equipo destino: extraer el zip y ejecutar Instalar.ps1 (clic derecho -> Ejecutar con PowerShell)." -ForegroundColor Yellow
